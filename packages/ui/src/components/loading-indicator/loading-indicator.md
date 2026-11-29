@@ -37,3 +37,11 @@ The determinate Compose variant and pull-to-refresh (Compose only, not in the M3
 - NOT PROOFED: the polygon morph approximates Compose's cubic morph (rounded corners are
   resampled straight segments); compared by eye only. The spring timing is approximated with the
   `expressive-fast-spatial` easing.
+
+## `centered` (NEW 2026-11-29)
+
+`centered` wraps it in a box that fills its parent (at least 10rem high) and centres it: for a
+page or pane body that is loading. PROOFED: m3.material.io/components/loading-indicator/guidelines
+(read 2026-11-29): "While loading a page or container, the loading indicator should be centered on
+the element." Inline uses (a button, a row) leave it off.
+

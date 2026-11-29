@@ -61,6 +61,10 @@ export const navigationRailVariants = tv({
       "cursor-pointer",
       "outline-none",
       "py-1.5",
+      // A short window (a phone on its side, 390px): 60px rows instead of 64, so the menu row,
+      // four destinations, light / dark and the bottom margin fit with no scroll (they were 2px
+      // over: 64 + 4 x 64 + 48 + 24 = 392). Owner 2026-11-29.
+      "[@media(height<480px)]:py-1",
       "font-medium",
       // The current destination (the page, or the section the page is in): secondary and bold,
       // as e-store's rail label.

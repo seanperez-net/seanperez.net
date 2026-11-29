@@ -23,6 +23,10 @@ export const loadingIndicatorVariants = tv({
       "justify-center",
       "rounded-full",
     ],
+    // `centered`: the box it is centered in (M3 guidelines, read 2026-11-29: "While loading a
+    // page or container, the loading indicator should be centered on the element"). Fills the
+    // pane body (at least 10rem high, so a body that sizes to its content still centres it).
+    center: ["grid", "size-full", "min-h-40", "place-items-center"],
     // The global turn: 360deg every 4666ms.
     spin: [
       "size-[79.1667%]",
@@ -73,6 +77,12 @@ export type LoadingIndicatorProps = {
   "aria-labelledby"?: string;
   class?: PropsOf<"div">["class"];
   id?: string;
+  /**
+   * NEW 2026-11-29 (owner: "your loading thing is ... on the left side instead of in the
+   * middle"): centered in the element it fills, for a page or a pane body that is loading
+   * (M3). Leave off inline (a button, a row).
+   */
+  centered?: boolean;
 };
 
 /** The M3 Expressive loading indicator (indeterminate only). */
@@ -84,10 +94,11 @@ export const LoadingIndicator = component$<LoadingIndicatorProps>(
     "aria-labelledby": ariaLabelledby,
     class: className,
     id,
+    centered = false,
   }) => {
     const v = loadingIndicatorVariants({ contained });
     const dp = Math.min(Math.max(size, 24), 240);
-    return (
+    const indicator = (
       <div
         id={id}
         role="progressbar"
@@ -103,5 +114,6 @@ export const LoadingIndicator = component$<LoadingIndicatorProps>(
         </div>
       </div>
     );
+    return centered ? <div class={v.center()}>{indicator}</div> : indicator;
   },
 );

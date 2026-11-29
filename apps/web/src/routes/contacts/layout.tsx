@@ -654,13 +654,13 @@ export default component$(() => {
                   }))}
                 />
               ) : (
-                <LoadingIndicator aria-label="Loading the Trash" />
+                <LoadingIndicator centered aria-label="Loading the Trash" />
               )
             ) : slug.value === "merge" ? (
               ready.value ? (
                 <ContactsMerge />
               ) : (
-                <LoadingIndicator aria-label="Looking for duplicates" />
+                <LoadingIndicator centered aria-label="Looking for duplicates" />
               )
             ) : (
               <>
@@ -682,7 +682,7 @@ export default component$(() => {
                 )}
                 {rows.value.length === 0 ? (
                   !ready.value && slug.value.startsWith("label/l-") ? (
-                    <LoadingIndicator aria-label="Loading contacts" />
+                    <LoadingIndicator centered aria-label="Loading contacts" />
                   ) : searching.value ? (
                     // Google's empty search: "No results in your contacts".
                     <EmptyState
@@ -824,7 +824,7 @@ export default component$(() => {
                   slug.value !== "frequent" &&
                   rows.value.length > 0 && (
                     // The site's contacts are in the HTML; the visitor's join once read.
-                    <LoadingIndicator aria-label="Loading your contacts" />
+                    <LoadingIndicator centered aria-label="Loading your contacts" />
                   )}
               </>
             )}

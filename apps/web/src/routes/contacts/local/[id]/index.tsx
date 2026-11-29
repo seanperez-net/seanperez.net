@@ -55,7 +55,7 @@ export default component$(() => {
   return (
     <>
       {!state.ready.value ? (
-        <LoadingIndicator aria-label="Loading contact" />
+        <LoadingIndicator centered aria-label="Loading contact" />
       ) : contact.value ? (
         <LocalContactProfile
           key={contact.value.id}
