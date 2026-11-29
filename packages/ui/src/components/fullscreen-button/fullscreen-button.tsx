@@ -1,5 +1,5 @@
 import { component$, useSignal, useVisibleTask$ } from "@qwik.dev/core";
-import type { QRL } from "@qwik.dev/core";
+import type { ClassList, QRL } from "@qwik.dev/core";
 import type { IconName } from "../icon";
 import { IconButton } from "../icon-button";
 import type { IconButtonLook, IconButtonSize } from "../icon-button";
@@ -38,6 +38,11 @@ export interface FullscreenButtonProps {
   size?: IconButtonSize;
   /** Every full-screen change of the target. */
   onFullscreenChange$?: QRL<(fullscreen: boolean) => void>;
+  /**
+   * Placement only (rule U6: responsive show / hide), passed to the button (NEW 2026-11-29: a
+   * pane header hid it with a wrapper `<div>`, one more level around the button).
+   */
+  class?: ClassList;
 }
 
 export const FullscreenButton = component$<FullscreenButtonProps>(
@@ -49,6 +54,7 @@ export const FullscreenButton = component$<FullscreenButtonProps>(
     look = "standard",
     size = "sm",
     onFullscreenChange$,
+    class: className,
   }) => {
     const supported = useSignal(false);
     const active = useSignal(false);
@@ -114,6 +120,7 @@ export const FullscreenButton = component$<FullscreenButtonProps>(
             aria-pressed={active.value}
             aria-controls={targetId}
             icon={active.value ? exitIcon : enterIcon}
+            class={className}
           />
         )}
       </span>

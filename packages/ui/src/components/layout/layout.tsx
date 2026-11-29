@@ -248,6 +248,20 @@ export const layoutVariants = tv({
       "focus-visible:outline-secondary",
     ],
     drawerGroupLabel: ["min-w-0", "flex-1", "truncate"],
+    // A group that does not collapse (`collapsible: false`): M3's drawer subhead, the group
+    // button's row and type without its button (no state layer, no chevron); a trailing
+    // `action` icon button keeps the row 40dp (`IconButton` small).
+    drawerSubhead: [
+      "flex",
+      "h-10",
+      "w-full",
+      "items-center",
+      "gap-3",
+      "ps-(--layout-drawer-row-inset)",
+      "pe-1",
+      "text-label-medium",
+      "text-on-surface-variant",
+    ],
     drawerGroupChevron: [
       "inline-flex",
       "shrink-0",
@@ -1486,6 +1500,46 @@ const LayoutDrawerGroup = component$<{
   // `useId`: the docked and the compact modal drawer both render the same groups.
   const uid = useId();
   const contentId = `${uid}-rows`;
+  // A subhead (`collapsible: false`): a heading over rows that are always shown. `role="group"`
+  // named by the heading, so a screen reader hears "Labels, group" on entering its rows.
+  if (item.collapsible === false)
+    return (
+      <div
+        data-layout-drawer-group=""
+        data-subhead=""
+        role="group"
+        aria-labelledby={`${uid}-head`}
+      >
+        <div class={styles.drawerSubhead()}>
+          <span id={`${uid}-head`} class={styles.drawerGroupLabel()}>
+            {item.label}
+          </span>
+          {item.action && (
+            <IconButton
+              type="link"
+              href={item.action.href}
+              icon={item.action.icon}
+              label={item.action.label}
+            />
+          )}
+        </div>
+        <div class={styles.drawerGroupInner()}>
+          {(item.items ?? []).map((child) => (
+            <LayoutDrawerItemRow
+              key={`child:${child.href ?? child.label}`}
+              href={child.href}
+              rel={drawerRel(child)}
+              prefetchBundles={child.prefetchBundles}
+              nested
+              current={!!child.href && child.href === activeHref}
+            >
+              {child.icon && <Icon name={child.icon} />}
+              {child.label}
+            </LayoutDrawerItemRow>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <div data-layout-drawer-group="">
       <button

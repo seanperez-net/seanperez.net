@@ -256,14 +256,22 @@ export const contactsDrawerGroups = (
   bySlug("frequent"),
   // WIP: nothing fills "Other contacts" yet; off, no row (its route is a 404).
   ...(WIP ? [bySlug("other")] : []),
+  // Subheads, not dropdowns (2026-11-29, owner: "why are there dropdown"): Google Contacts'
+  // "Fix & manage" is a heading over its rows, and "Labels" a heading with a "+" (e-store's
+  // `research/contacts.google.com/MEASURE-2026-11-24.md` 33-37).
   {
     label: "Fix & manage",
-    open: true,
+    collapsible: false,
     items: [bySlug("merge"), bySlug("import"), bySlug("trash")],
   },
   {
     label: "Labels",
-    open: true,
+    collapsible: false,
+    action: {
+      href: bySlug("label/new").href!,
+      label: bySlug("label/new").label,
+      icon: "add",
+    },
     items: [
       ...CONTACT_LABELS.map((label) => row(labelList(label))),
       ...[...labels]
@@ -273,7 +281,6 @@ export const contactsDrawerGroups = (
           label: l.name,
           icon: "label" as const,
         })),
-      bySlug("label/new"),
     ],
   },
 ];

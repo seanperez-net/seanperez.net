@@ -24,6 +24,19 @@ export type LayoutDrawerItem = {
    * when it holds the page (e-store's rule). NEW 2026-11-24, not in e-store.
    */
   open?: boolean;
+  /**
+   * A group that does NOT open and close (NEW 2026-11-29, owner: "why are there dropdowns"):
+   * `false` draws M3's drawer SUBHEAD ("Navigation drawers can include headers, subheads, and
+   * dividers to organize longer lists", m3 navigation-drawer guidelines, read 2026-11-29) over
+   * its rows, always shown: Google Contacts' "Fix & manage" and "Labels" (measured in e-store's
+   * `research/contacts.google.com/MEASURE-2026-11-24.md`). Default `true` (e-store's accordion).
+   */
+  collapsible?: boolean;
+  /**
+   * A subhead's one trailing action, a link drawn as an icon button (Google Contacts' "+" beside
+   * "Labels"). Only with `collapsible: false`. NEW 2026-11-29.
+   */
+  action?: { href: string; label: string; icon: IconName };
   icon?: IconName;
   /** A link to another site: it gets `rel="external"`. */
   external?: boolean;

@@ -4,19 +4,14 @@ import {
   createContextId,
   useComputed$,
   useContext,
-  useSignal,
   type QRL,
   type Signal,
-  useOnDocument,
 } from "@qwik.dev/core";
 import {
-  Button,
   EmptyState,
   FullscreenButton,
-  Icon,
   IconButton,
   Layout,
-  Menu,
   layoutContextId,
   openCompanion,
   useSnackbar,
@@ -137,79 +132,22 @@ export const MessagesThread = component$<{
       thread.person.id === OWNER_ACCOUNT.id &&
       !apps.removed.includes("contact"),
   );
-  // The pane is narrower than 20rem: More holds Contact me and the details too.
-  const tiny = useSignal(false);
-  const measure$ = $((_: Event, el: HTMLElement) => {
-    const pane = el.closest("section");
-    if (pane) tiny.value = pane.clientWidth < 20 * 16;
-  });
-  // Also from the start of a loaded page (2026-11-29): on a cold page the first tap opened More
-  // (`popovertarget`, synchronous) before the lazy `measure$` above had loaded, so at a tiny width
-  // Contact me and the details were in neither the header nor the menu. One observer on the
-  // pane (as `Layout.Root`'s probes, `qinit`); `measure$` stays for client navigations, where
-  // `qinit` does not fire again and the handlers are already loaded.
-  useOnDocument(
-    "qinit",
-    $(() => {
-      const pane = document
-        .querySelector("[data-thread-more]")
-        ?.closest("section");
-      if (!pane || typeof ResizeObserver === "undefined") return;
-      new ResizeObserver(() => {
-        if (!pane.isConnected) return;
-        const small = pane.clientWidth < 20 * 16;
-        if (tiny.value !== small) tiny.value = small;
-      }).observe(pane);
-    }),
-  );
-  // From the menu, focus goes back to the More button when the panel closes. The button is
-  // looked up inside each handler (a plain function captured by a `$` is not serializable).
-  const contactFromMenu$ = $(() =>
-    openCompanion(
-      layout,
-      CONTACT_COMPANION_ID,
-      document.querySelector<HTMLElement>(
-        '[data-thread-more] [aria-haspopup="menu"]',
-      ),
-    ),
-  );
-  const detailsFromMenu$ = $(async () => {
-    if (document.fullscreenElement)
-      await document.exitFullscreen().catch(() => {});
-    openCompanion(
-      layout,
-      MESSAGES_DETAILS_COMPANION.id,
-      document.querySelector<HTMLElement>(
-        '[data-thread-more] [aria-haspopup="menu"]',
-      ),
-    );
-  });
-  // Full screen from the menu: the primary pane, as `FullscreenButton` (Escape leaves it).
-  const fullscreen$ = $(() => {
-    const main = document.getElementById(layout.mainId);
-    if (!document.fullscreenEnabled) {
-      showSnackbar$({ message: "Full screen isn't available in this browser" });
-      return;
-    }
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void main?.requestFullscreen?.().catch(() => {});
-  });
-
   return (
     <section
       aria-labelledby={HEADING_ID}
-      // `@container/thread`: the header's actions follow the PANE's width, not the window's (at
-      // 1000px with the drawer docked and the side panel open the pane is about 270px wide).
-      class="@container/thread layout-pane-rulers h-full min-h-0 [--layout-pane-rulers-body:minmax(0,1fr)]"
+      class="layout-pane-rulers h-full min-h-0 [--layout-pane-rulers-body:minmax(0,1fr)]"
     >
-      {/* M3's app bar inside the pane (rule H5, 2026-11-25): Back (single-pane only, the part
-          hides it in two-pane), the avatar, the name and what it is (`subtitle`), then the
-          actions. Actions that do not fit the pane go into More (M3 app bars: an overflow menu),
-          so the title keeps its readable minimum:
-          - from 32rem: Contact me (labelled), Search, Conversation details, Full screen;
-          - 20 to 32rem: Contact me (icon), Conversation details, More (Search, Full screen);
-            the avatar from 24rem;
-          - below 20rem: More holds them all. */}
+      {/* M3's app bar inside the pane (rule H5). M3 app bars (read 2026-11-29): "Up to two icon
+          buttons can be placed after the headline", one style ("If changing the icon button
+          color style to filled or tonal, only use one icon button"), and no overflow menu
+          ("Avoid placing an overflow menu in the app bar when possible"). And each control
+          once on screen (owner, `account-menu-theme-segmented`):
+          - from 600px the companion rail already holds Contact me and the details, so the
+            header has Search (WIP builds only) and Full screen;
+          - below 600px there is no companion rail: Contact me and the details, two plain icon
+            buttons (no full screen: iPhone Safari has none, and a phone pane is the screen).
+          Show / hide by `class` on the button itself (rule U6), no wrapper (2026-11-29, owner:
+          "why are the icon buttons so nested"). */}
       <Layout.PaneHeader
         title={ownThreadTitle(thread, own.fields)}
         titleId={HEADING_ID}
@@ -217,88 +155,37 @@ export const MessagesThread = component$<{
         backHref="/messages/"
         backLabel="Back to messages"
         leading={
-          // Placement only: no room for the avatar below 24rem.
-          <span class="@max-sm/thread:hidden">
-            <ChatAvatar
-              person={withOwnAccount(thread.person, presence.shown, own.fields)}
-            />
-          </span>
+          <ChatAvatar
+            person={withOwnAccount(thread.person, presence.shown, own.fields)}
+          />
         }
       >
         {/* DEMO: Contact me opens the Contact me companion, which only the layer has. */}
         {contactMe.value && (
-          <>
-            <div class="hidden @lg/thread:block">
-              <Button
-                look="tonal"
-                label="Contact me"
-                leadingIcon="waving_hand"
-                onClick$={contact$}
-              />
-            </div>
-            <div class="hidden @xs/thread:block @lg/thread:hidden">
-              <IconButton
-                look="tonal"
-                icon="waving_hand"
-                label="Contact me"
-                onClick$={contact$}
-              />
-            </div>
-          </>
-        )}
-        {/* DEMO: Search only says "not built yet"; off, no button. WIP: and only with the
-          release switch on (`demo/wip.ts`), so production builds have no button. */}
-        {DEMO && WIP && (
-          <div class="hidden @lg/thread:block">
-            <IconButton
-              icon="search"
-              label="Search in this conversation"
-              onClick$={search$}
-            />
-          </div>
-        )}
-        <div class="hidden @xs/thread:block">
           <IconButton
-            icon={MESSAGES_DETAILS_COMPANION.icon}
-            label={MESSAGES_DETAILS_COMPANION.label}
-            onClick$={details$}
+            class="sm:hidden"
+            icon="waving_hand"
+            label="Contact me"
+            onClick$={contact$}
           />
-        </div>
-        <div class="hidden @lg/thread:block">
-          <FullscreenButton targetId={layout.mainId} />
-        </div>
-        {/* The overflow menu for what did not fit (none from 32rem). Which rows it holds is read
-            from the pane's width when the pointer or focus reaches it, before it opens (a
-            handler, never render: rule L19), so its rows are only what is not on show. */}
-        <div
-          class="@lg/thread:hidden"
-          data-thread-more=""
-          onPointerEnter$={measure$}
-          onFocusIn$={measure$}
-        >
-          <Menu.Root>
-            <Menu.Trigger look="plain" aria-label="More actions">
-              <Icon name="more_vert" size="sm" />
-            </Menu.Trigger>
-            <Menu.Content align="end">
-              {contactMe.value && tiny.value && (
-                <Menu.Item onClick$={contactFromMenu$}>Contact me</Menu.Item>
-              )}
-              {/* WIP: as the Search button above. */}
-              {DEMO && WIP && (
-                <Menu.Item onClick$={search$}>
-                  Search in this conversation
-                </Menu.Item>
-              )}
-              {tiny.value && (
-                <Menu.Item onClick$={detailsFromMenu$}>
-                  {MESSAGES_DETAILS_COMPANION.label}
-                </Menu.Item>
-              )}
-              <Menu.Item onClick$={fullscreen$}>Full screen</Menu.Item>
-            </Menu.Content>
-          </Menu.Root>
-        </div>
+        )}
+        <IconButton
+          class="sm:hidden"
+          icon={MESSAGES_DETAILS_COMPANION.icon}
+          label={MESSAGES_DETAILS_COMPANION.label}
+          onClick$={details$}
+        />
+        {/* DEMO: Search only says "not built yet"; WIP: only with the release switch on
+            (`demo/wip.ts`), so production builds have no button. */}
+        {DEMO && WIP && (
+          <IconButton
+            class="max-sm:hidden"
+            icon="search"
+            label="Search in this conversation"
+            onClick$={search$}
+          />
+        )}
+        <FullscreenButton class="max-sm:hidden" targetId={layout.mainId} />
       </Layout.PaneHeader>
 
       {/* The detail's ONE body element: transcript, typing line, composer. */}
