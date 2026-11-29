@@ -113,8 +113,18 @@ submenu holds the current choice the checked fill.
 
 Fixed from e-store (review agent 2026-11-24, then run in Chrome):
 
-- Hover opens without moving focus (`data-qds-menu-focus="none"`); e-store's open handler focused
-  the submenu's first row on hover.
+- Hover opens without moving focus INTO the submenu (`data-qds-menu-focus="none"`); e-store's
+  open handler focused the submenu's first row on hover.
+- 2026-11-29 (owner: the Status submenu "don't properly switch focus"): hovering a row focuses
+  THAT row, in its own menu only (`hoverFocusRow`, a `sync$` on `Menu.Content`; never touch,
+  never a disabled row, no scroll). The hover highlight and the keyboard's row were two
+  different rows, and the arrows went on from the stale one. Native menus (macOS, Windows) do
+  the same. This narrows the 2026-11-24 rule above: hover still never moves focus into a
+  submenu.
+- 2026-11-29: the keys follow the side the submenu opens on. Into it: ArrowRight, or ArrowLeft
+  when it opens to the start (`side="start"`, the account menu at the window's end) or flipped
+  there by `position-try` (read from where it is); back out: the other arrow; mirrored in RTL.
+  The trigger's chevron turns the same way (`data-qds-menu-side` on the popover).
 - Tab closes the whole menu tree (APG), from a row of any level (`menu-keys.ts`); e-store had no
   Tab handling, and ours closed only the submenu.
 - Open-on-first / open-on-last focus counts only the menu's OWN rows (a submenu's rows are in its

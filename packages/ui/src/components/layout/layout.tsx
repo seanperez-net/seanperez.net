@@ -103,6 +103,12 @@ export const layoutVariants = tv({
     // column). M3: a FAB nested in the rail rests at elevation level 0 (navigation rail
     // guidelines, read 2026-11-24); level 1 on hover (ours: the FAB's own one-step rise).
     railFab: [
+      // Pinned at the top of the scrolling destinations (2026-11-29): the create action stays in
+      // reach while the destinations scroll under it, on the rail's own fill.
+      "sticky",
+      "top-0",
+      "z-1",
+      "bg-surface-container",
       "flex",
       "w-full",
       "shrink-0",

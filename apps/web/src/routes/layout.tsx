@@ -333,8 +333,12 @@ export default component$(() => {
     if (active === null || ids.includes(active)) return;
     if (active === CONTACT_PANEL.id && !isServer)
       contactRestore.value = {
+        // Beside the content only: from 840px AND not squeezed into the sheet (second agent,
+        // 2026-11-29: at 844 x 390 a sheet opened there popped open again on the next route).
         expanded:
-          supportExpanded.value && matchMedia("(min-width: 840px)").matches,
+          supportExpanded.value &&
+          matchMedia("(min-width: 840px)").matches &&
+          !document.querySelector(".layout-scaffold[data-support-sheet]"),
       };
     activeCompanion.value = ids[0] ?? null;
     // DEMO: only with the layer off can a route have no panels (no Contact me): close the pane

@@ -162,12 +162,14 @@ export const MapControls = component$<MapControlsProps>(
           orientation="vertical"
         >
           <Toolbar.Item
+            data-map-zoom=""
             icon={zoomInIcon}
             label={zoomInLabel}
             disabled={atMax.value}
             onClick$={() => map.value?.zoomIn()}
           />
           <Toolbar.Item
+            data-map-zoom=""
             icon={zoomOutIcon}
             label={zoomOutLabel}
             disabled={atMin.value}
@@ -180,7 +182,7 @@ export const MapControls = component$<MapControlsProps>(
               onClick$={() => map.value?.resetNorthPitch()}
             />
           )}
-          <Toolbar.Divider />
+          <Toolbar.Divider data-map-zoom="" />
           <Toolbar.Item
             icon={locateIcon}
             label={locateLabel}

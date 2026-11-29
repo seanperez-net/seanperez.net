@@ -22,11 +22,10 @@ export const navigationRailVariants = tv({
       "layout-rail-rulers",
       "w-(--layout-rail-width)",
       "justify-items-center",
-      "overflow-x-hidden",
-      "overflow-y-auto",
-      // Our scrollbar when the rail's destinations overflow; square ends.
-      "scrollbar-pane",
-      "[--scrollbar-track-margin:0px]",
+      // The rail itself never scrolls (owner 2026-11-29: "i dont think the whole rail needs to
+      // have overflow"): the header and the footer (light / dark) stay put and only the
+      // destinations scroll, in the body below.
+      "overflow-hidden",
       "bg-surface-container",
       "text-on-surface",
     ],
@@ -38,6 +37,16 @@ export const navigationRailVariants = tv({
       "flex-col",
       "items-center",
       "gap-0",
+      // A short window (a phone on its side): the destinations scroll here, between the fixed
+      // header and footer. Our scrollbar, square ends; a pinned FAB (`Layout.Rail fab`, sticky
+      // 80px box) is kept clear of a destination that scrolls into view under it.
+      "min-h-0",
+      "overflow-x-hidden",
+      "overflow-y-auto",
+      "overscroll-contain",
+      "scrollbar-pane",
+      "[--scrollbar-track-margin:0px]",
+      "has-[[data-layout-rail-fab]]:scroll-pt-20",
     ],
     footer: ["row-start-3", "grid", "justify-items-center", "gap-2"],
     item: [

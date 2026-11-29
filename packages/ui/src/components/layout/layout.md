@@ -190,6 +190,13 @@ and the primary pane was ~90px wide.
   never its track, so the answer cannot flip itself. A 0px-high probe
   (`[data-layout-support-fit]`) and one ResizeObserver at `qinit` set `data-support-sheet` on the
   scaffold (at once on the element, then the `supportSheet` context signal).
+- First paint (second agent 2026-11-29): the support track, its spacer and the drawer's
+  need-support read `--layout-support-squeeze` themselves (`max(0px, x - squeeze * 100000)`),
+  so a pane the server rendered expanded takes no room before the probe has run. The attribute
+  then switches the pane's styling to the sheet. Second agent's alternative, NOT built (owner):
+  with today's tokens the squeeze only happens at 840-847px with the companion rail shown, so
+  the whole thing could be one media query; kept the general form because the tokens (support
+  width, body minimum) are settings.
 - Styling: the `support-sheet:` / `support-pane:` variants (`global.css`, e-store's) replace
   `max-md:` / `md:` on the supporting pane, its panel and header. While squeezed the support track
   is 0 and the drawer's auto-float no longer counts the supporting-pane pair.

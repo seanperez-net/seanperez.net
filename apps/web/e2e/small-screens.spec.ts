@@ -2,8 +2,8 @@
  * Small-screen layout (owner 2026-11-29: "look at the small screen the landscape rail ... the bottom
  * drawer ... gets overlapped when opened by a back pane ... if you refresh it works").
  *
- * - A phone on its side (844 x 390): the rail scrolls instead of its destinations running over
- *   the light / dark switch; the supporting pane is squeezed into its sheet (`data-support-sheet`)
+ * - A phone on its side (844 x 390): the rail's destinations scroll between its fixed header
+ *   and the light / dark switch; the supporting pane is squeezed into its sheet (`data-support-sheet`)
  *   so the primary pane keeps its room, and Contact me opens as a modal sheet.
  * - A dialog route reached by a client navigation (and by Back / Forward) is a real modal
  *   (`:modal`, top layer), not a dialog left `open` in the page under the app bar.
@@ -22,19 +22,21 @@ test("landscape phone: the rail scrolls and the side panel is a sheet", async ({
   const scaffold = page.locator(".layout-scaffold");
   await expect(scaffold).toHaveAttribute("data-support-sheet", "");
 
-  // The rail scrolls; its last destination ends before the footer's switch starts.
+  // Only the destinations scroll (owner 2026-11-29): the rail itself does not, and the light /
+  // dark switch stays in the window below them.
   const rail = page.locator("#layout-rail");
-  const sizes = await rail.evaluate((el) => ({
-    scroll: el.scrollHeight,
-    client: el.clientHeight,
-  }));
-  expect(sizes.scroll).toBeGreaterThan(sizes.client);
-  const lastItem = rail.locator("a").last();
+  const sizes = await rail.evaluate((el) => {
+    const body = [...el.querySelectorAll<HTMLElement>("div")].find(
+      (div) => getComputedStyle(div).overflowY === "auto",
+    );
+    return {
+      rail: el.scrollHeight > el.clientHeight,
+      body: body ? body.scrollHeight > body.clientHeight : false,
+    };
+  });
+  expect(sizes).toEqual({ rail: false, body: true });
   const toggle = rail.getByRole("button", { name: "Swap light and dark" });
-  const itemBox = await lastItem.boundingBox();
-  const toggleBox = await toggle.boundingBox();
-  expect(itemBox && toggleBox).toBeTruthy();
-  expect(itemBox!.y + itemBox!.height).toBeLessThanOrEqual(toggleBox!.y);
+  await expect(toggle).toBeInViewport({ ratio: 1 });
 
   // The primary pane keeps its room (it was ~90px beside the docked drawer and the side panel).
   const main = await page.locator("main").boundingBox();

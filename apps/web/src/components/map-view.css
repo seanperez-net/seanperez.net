@@ -31,8 +31,31 @@
 [data-map-controls] {
   position: absolute;
   z-index: 2;
-  inset-block-start: var(--map-ctrl-inset);
-  inset-inline-end: var(--map-ctrl-inset);
+  /* A short map (a phone on its side: ~300px) scrolls the column instead of cutting off its last
+     buttons at the pane's edge (owner 2026-11-29: "pushed instead of scrolling or disappearing").
+     It ends above the bottom-end scale; the padding (cancelled by the inset) keeps the floating
+     toolbar's shadow inside the scroll box, which would otherwise clip it. */
+  --map-ctrl-shadow-room: 8px;
+  inset-block-start: calc(var(--map-ctrl-inset) - var(--map-ctrl-shadow-room));
+  inset-inline-end: calc(var(--map-ctrl-inset) - var(--map-ctrl-shadow-room));
+  padding: var(--map-ctrl-shadow-room);
+  max-block-size: calc(100% - 2 * var(--map-ctrl-inset) - 2rem + 2 * var(--map-ctrl-shadow-room));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+/* A map under 360px high (a phone on its side; the column is 225px, plus the insets, the scale
+   and the credits) drops the zoom buttons: pinch, the wheel and double-tap still zoom, and Google
+   Maps shows none on phones (2026-11-29). The compass, locate and full screen stay; the scroll
+   above is the fallback for anything shorter. */
+[data-map-view] {
+  container: map-view / size;
+}
+@container map-view (height < 360px) {
+  [data-map-controls] [data-map-zoom] {
+    display: none;
+  }
 }
 
 /* ── Pseudo full screen (no Fullscreen API: iPhone Safari, a refusing iframe) ─────────────────

@@ -148,8 +148,18 @@
  * size). Below that its track is 0px and the pane is a modal side sheet. */
 @media (min-width: 840px) {
   .layout-scaffold[data-support="expanded"]:not([data-support-sheet]) {
-    --layout-scaffold-support: var(--layout-support-expanded);
-    --layout-scaffold-support-spacer: var(--layout-pane-spacer);
+    /* Squeezed (below), the track and spacer are 0 even before `data-support-sheet` is set:
+     * the server renders a pane left expanded, and at 844 x 390 the first paint showed it beside
+     * a ~90px body until the probe ran (second agent, 2026-11-29). `--layout-support-squeeze` is
+     * 0px or 1px, so `x - squeeze * 100000` is x or negative, and `max(0px, ...)` makes it 0. */
+    --layout-scaffold-support: max(
+      0px,
+      var(--layout-support-expanded) - var(--layout-support-squeeze) * 100000
+    );
+    --layout-scaffold-support-spacer: max(
+      0px,
+      var(--layout-pane-spacer) - var(--layout-support-squeeze) * 100000
+    );
     --layout-scaffold-margin-end: 0px;
     --layout-scaffold-trailing: var(--layout-margin);
   }
@@ -253,7 +263,11 @@
 }
 @media (min-width: 840px) {
   .layout-scaffold[data-support="expanded"]:not([data-support-sheet]) {
-    --layout-nav-need-support: var(--layout-body-min);
+    /* 0 while squeezed, before the attribute too (see the track rule above). */
+    --layout-nav-need-support: max(
+      0px,
+      var(--layout-body-min) - var(--layout-support-squeeze) * 100000
+    );
   }
 }
 
@@ -615,10 +629,11 @@
   display: grid;
   grid-template-rows:
     [rail-header-start] var(--layout-rail-header, var(--layout-pane-header))
-    /* `auto` minimum (2026-11-29, owner: landscape phone): the destinations keep their height and
-     * the RAIL scrolls (`overflow-y-auto` on the rail) when the window is short. With `0` the row
-     * shrank to nothing and the destinations spilled over the footer (light / dark switch). */
-    [rail-header-end rail-body-start] minmax(auto, 1fr)
+    /* `0` minimum: in a short window (a phone on its side) this row shrinks and the BODY
+     * scrolls (`overflow-y-auto` on the rail's body), so the header and the footer (light /
+     * dark) stay in place (owner 2026-11-29). Before, the body did not scroll and its items
+     * spilled over the footer. */
+    [rail-header-end rail-body-start] minmax(0, 1fr)
     [rail-body-end rail-footer-start] auto
     [rail-footer-end rail-margin-start] var(
       --layout-rail-margin-bottom,
