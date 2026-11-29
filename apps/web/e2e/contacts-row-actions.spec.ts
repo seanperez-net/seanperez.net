@@ -27,19 +27,20 @@ test("row actions: beside the link, shown on focus, star and More > Delete", asy
   // Siblings of the link, never inside it.
   await expect(row.locator("a [data-list-item-actions]")).toHaveCount(0);
   await expect(row.locator(":scope > a")).toHaveCount(1);
+  if (isMobile) {
+    // A phone (touch, below 600px): no row actions (2026-11-29, Google Contacts' phone list);
+    // the row opens the contact, whose page has them.
+    await expect(strip).toBeHidden();
+    return;
+  }
   const star = strip.getByRole("button", { name: `Add ${name} to favorites` });
   const edit = strip.getByRole("link", { name: `Edit ${name}` });
   await expect(edit).toHaveAttribute("href", /\/contacts\/local\/[^/]+\/\?edit$/);
 
-  if (!isMobile) {
-    // Hidden by opacity (still in the accessibility tree) until the row holds focus.
-    await expect(strip).toHaveCSS("opacity", "0");
-    await row.focus();
-    await expect(strip).toHaveCSS("opacity", "1");
-  } else {
-    // Touch: always shown.
-    await expect(strip).toHaveCSS("opacity", "1");
-  }
+  // Hidden by opacity (still in the accessibility tree) until the row holds focus.
+  await expect(strip).toHaveCSS("opacity", "0");
+  await row.focus();
+  await expect(strip).toHaveCSS("opacity", "1");
 
   // Star from the row: the row's link is not followed.
   const url = page.url();

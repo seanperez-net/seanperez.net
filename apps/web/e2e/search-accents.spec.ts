@@ -81,7 +81,9 @@ test("app bar search folds accents for local contacts and posts", async ({
     const open = page.getByRole("link", { name: `Open ${contact}` });
     if (await open.count()) {
       await open.click();
-      await page.getByRole("button", { name: "Delete", exact: true }).click();
+      // Delete is a row of More (Google Contacts' toolbar, 2026-11-29).
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
       await expect(
         page.getByText(`${contact} moved to Trash`, { exact: true }),
       ).toBeVisible();

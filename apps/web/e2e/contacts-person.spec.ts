@@ -56,7 +56,9 @@ test("person page: star, edit in place, delete", async ({ page }) => {
   ).toBeVisible();
 
   // Delete moves it to the Trash, with Undo.
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  // Delete is a row of More (Google Contacts' toolbar, 2026-11-29).
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   await expect(page.getByText(`${name} moved to Trash`, { exact: true })).toBeVisible();
 });
 

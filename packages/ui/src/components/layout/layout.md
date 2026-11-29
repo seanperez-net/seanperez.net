@@ -175,6 +175,33 @@ min-w-0 overflow-hidden`; its comment: a tinted docked slab was rejected by the 
     passes none. Checked in Chrome 2026-11-24 (site at 1000 / 700 / 390 in iframes, light and
     dark; playground Overview disabled, categories enabled).
 
+## Supporting-pane squeeze (2026-11-29, from e-store's `supportPaneSqueezed`)
+
+Owner 2026-11-29 ("look at the small screen ... landscape"): at 844 x 390 (a phone on its side)
+the rail, the docked drawer, the primary pane and the 320dp supporting pane all sat side by side
+and the primary pane was ~90px wide.
+
+- From 840px the supporting pane is side by side ONLY while the body keeps `--layout-body-min`
+  (360px) beside it with the drawer floated: room = scaffold - rail - spacer -
+  `--layout-support-expanded` - the end edge (companion rail or margin). Short of that it stays the
+  modal side sheet it is below 840px.
+- Decided in CSS (`layout.css` "Supporting-pane squeeze": `--layout-support-squeeze`, 0 or 1px),
+  open or closed, so the mode is known before the pane opens; every term is the pane's own width,
+  never its track, so the answer cannot flip itself. A 0px-high probe
+  (`[data-layout-support-fit]`) and one ResizeObserver at `qinit` set `data-support-sheet` on the
+  scaffold (at once on the element, then the `supportSheet` context signal).
+- Styling: the `support-sheet:` / `support-pane:` variants (`global.css`, e-store's) replace
+  `max-md:` / `md:` on the supporting pane, its panel and header. While squeezed the support track
+  is 0 and the drawer's auto-float no longer counts the supporting-pane pair.
+- Behaviour: a pane left expanded when the squeeze turns on (page load, a resize) collapses, as
+  below 840px; opening it then shows the sheet (focus in, page inert, scrim). The squeeze turning
+  off with the sheet open turns it back into the pane.
+- Differs from e-store: e-store measures in JavaScript with the docked drawer; ours decides in CSS
+  with the drawer floated, then the drawer re-decides with the room the squeeze gave back.
+- Checked in Chrome 2026-11-29: 844 x 390 Contacts (squeezed, drawer docked, body 460px, Contact
+  me opens as a 400px sheet, focus on Name, `main` inert); 1000 x 600 Messages (not squeezed,
+  drawer floats, pane beside a 512px body).
+
 ## Drawer auto-float (NEW 2026-11-25, not in e-store)
 
 Owner, 2026-11-25: "the drawer can change to floating and forced back into docked if necessary to

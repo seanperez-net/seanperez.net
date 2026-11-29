@@ -251,6 +251,10 @@ export type ListItemVariantProps = VariantProps<typeof listItemVariants>;
  *   they paint its surface (`--list-actions-bg`, default `surface`; the selected or segmented
  *   row's own fill) and its state layer (`background-image: inherit`), so no text shows through.
  * - Touch (`hover: none`): always shown, in their own column; the row's text ends before them.
+ * - Touch below 600px: NOT shown (2026-11-29, owner: "extra edit etc on the small screen"); the
+ *   row spans both columns and opens its record, whose page has the same actions (Google
+ *   Contacts' phone list has no row actions). Out of the tab order and accessibility tree there
+ *   too (`display: none`).
  */
 export const listItemActionsVariants = tv({
   base: [
@@ -270,6 +274,7 @@ export const listItemActionsVariants = tv({
     "group-data-selected/list-item:bg-inherit",
     // The row's corners (rounded / segmented rows).
     "rounded-e-[inherit]",
+    "[@media(hover:none)]:max-sm:hidden",
   ],
 });
 
@@ -277,6 +282,7 @@ export const listItemActionsVariants = tv({
 const ROW_WITH_ACTIONS = [
   "col-start-1 row-start-1 min-w-0",
   "[@media(hover:hover)]:col-end-3",
+  "[@media(hover:none)]:max-sm:col-end-3",
 ];
 
 export const listDividerVariants = tv({

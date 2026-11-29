@@ -141,7 +141,7 @@ export const menuTriggerVariants = tv({
 
 export const menuContentVariants = tv({
   base: [
-    "z-50 max-w-70 min-w-28 rounded-xs bg-surface-container py-2 shadow-2",
+    "max-w-70 min-w-28 rounded-xs bg-surface-container py-2 shadow-2",
     // At most the window (less 2rem); a menu taller than the room on either side of its trigger
     // takes the last position fallback and scrolls (`tokens/components/menu.css`).
     "max-h-[calc(100dvh-2rem)] overflow-y-auto",
@@ -361,7 +361,11 @@ const Content = component$<MenuContentProps>(
             // This menu's own rows: a submenu's rows sit inside its parent's DOM.
             const items = Array.from(
               content.querySelectorAll<HTMLElement>(ITEM_SELECTOR),
-            ).filter((item) => item.closest('[role="menu"]') === content);
+            ).filter(
+              (item) =>
+                item.closest('[role="menu"]') === content &&
+                item.getAttribute("aria-disabled") !== "true",
+            );
             if (items.length > 0)
               items[mark === "last" ? items.length - 1 : 0].focus();
           });
@@ -395,55 +399,55 @@ const Content = component$<MenuContentProps>(
             positionTry:
               "flip-inline, flip-block, flip-block flip-inline, --qds-menu-scroll-below-end",
           }
-      : placement === "end"
-        ? {
-            positionAnchor: anchor,
-            // `py-2` (8px) above the first item: level with the trigger's top (e-store's).
-            top: "calc(anchor(top) - 8px)",
-            bottom: "auto",
-            // Logical insets (were `left` / `right`), so RTL mirrors it (reviewer 2026-11-25).
-            insetInlineStart: "anchor(end)",
-            insetInlineEnd: "auto",
-            position: "absolute",
-            margin: "unset",
-            // e-store's flips; then, where neither side has room (a phone: the account menu at
-            // the window's end leaves under 112px beside it), below the trigger row, end edges
-            // lined up, scrolling in the room left (ours; e-store had no last fallback).
-            positionTry:
-              "flip-inline, flip-block, flip-block flip-inline, --qds-menu-scroll-below-end",
-          }
-        : placement === "top"
+        : placement === "end"
           ? {
               positionAnchor: anchor,
-              top: "auto",
-              bottom: "calc(anchor(top) + 4px)",
-              // Logical (were `left` / `right`): `anchor(start)` resolves against the containing
-              // block's direction, so in right-to-left `left: anchor(start)` was the trigger's
-              // RIGHT edge and the menu opened beside it (measured 2026-11-25, L10).
-              insetInlineStart: end ? "auto" : "anchor(start)",
-              insetInlineEnd: end ? "anchor(end)" : "auto",
-              position: "absolute",
-              margin: "unset",
-              positionTry: end
-                ? "normal flip-block, flip-inline, flip-block flip-inline, --qds-menu-scroll-above-end"
-                : "normal flip-block, flip-inline, flip-block flip-inline, --qds-menu-scroll-above",
-            }
-          : {
-              positionAnchor: anchor,
-              // 4px under the trigger.
-              top: "calc(anchor(bottom) + 4px)",
+              // `py-2` (8px) above the first item: level with the trigger's top (e-store's).
+              top: "calc(anchor(top) - 8px)",
               bottom: "auto",
-              // Logical, as `top` above.
-              insetInlineStart: end ? "auto" : "anchor(start)",
-              insetInlineEnd: end ? "anchor(end)" : "auto",
+              // Logical insets (were `left` / `right`), so RTL mirrors it (reviewer 2026-11-25).
+              insetInlineStart: "anchor(end)",
+              insetInlineEnd: "auto",
               position: "absolute",
               margin: "unset",
-              // Flip below / above and start / end; last, a menu that fits neither side stays
-              // below and scrolls in the room left (`tokens/components/menu.css`).
-              positionTry: end
-                ? "normal flip-block, flip-inline, flip-block flip-inline, --qds-menu-scroll-below-end"
-                : "normal flip-block, flip-inline, flip-block flip-inline, --qds-menu-scroll-below",
-            };
+              // e-store's flips; then, where neither side has room (a phone: the account menu at
+              // the window's end leaves under 112px beside it), below the trigger row, end edges
+              // lined up, scrolling in the room left (ours; e-store had no last fallback).
+              positionTry:
+                "flip-inline, flip-block, flip-block flip-inline, --qds-menu-scroll-below-end",
+            }
+          : placement === "top"
+            ? {
+                positionAnchor: anchor,
+                top: "auto",
+                bottom: "calc(anchor(top) + 4px)",
+                // Logical (were `left` / `right`): `anchor(start)` resolves against the containing
+                // block's direction, so in right-to-left `left: anchor(start)` was the trigger's
+                // RIGHT edge and the menu opened beside it (measured 2026-11-25, L10).
+                insetInlineStart: end ? "auto" : "anchor(start)",
+                insetInlineEnd: end ? "anchor(end)" : "auto",
+                position: "absolute",
+                margin: "unset",
+                positionTry: end
+                  ? "normal flip-block, flip-inline, flip-block flip-inline, --qds-menu-scroll-above-end"
+                  : "normal flip-block, flip-inline, flip-block flip-inline, --qds-menu-scroll-above",
+              }
+            : {
+                positionAnchor: anchor,
+                // 4px under the trigger.
+                top: "calc(anchor(bottom) + 4px)",
+                bottom: "auto",
+                // Logical, as `top` above.
+                insetInlineStart: end ? "auto" : "anchor(start)",
+                insetInlineEnd: end ? "anchor(end)" : "auto",
+                position: "absolute",
+                margin: "unset",
+                // Flip below / above and start / end; last, a menu that fits neither side stays
+                // below and scrolls in the room left (`tokens/components/menu.css`).
+                positionTry: end
+                  ? "normal flip-block, flip-inline, flip-block flip-inline, --qds-menu-scroll-below-end"
+                  : "normal flip-block, flip-inline, flip-block flip-inline, --qds-menu-scroll-below",
+              };
 
     return (
       <div
@@ -454,10 +458,13 @@ const Content = component$<MenuContentProps>(
         role="menu"
         aria-labelledby={ctx.triggerId}
         popover="auto"
+        // Which side a submenu asked for: its trigger reads it for the key that enters it.
+        data-qds-menu-side={placement}
         onToggle$={[handleToggle$, onToggle$]}
         // Moving to another row of THIS menu closes a sibling's open submenu (e-store's; VS
         // Code, macOS).
         onPointerOver$={[
+          hoverFocusRow,
           $((event: PointerEvent, element: HTMLDivElement) => {
             const item = (event.target as HTMLElement).closest?.(
               '[role^="menuitem"]',
@@ -788,9 +795,60 @@ const openSub = (ctx: MenuContextType, focusFirst: boolean) => {
   if (!openPopover(content)) content.removeAttribute("data-qds-menu-focus");
 };
 
-/** ArrowRight / Enter / Space open the submenu: claimed synchronously (scroll, activation). */
+/**
+ * The arrow key that goes INTO a submenu from its trigger row (2026-11-29, owner: the Status
+ * submenu "don't properly switch focus"): the way it actually opened, read from where it is
+ * when on show (`position-try` may have flipped it), else from the side it asked for
+ * (`data-qds-menu-side`) and the text direction. APG menu: Right opens and Left closes in a
+ * left-to-right menu that cascades to the right; ours cascades to the start at the window's end
+ * (the account menu), where the keys followed the code, not the screen.
+ */
+function intoSubKey(trigger: HTMLElement, content: HTMLElement | undefined) {
+  if (content?.matches(":popover-open")) {
+    const t = trigger.getBoundingClientRect();
+    const c = content.getBoundingClientRect();
+    return c.left + c.width / 2 < t.left + t.width / 2
+      ? "ArrowLeft"
+      : "ArrowRight";
+  }
+  const rtl = getComputedStyle(trigger).direction === "rtl";
+  const start = content?.getAttribute("data-qds-menu-side") === "start";
+  return start !== rtl ? "ArrowLeft" : "ArrowRight";
+}
+
+/** The arrow key that leaves an open submenu for its trigger: the opposite way. */
+function backSubKey(trigger: HTMLElement | undefined, content: HTMLElement) {
+  if (!trigger) return "ArrowLeft";
+  return intoSubKey(trigger, content) === "ArrowLeft"
+    ? "ArrowRight"
+    : "ArrowLeft";
+}
+
+/**
+ * Hovering a row of a menu focuses it (2026-11-29): the hover highlight and the keyboard's row
+ * were two rows in a long menu, and the arrows went on from the stale one. Only rows of THIS
+ * menu, never into a submenu (a hovered submenu trigger opens its submenu without focus);
+ * disabled rows are skipped; no scroll. A `sync$`, so it is inline (no imports).
+ */
+const hoverFocusRow = sync$((event: PointerEvent, menu: HTMLElement) => {
+  if (event.pointerType === "touch") return;
+  const row = (event.target as HTMLElement).closest?.(
+    '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]',
+  ) as HTMLElement | null;
+  if (!row || row.closest('[role="menu"]') !== menu) return;
+  if (row.getAttribute("aria-disabled") === "true") return;
+  if (row.ownerDocument.activeElement !== row)
+    row.focus({ preventScroll: true });
+});
+
+/** The arrows, Enter and Space on a submenu trigger: claimed synchronously (scroll, activation). */
 const claimSubKeys = sync$((event: KeyboardEvent) => {
-  if (event.key === "ArrowRight" || event.key === "Enter" || event.key === " ")
+  if (
+    event.key === "ArrowRight" ||
+    event.key === "ArrowLeft" ||
+    event.key === "Enter" ||
+    event.key === " "
+  )
     event.preventDefault();
 });
 
@@ -859,10 +917,10 @@ const SubTrigger = component$<MenuSubTriggerProps>(
         onKeyDown$={[
           navigateMenuItems,
           claimSubKeys,
-          $((event: KeyboardEvent) => {
+          $((event: KeyboardEvent, element: HTMLDivElement) => {
             if (disabled) return;
             if (
-              event.key === "ArrowRight" ||
+              event.key === intoSubKey(element, ctx.contentRef.value) ||
               event.key === "Enter" ||
               event.key === " "
             )
@@ -872,15 +930,27 @@ const SubTrigger = component$<MenuSubTriggerProps>(
         ]}
       >
         <Slot />
-        <Icon name={submenuIcon} size="sm" class="ms-auto" />
+        {/* Points the way the submenu opens (2026-11-29): turned when it asks for the start
+            side (the next element is its popover), mirrored in right-to-left. */}
+        <Icon
+          name={submenuIcon}
+          size="sm"
+          class={[
+            "ms-auto",
+            "in-[[data-qds-menu-sub-trigger]:has(+[data-qds-menu-side=start])]:rotate-180",
+            "rtl:rotate-180",
+            "rtl:in-[[data-qds-menu-sub-trigger]:has(+[data-qds-menu-side=start])]:rotate-0",
+          ]}
+        />
       </div>
     );
   },
 );
 
-/** ArrowLeft closes the submenu (focus back on its trigger): claimed synchronously. */
+/** Left / Right in a submenu (one of them closes it, focus back on its trigger): claimed. */
 const claimArrowLeft = sync$((event: KeyboardEvent) => {
-  if (event.key === "ArrowLeft") event.preventDefault();
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight")
+    event.preventDefault();
 });
 
 export type MenuSubContentProps = Omit<MenuContentProps, "onKeyDown$"> & {
@@ -898,11 +968,13 @@ const SubContent = component$<MenuSubContentProps>(
         onKeyDown$={[
           claimArrowLeft,
           $((event: KeyboardEvent) => {
-            if (event.key !== "ArrowLeft") return;
+            const content = ctx.contentRef.value;
+            if (!content) return;
+            if (event.key !== backSubKey(ctx.triggerRef.value, content)) return;
             const menu = (event.target as HTMLElement).closest?.(
               '[role="menu"]',
             );
-            if (menu !== ctx.contentRef.value) return;
+            if (menu !== content) return;
             ctx.contentRef.value?.hidePopover();
             ctx.triggerRef.value?.focus();
           }),

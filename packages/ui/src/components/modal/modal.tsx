@@ -483,9 +483,13 @@ const Root = component$<ModalRootProps>(
 
     useTask$(({ track }) => {
       const open = track(isOpen);
+      // The element too (2026-11-29): a dialog that appears (or is replaced) after `open` was
+      // set still opens. `openModal` also repairs a dialog left `open` but not modal (one moved
+      // in the DOM after `showModal()` leaves the top layer and keeps its `open` attribute).
+      const dialog = track(contentRef);
       if (!isBrowser) return;
-      const dialog = contentRef.value;
       if (!dialog) return;
+      // `openModal` also drops a running exit (`data-closing`) when reopened mid-close.
       if (open) openModal(dialog);
       // The exit plays first, then `close()` (see `closeAnimated`). Not awaited: the task must
       // not hold the render.

@@ -466,56 +466,56 @@ export const layoutVariants = tv({
       // the pane stays on show while its track closes and turns hidden after, in every engine
       // (no `display` / `overlay` discrete transition, rule L26). Hidden, it is out of the
       // focus order and the accessibility tree.
-      "md:relative",
-      "md:inset-auto",
-      "md:h-auto",
-      "md:w-auto",
-      "md:layout-slide",
-      "md:[--layout-slide-size:var(--layout-support-expanded)]",
+      "support-pane:relative",
+      "support-pane:inset-auto",
+      "support-pane:h-auto",
+      "support-pane:w-auto",
+      "support-pane:layout-slide",
+      "support-pane:[--layout-slide-size:var(--layout-support-expanded)]",
       // `--field-bg` (the floated label's patch) follows the fill. The `.bg-surface*` rules in
       // `tokens/utilities.css` match the plain class only, not `md:` / `max-md:` variants.
-      "md:[--field-bg:var(--color-surface)]",
+      "support-pane:[--field-bg:var(--color-surface)]",
       // The popover UA style paints `Canvas` (white) on the <aside>; since the rounded surface
       // moved onto the panel, that square white box showed at the panel's corners (owner,
       // 2026-11-24: "put the corners back on the sub-rails Pane"). The <aside> paints nothing.
-      "md:bg-transparent",
-      "md:flex",
-      "md:data-[expanded=false]:invisible",
-      "md:transition-[visibility]",
-      "md:duration-medium-2",
-      "md:motion-reduce:transition-none",
+      "support-pane:bg-transparent",
+      "support-pane:flex",
+      "support-pane:data-[expanded=false]:invisible",
+      "support-pane:transition-[visibility]",
+      "support-pane:duration-medium-2",
+      "support-pane:motion-reduce:transition-none",
       // Below 840px: an M3 modal side sheet on the end edge, shown while open (`open:` is
       // `:popover-open`; a bare `flex` would show the closed popover). Surface
       // `surface-container-low`, elevation level 1, 16dp inner corners, at most 400dp.
-      "max-md:open:flex",
-      "max-md:inset-y-0",
-      "max-md:inset-s-auto",
-      "max-md:inset-e-0",
-      "max-md:h-dvh",
-      "max-md:max-h-none",
-      "max-md:w-[min(var(--layout-side-sheet-max),100vw)]",
-      "max-md:max-w-none",
-      "max-md:rounded-s-lg",
-      "max-md:bg-surface-container-low",
-      "max-md:[--field-bg:var(--color-surface-container-low)]",
-      "max-md:shadow-1",
+      "support-sheet:open:flex",
+      "support-sheet:inset-y-0",
+      "support-sheet:inset-s-auto",
+      "support-sheet:inset-e-0",
+      "support-sheet:h-dvh",
+      "support-sheet:max-h-none",
+      "support-sheet:w-[min(var(--layout-side-sheet-max),100vw)]",
+      "support-sheet:max-w-none",
+      "support-sheet:rounded-s-lg",
+      "support-sheet:bg-surface-container-low",
+      "support-sheet:[--field-bg:var(--color-surface-container-low)]",
+      "support-sheet:shadow-1",
       // M3: the page behind a modal sheet is dimmed with scrim at 32%.
       "backdrop:bg-scrim/32",
       // Motion below 840px (`layout.md` "Sheet motion"), as `Modal position="right"`: in from
       // the end edge, 500ms Emphasized; out, 200ms, played while it is still open
       // (`data-closing`) and only then `hidePopover()` (`closeAnimated`), so the sheet and its
       // scrim stay in the top layer in every browser. Mirrored in right-to-left (L10).
-      "max-md:transition-[translate]",
-      "max-md:duration-long-2",
-      "max-md:ease-emphasized",
-      "max-md:translate-x-full",
-      "max-md:rtl:-translate-x-full",
-      "max-md:open:translate-x-0",
-      "max-md:starting:open:translate-x-full",
-      "max-md:rtl:starting:open:-translate-x-full",
-      "max-md:open:data-closing:translate-x-full",
-      "max-md:rtl:open:data-closing:-translate-x-full",
-      "max-md:open:data-closing:duration-short-4",
+      "support-sheet:transition-[translate]",
+      "support-sheet:duration-long-2",
+      "support-sheet:ease-emphasized",
+      "support-sheet:translate-x-full",
+      "support-sheet:rtl:-translate-x-full",
+      "support-sheet:open:translate-x-0",
+      "support-sheet:starting:open:translate-x-full",
+      "support-sheet:rtl:starting:open:-translate-x-full",
+      "support-sheet:open:data-closing:translate-x-full",
+      "support-sheet:rtl:open:data-closing:-translate-x-full",
+      "support-sheet:open:data-closing:duration-short-4",
       "backdrop:opacity-0",
       "backdrop:transition-opacity",
       "backdrop:ease-linear",
@@ -528,7 +528,7 @@ export const layoutVariants = tv({
       // Tailwind sorts the breakpoint variant AFTER `motion-reduce:`, so the plain
       // `motion-reduce:transition-none` above lost to `max-md:transition-[translate]` (read in
       // the playground's stylesheet, 2026-11-24): the sheet still slid under reduced motion.
-      "max-md:motion-reduce:transition-none",
+      "support-sheet:motion-reduce:transition-none",
       "motion-reduce:backdrop:transition-none",
     ],
     // The part that scrolls: the pane's header and its body, on the pane ruler grid.
@@ -540,16 +540,16 @@ export const layoutVariants = tv({
       "overscroll-contain",
       "scrollbar-pane",
       // Below 840px only the start-side corners are round; the bar is on the square end side.
-      "max-md:[--scrollbar-track-margin:0px]",
+      "support-sheet:[--scrollbar-track-margin:0px]",
       // From 840px the panel is the pane's surface, of its final width (see `supportingPane`).
-      "md:layout-slide-content",
-      "md:rounded-(--layout-pane-radius)",
-      "md:bg-surface",
+      "support-pane:layout-slide-content",
+      "support-pane:rounded-(--layout-pane-radius)",
+      "support-pane:bg-surface",
     ],
     // The pane header takes the sheet's surface below 840px.
     supportHeader: [
-      "max-md:bg-surface-container-low",
-      "max-md:[--field-bg:var(--color-surface-container-low)]",
+      "support-sheet:bg-surface-container-low",
+      "support-sheet:[--field-bg:var(--color-surface-container-low)]",
     ],
     // Below 600px, where the companion rail is hidden: the companions as a tab row at the top
     // of the sheet (e-store's `CompanionTabs`). Hidden from 600px, where the rail is shown.
@@ -598,7 +598,7 @@ export const layoutVariants = tv({
       "fixed",
       "inset-e-0",
       "bottom-[calc(var(--layout-margin)+(--spacing(2)))]",
-      "z-(--z-scaffold-rail)",
+      "z-(--z-scaffold-side-toggle)",
       "h-10",
       "w-12",
       // 48 x 40 to the eye, 48 x 48 to the pointer (M3).
@@ -964,6 +964,29 @@ const LayoutRoot = component$<LayoutRootProps>(
         }).observe(probe);
       }),
     );
+    // Supporting-pane squeeze (2026-11-29, e-store's `supportPaneSqueezed`): from 840px the pane
+    // is the modal side sheet while the body could not keep its minimum beside it. CSS decides
+    // (`--layout-support-squeeze` on the `[data-layout-support-fit]` probe); the same kind of
+    // observer hands it over. False until measured, as the server renders.
+    const supportSheet = useSignal(false);
+    useOnDocument(
+      "qinit",
+      $(() => {
+        const probe = document.querySelector<HTMLElement>(
+          `[data-layout-support-fit="${supportId}"]`,
+        );
+        if (!probe || typeof ResizeObserver === "undefined") return;
+        new ResizeObserver(() => {
+          const squeezed = probe.getBoundingClientRect().width > 0;
+          if (supportSheet.value === squeezed) return;
+          // At once on the element too: `isSheetWidth` reads it, before the re-render.
+          probe
+            .closest(".layout-scaffold")
+            ?.toggleAttribute("data-support-sheet", squeezed);
+          supportSheet.value = squeezed;
+        }).observe(probe);
+      }),
+    );
     const supportExpanded = useBoundSignal(givenSupportExpanded, false);
     const activeCompanion = useBoundSignal<string | null>(
       givenActiveCompanion,
@@ -990,6 +1013,7 @@ const LayoutRoot = component$<LayoutRootProps>(
       navForced,
       drawerModalOpen,
       supportExpanded,
+      supportSheet,
       activeCompanion,
     });
     const styles = layoutVariants();
@@ -1012,6 +1036,7 @@ const LayoutRoot = component$<LayoutRootProps>(
           }
           data-layout-mode={layoutMode}
           data-support={supportExpanded.value ? "expanded" : "collapsed"}
+          data-support-sheet={supportSheet.value ? "" : undefined}
           data-trail={trailShown.value ? undefined : "hidden"}
           // The compact modal drawer left open while the window grows past 600px would keep the page
           // inert behind a rail that is now on show.
@@ -1038,6 +1063,12 @@ const LayoutRoot = component$<LayoutRootProps>(
               class="layout-nav-fit"
             />
           )}
+          {/* Supporting-pane squeeze: the probe that shows JavaScript what CSS decided. */}
+          <span
+            aria-hidden="true"
+            data-layout-support-fit={supportId}
+            class="layout-support-fit"
+          />
           {/* The plain tooltip of every `data-tooltip` control (e.g. IconButton). */}
           <TooltipProvider />
         </div>
@@ -2162,8 +2193,14 @@ export type LayoutSupportingPaneProps = Omit<
   showIcon?: IconName;
 };
 
-/** Below 840px (not the expanded window size) the supporting pane is a modal side sheet. */
-const isSheetWidth = () => !matchMedia(EXPANDED_QUERY).matches;
+/**
+ * Below 840px (not the expanded window size) the supporting pane is a modal side sheet, and from
+ * 840px while the scaffold is squeezed (`data-support-sheet`, set by `Layout.Root`'s probe at
+ * once, before its signal re-renders: `layout.css` "Supporting-pane squeeze", 2026-11-29).
+ */
+const isSheetWidth = () =>
+  !matchMedia(EXPANDED_QUERY).matches ||
+  !!document.querySelector(".layout-scaffold[data-support-sheet]");
 
 /**
  * Calls `done` once the scaffold's track transition (`grid-template-columns`, 300ms, `layout.css`)
@@ -2431,6 +2468,25 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
         void closeAnimated(sheet, () => {
           if (sheet.matches(":popover-open")) sheet.hidePopover();
         });
+      }
+    });
+
+    // The squeeze turning on or off (no window resize: a companion opened, the trail shown):
+    // the same as crossing 840px in `window:onResize$` below. Squeezed with the pane expanded
+    // but no sheet: collapse rather than pop a modal up; un-squeezed with the sheet open: it
+    // turns back into the pane (it stays expanded).
+    useTask$(({ track }) => {
+      const squeezed = track(() => layout.supportSheet.value);
+      if (isServer) return;
+      const sheet = sheetRef.value;
+      if (!sheet) return;
+      const open = sheet.matches(":popover-open");
+      if (!isSheetWidth()) {
+        sheet.removeAttribute(CLOSING_ATTR);
+        if (open) sheet.hidePopover();
+      } else if (squeezed && supportExpanded.value && !open) {
+        supportExpanded.value = false;
+        activeCompanion.value = null;
       }
     });
 

@@ -18,6 +18,26 @@
 /* Dark mode follows the `dark` class on <html> (set by ThemeModeScript and ThemeToggle). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The supporting pane's two modes (2026-11-29, e-store's `global.css`, ported): a modal side
+ * sheet below 840px AND from 840px while the scaffold has `data-support-sheet` (squeezed:
+ * `layout.css` "Supporting-pane squeeze"); side by side otherwise. e-store's
+ * `support-side-sheet` is not needed: ours is a side sheet at every sheet width. */
+@custom-variant support-sheet {
+  @media (width < 840px) {
+    @slot;
+  }
+  &:where(.layout-scaffold[data-support-sheet] *) {
+    @slot;
+  }
+}
+@custom-variant support-pane {
+  @media (width >= 840px) {
+    &:not(:where(.layout-scaffold[data-support-sheet] *)) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   /* Material 3 window size classes in place of Tailwind's default breakpoints:
      compact < 600px, sm = medium, md = expanded, lg = large, xl = extra-large. */

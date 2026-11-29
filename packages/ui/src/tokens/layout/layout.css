@@ -147,7 +147,7 @@
  * The supporting pane has a track from 840px (Material 3: two panes from the expanded window
  * size). Below that its track is 0px and the pane is a modal side sheet. */
 @media (min-width: 840px) {
-  .layout-scaffold[data-support="expanded"] {
+  .layout-scaffold[data-support="expanded"]:not([data-support-sheet]) {
     --layout-scaffold-support: var(--layout-support-expanded);
     --layout-scaffold-support-spacer: var(--layout-pane-spacer);
     --layout-scaffold-margin-end: 0px;
@@ -252,9 +252,57 @@
   }
 }
 @media (min-width: 840px) {
-  .layout-scaffold[data-support="expanded"] {
+  .layout-scaffold[data-support="expanded"]:not([data-support-sheet]) {
     --layout-nav-need-support: var(--layout-body-min);
   }
+}
+
+/* ── Supporting-pane squeeze (2026-11-29, e-store's `supportPaneSqueezed`, 2026-11-10) ─────────
+ * From 840px the supporting pane is side by side only while the body keeps `--layout-body-min`
+ * beside it with the drawer floated (the rail, the spacer, the pane and the end edge only).
+ * Short of that (an 844px landscape phone: the body was ~90px), it stays the modal side sheet it
+ * is below 840px: `Layout.Root` sets `data-support-sheet` from the `[data-layout-support-fit]`
+ * probe (1px = squeezed, 0 = room), and the `support-sheet:` / `support-pane:` variants
+ * (`global.css`) style both modes. Every term below is independent of the squeeze itself (the
+ * pane's own width, not the track's), so setting the attribute cannot flip the answer back.
+ * Owner 2026-11-29 ("look at the small screen ... landscape"). Differs from e-store: decided in
+ * CSS with the drawer FLOATED (e-store measures with the docked drawer); the drawer's own
+ * auto-float then re-decides against the room the squeeze gave back. */
+.layout-scaffold {
+  --layout-support-end: var(--layout-margin);
+  --layout-support-squeeze: 0px;
+}
+@media (min-width: 600px) {
+  .layout-scaffold:has([data-layout-trail]):not([data-trail="hidden"]) {
+    --layout-support-end: var(--layout-trail-width);
+  }
+}
+/* Decided whether or not the pane is open, so the mode is known before it opens (opening it at a
+ * squeezed width goes straight to the sheet). */
+@media (min-width: 840px) {
+  .layout-scaffold {
+    --layout-support-squeeze: clamp(
+      0px,
+      (
+          var(--layout-body-min) -
+            (
+              100% - var(--layout-nav-rail) - var(--layout-pane-spacer) -
+                var(--layout-support-expanded) - var(--layout-support-end)
+            )
+        ) *
+        10000,
+      1px
+    );
+  }
+}
+.layout-support-fit {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  align-self: start;
+  block-size: 0;
+  inline-size: var(--layout-support-squeeze);
+  visibility: hidden;
+  pointer-events: none;
 }
 .layout-nav-fit {
   grid-row: 1;
@@ -567,7 +615,10 @@
   display: grid;
   grid-template-rows:
     [rail-header-start] var(--layout-rail-header, var(--layout-pane-header))
-    [rail-header-end rail-body-start] minmax(0, 1fr)
+    /* `auto` minimum (2026-11-29, owner: landscape phone): the destinations keep their height and
+     * the RAIL scrolls (`overflow-y-auto` on the rail) when the window is short. With `0` the row
+     * shrank to nothing and the destinations spilled over the footer (light / dark switch). */
+    [rail-header-end rail-body-start] minmax(auto, 1fr)
     [rail-body-end rail-footer-start] auto
     [rail-footer-end rail-margin-start] var(
       --layout-rail-margin-bottom,

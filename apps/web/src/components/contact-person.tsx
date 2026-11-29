@@ -442,19 +442,24 @@ export const ContactPerson = component$<ContactPersonProps>(
           titleId={CONTACT_HEADING_ID}
           // Google's toolbar: Back, then the actions; the name is drawn beside the avatar.
           hideTitle
+          // Editing: a close button that asks before dropping changes (Google's edit view: X,
+          // then Save), in place of the back link (a link cannot ask). 2026-11-29.
           backHref={
-            trashed.value
-              ? contactsListHref("trash")
-              : editing.value
-                ? viewHref.value
+            editing.value
+              ? undefined
+              : trashed.value
+                ? contactsListHref("trash")
                 : backHref
           }
-          backLabel={
-            trashed.value
-              ? "Back to Trash"
-              : editing.value
-                ? "Cancel editing"
-                : "Back to contacts"
+          backLabel={trashed.value ? "Back to Trash" : "Back to contacts"}
+          leading={
+            editing.value ? (
+              <IconButton
+                icon="close"
+                label="Cancel editing"
+                onClick$={cancel$}
+              />
+            ) : undefined
           }
         >
           {trashed.value ? (
@@ -480,7 +485,8 @@ export const ContactPerson = component$<ContactPersonProps>(
               />
               {editing.value ? (
                 <>
-                  <Button look="text" label="Cancel" onClick$={cancel$} />
+                  {/* No text Cancel (2026-11-29): the header's leading arrow is already "Cancel
+                      editing" (Google's edit view: close, then Save). */}
                   {/* Submits the form below (HTML `form` attribute). */}
                   <Button
                     look="filled"
@@ -499,7 +505,10 @@ export const ContactPerson = component$<ContactPersonProps>(
                     label="Edit"
                     data-contact-edit=""
                   />
-                  <IconButton icon="delete" label="Delete" onClick$={delete$} />
+                  {/* Delete is a row of More, as Google Contacts' toolbar (star, Edit, More:
+                      Print / Export / Delete), not a fourth icon: on a phone the header held
+                      Back, star, Edit, Delete and More (owner 2026-11-29: "extra edit etc on
+                      the small screen"; M3 pane header: 1-2 essential actions, rule H5). */}
                   <Menu.Root>
                     <Menu.Trigger look="plain" aria-label="More actions">
                       <Icon name="more_vert" size="sm" />
@@ -544,6 +553,7 @@ export const ContactPerson = component$<ContactPersonProps>(
                           Reset to the site's version
                         </Menu.Item>
                       )}
+                      <Menu.Item onClick$={delete$}>Delete</Menu.Item>
                     </Menu.Content>
                   </Menu.Root>
                 </>

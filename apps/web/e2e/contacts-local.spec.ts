@@ -22,7 +22,9 @@ test("create, trash and delete a contact without sending it anywhere", async ({ 
   await page.reload();
   await expect(page.getByRole("heading", { name })).toBeVisible();
 
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  // Delete is a row of More (Google Contacts' toolbar, 2026-11-29).
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   // Delete goes back to the list, then says so; wait for that before leaving.
   await expect(page.getByText(`${name} moved to Trash`, { exact: true })).toBeVisible();
   await page.goto("/contacts/trash/");

@@ -61,7 +61,7 @@ Every `Item` prop (`headline`, `supportingText`, `overline`, `startIcon`, `start
 | `prefetchBundles` | `PrefetchStrategy`     | router default (`"visible"`) | With `href`: the router `Link`'s prop (through `UnstyledButton`). `"intent"` for a link to a heavy page (a map). NEW 2026-11-24, not in e-store                                                                                                                                           |
 | `rel`             | `string`               | -                            | With `href`: the link's `rel` (`me`, `external`); use `reload` for a link off the site. New 2026-11-24, not in e-store. `UnstyledButton` keeps a given `rel` (and adds `noopener noreferrer` for `_blank`).                                                                               |
 | `externalLabel`   | `string`               | `"external link"`            | With `href` and a `rel` containing `external`: the row ends with the `open_in_new` icon (its trailing icon, `role="img"` named by this text, mirrored in RTL). An explicit `end` / `endIcon` replaces it. NEW 2026-11-24, not in e-store; the reasons are in `button.md` "External links" |
-| `actions`         | `JSXOutput`            | -                            | The row's own controls, rendered BESIDE the row's link (a sibling of the `<a>` in the `<li>`, never inside it). Shown on hover / focus-within where the pointer can hover, always on touch. NEW 2026-11-25, not in e-store; see "Row actions"                                             |
+| `actions`         | `JSXOutput`            | -                            | The row's own controls, rendered BESIDE the row's link (a sibling of the `<a>` in the `<li>`, never inside it). Shown on hover / focus-within where the pointer can hover, always on touch from 600px, never on touch below 600px (2026-11-29). NEW 2026-11-25, not in e-store; see "Row actions"                                             |
 | `linkData`        | `{ [data-*]: string }` | -                            | With `href`: `data-*` on the `<a>`.                                                                                                                                                                                                                                                       |
 | `aria-label`      | `string`               | -                            | The row's name, on its interactive element (the `<a>`, else the `<li>`).                                                                                                                                                                                                                  |
 | `role`            | `string`               | -                            | Overrides the computed role.                                                                                                                                                                                                                                                              |
@@ -139,6 +139,9 @@ button in the row's `end` of a link row would be nested in the link; `actions` r
   `--list-actions-bg`.
 - Touch (`@media (hover: none)`): always shown, in their own column; the row's text ends before
   them.
+- Touch below 600px (2026-11-29, owner: "extra edit etc on the small screen"): hidden
+  (`display: none`); the row spans both columns and opens its record, which has the same actions
+  (Google Contacts' phone list shows no row actions).
 - The strip sits 3px in from the row's end (`--outline-width-focus-ring`), so the row's inward
   focus ring shows beside it (in Chrome the strip's fill covered the ring before). Pressing a
   control does not paint the row's pressed layer (`active:not-has-[...]`).

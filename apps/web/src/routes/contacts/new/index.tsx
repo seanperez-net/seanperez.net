@@ -7,9 +7,7 @@ import {
 } from "@qwik.dev/core";
 import { useLocation, useNavigate } from "@qwik.dev/router";
 import { ContactEditor } from "../../../components/contact-editor";
-import {
-  contactsListHead,
-} from "../../../components/contacts-placeholder";
+import { contactsListHead } from "../../../components/contacts-placeholder";
 import {
   BookFullError,
   createContact,
@@ -45,7 +43,14 @@ export default component$(() => {
   // VISIBLE-TASK AUDIT 2026-11-25: KEEP — a <dialog> opens by script after it exists; useTask$ tried (runs before render); later: one open-on-mount option in Modal (docs /core/tasks/)
   // eslint-disable-next-line qwik/no-use-visible-task
   useVisibleTask$(
-    () => {
+    ({ track }) => {
+      // Not until the navigation has settled (2026-11-29): on a client navigation the router
+      // updates `useLocation().url` one render AFTER the new page (rc.5 `forceStoreEffects` in
+      // its `.finally`), so the contacts layout first renders this page in the detail pane, then
+      // moves it after the panes (`DIALOG_ROUTE`). A dialog opened before the move was taken out
+      // of the top layer by it: left `open` but not modal, under the app bar (owner: "it gets
+      // overlapped ... if you refresh it works"). `isNavigating` turns false only after that.
+      if (track(() => loc.isNavigating)) return;
       open.value = true;
     },
     { strategy: "document-ready" },

@@ -73,6 +73,9 @@
   --z-pane-sticky: 10;
   --z-scaffold-rail: 10;
   --z-scaffold-app-bar: 20;
-  --z-scaffold-drawer: 30;
+  /* The side panel's fixed toggle (2026-11-29): above the panes' sticky headers (it was the
+   * rail's 10, the same as theirs, so DOM order decided). Replaces `--z-scaffold-drawer`, never
+   * used: the drawers are top-layer popovers / dialogs, above any z-index. */
+  --z-scaffold-side-toggle: 30;
   --z-scaffold-skip: 50;
 }

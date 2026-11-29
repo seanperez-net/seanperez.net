@@ -195,6 +195,12 @@ export type LayoutContextValue = {
   drawerModalOpen: Signal<boolean>;
   /** Whether the supporting pane is shown. `Layout.Root bind:supportExpanded`. */
   supportExpanded: Signal<boolean>;
+  /**
+   * From 840px, the supporting pane squeezed into its modal side sheet (the body could not keep
+   * its minimum beside it). Written by `Layout.Root`'s probe; false below 840px (the sheet there
+   * is by width). 2026-11-29, e-store's `supportPaneSqueezed`.
+   */
+  supportSheet: ReadonlySignal<boolean>;
   /** Whether the companion rail shows. `Layout.Root bind:trailShown`. */
   trailShown: Signal<boolean>;
   /** Which companion the supporting pane shows. `Layout.Root bind:activeCompanion`. */

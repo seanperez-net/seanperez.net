@@ -7,6 +7,7 @@ import {
   useSignal,
   type QRL,
   type Signal,
+  useOnDocument,
 } from "@qwik.dev/core";
 import {
   Button,
@@ -142,6 +143,25 @@ export const MessagesThread = component$<{
     const pane = el.closest("section");
     if (pane) tiny.value = pane.clientWidth < 20 * 16;
   });
+  // Also from the start of a loaded page (2026-11-29): on a cold page the first tap opened More
+  // (`popovertarget`, synchronous) before the lazy `measure$` above had loaded, so at a tiny width
+  // Contact me and the details were in neither the header nor the menu. One observer on the
+  // pane (as `Layout.Root`'s probes, `qinit`); `measure$` stays for client navigations, where
+  // `qinit` does not fire again and the handlers are already loaded.
+  useOnDocument(
+    "qinit",
+    $(() => {
+      const pane = document
+        .querySelector("[data-thread-more]")
+        ?.closest("section");
+      if (!pane || typeof ResizeObserver === "undefined") return;
+      new ResizeObserver(() => {
+        if (!pane.isConnected) return;
+        const small = pane.clientWidth < 20 * 16;
+        if (tiny.value !== small) tiny.value = small;
+      }).observe(pane);
+    }),
+  );
   // From the menu, focus goes back to the More button when the panel closes. The button is
   // looked up inside each handler (a plain function captured by a `$` is not serializable).
   const contactFromMenu$ = $(() =>
