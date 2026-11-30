@@ -30,7 +30,7 @@ import { useBoundSignal } from "../../utils/use-bound-signal";
  * the fixes listed in menu.md "Submenus".
  *
  * Left out (not needed yet): CheckboxItem, ItemIndicator, Group, GroupLabel, Shortcut,
- * `Item`'s submit mode, the trigger looks other than outlined / plain / bare, and
+ * `Item`'s submit mode, the trigger looks other than outlined / plain / bare / icon, and
  * e-store's anchor-positioning polyfill (a dynamic `import()`, which our rules forbid; CSS anchor
  * positioning is in every current browser).
  *
@@ -129,6 +129,17 @@ export const menuTriggerVariants = tv({
         "gap-2 rounded-full border-none px-2 text-label-large text-on-surface-variant",
       /** No padding or border: the trigger is its content (an avatar), centred in the target. */
       bare: "gap-2 rounded-full border-none p-0 text-label-large text-on-surface-variant",
+      /**
+       * NEW 2026-11-29: an ICON-ONLY trigger (⋮, ✎) drawn exactly as `IconButton look="standard"`:
+       * a circle as wide as it is tall, the icon centred, on-surface-variant. `plain` (px-2)
+       * made `xs` 36 x 32, an oval (owner: "the wrong size or rounded"), and its call sites
+       * drew a 20dp icon in a 40dp button where IconButton draws 24 (M3 icon buttons: small 40 /
+       * 24, extra small 32 / 20, specs read 2026-11-29). Put an `<Icon>` with no size in it: the
+       * look sizes it.
+       */
+      icon: [
+        "aspect-square rounded-full border-none p-0 text-on-surface-variant",
+      ],
     },
     /** As IconButton: `xs` 32dp, `sm` 40dp. */
     size: {
@@ -136,6 +147,12 @@ export const menuTriggerVariants = tv({
       sm: "h-10 min-w-10",
     },
   },
+  compoundVariants: [
+    // Extra small: a 20dp icon in the 32dp circle (M3 icon button XS).
+    { look: "icon", size: "xs", class: "*:data-qds-icon:size-5" },
+    // Small: a 24dp icon in the 40dp circle (M3 icon button S).
+    { look: "icon", size: "sm", class: "*:data-qds-icon:size-6" },
+  ],
   defaultVariants: { look: "outlined", size: "sm" },
 });
 

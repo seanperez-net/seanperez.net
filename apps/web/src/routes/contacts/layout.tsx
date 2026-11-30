@@ -609,8 +609,8 @@ export default component$(() => {
                 {(ownLabel.value ||
                   (plainList.value && selectable.value.length > 0)) && (
                   <Menu.Root>
-                    <Menu.Trigger look="plain" aria-label="More actions">
-                      <Icon name="more_vert" size="sm" />
+                    <Menu.Trigger look="icon" aria-label="More actions">
+                      <Icon name="more_vert" />
                     </Menu.Trigger>
                     <Menu.Content align="end">
                       {plainList.value && selectable.value.length > 0 && (
@@ -660,7 +660,10 @@ export default component$(() => {
               ready.value ? (
                 <ContactsMerge />
               ) : (
-                <LoadingIndicator centered aria-label="Looking for duplicates" />
+                <LoadingIndicator
+                  centered
+                  aria-label="Looking for duplicates"
+                />
               )
             ) : (
               <>
@@ -824,7 +827,10 @@ export default component$(() => {
                   slug.value !== "frequent" &&
                   rows.value.length > 0 && (
                     // The site's contacts are in the HTML; the visitor's join once read.
-                    <LoadingIndicator centered aria-label="Loading your contacts" />
+                    <LoadingIndicator
+                      centered
+                      aria-label="Loading your contacts"
+                    />
                   )}
               </>
             )}

@@ -26,7 +26,7 @@ button (`Menu.Trigger`) opening a `role="menu"` popover in the top layer.
 ## API
 
 - `Menu.Root`: `open?: Signal<boolean>`, `onOpenChange$`.
-- `Menu.Trigger`: `look` `outlined` (default) / `plain` / `bare` (no padding: an avatar);
+- `Menu.Trigger`: `look` `outlined` (default) / `plain` / `bare` (no padding: an avatar) / `icon` (NEW 2026-11-29: an icon-only trigger drawn as `IconButton`, a circle, 24dp icon at `sm` 40dp, 20dp at `xs` 32dp; put a bare `<Icon>` in it, no `size`);
   `size` `xs` 32dp / `sm` 40dp (default); 48dp touch target either way. `unstyled` (e-store's
   `Dropdown.Trigger unstyled`, ported 2026-11-23): none of these classes, the host draws it
   (`SplitButton.Trigger`, `FABMenu.Trigger`); the ARIA, popover and keys stay.
@@ -65,7 +65,7 @@ A click outside closes it (light dismiss) and leaves focus where the click put i
 ## Where it differs from e-store
 
 Left out: CheckboxItem, ItemIndicator, Group, GroupLabel, Shortcut, the submenu parts,
-`Item`'s submit mode, trigger looks other than outlined / plain / bare and sizes other than
+`Item`'s submit mode, trigger looks other than outlined / plain / bare / icon and sizes other than
 xs / sm, and the anchor-positioning polyfill (a dynamic `import()`, which our rules forbid).
 Changed (each is e-store finding 26-29, 34 in its `.claude/reference/findings-from-seanperez-ui-port.md`):
 

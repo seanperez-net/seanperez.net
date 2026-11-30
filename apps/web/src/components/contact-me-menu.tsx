@@ -48,14 +48,10 @@ export const ContactMeMenu = component$(() => {
   const nav = useNavigate();
   return (
     <Menu.Root>
-      <Menu.Trigger look="plain" aria-label="More options for Contact me">
-        <Icon name="more_vert" size="sm" />
+      <Menu.Trigger look="icon" aria-label="More options for Contact me">
+        <Icon name="more_vert" />
       </Menu.Trigger>
-      <Menu.Content
-        align="end"
-        capture:click
-        onClick$={cancelPlainLinkClick}
-      >
+      <Menu.Content align="end" capture:click onClick$={cancelPlainLinkClick}>
         <Menu.Item
           data-remove-app="contact"
           data-client-nav

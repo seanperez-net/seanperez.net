@@ -209,6 +209,17 @@ and the primary pane was ~90px wide.
   me opens as a 400px sheet, focus on Name, `main` inert); 1000 x 600 Messages (not squeezed,
   drawer floats, pane beside a 512px body).
 
+## Drawer subheads (NEW 2026-11-29, not in e-store)
+
+A drawer GROUP (a child with its own `items`) is e-store's accordion by default. `collapsible: false`
+draws M3's drawer subhead instead ("Navigation drawers can include headers, subheads, and
+dividers", m3 navigation-drawer guidelines, read 2026-11-29): the label over rows that are
+always shown, no button, no chevron, `role="group"` named by the label. `action: { href, label,
+icon }` adds one trailing icon-button link (Google Contacts' "+" beside Labels). Owner 2026-11-29:
+"why are there dropdowns". Contacts' "Fix & manage" and "Labels" use it; "Create label" is the
+"+". Known gaps (review panel 2026-11-29): the action link takes no current-page mark on its own
+route; the subhead ignores `nested` (its inset is fixed). Tested in `apps/web/e2e/m3-headers-drawer.spec.ts`.
+
 ## Drawer auto-float (NEW 2026-11-25, not in e-store)
 
 Owner, 2026-11-25: "the drawer can change to floating and forced back into docked if necessary to

@@ -54,7 +54,7 @@ With `onDelete$`, each message gets a `more_vert` menu button beside its bubble 
 inner side: after an incoming one, before an outgoing one), named "Message actions: {name}"
 (`labels.messageActions`), holding ONE item, Delete (`labels.deleteMessage`,
 `data-chat-delete="<id>"`). FROM E-STORE (`@estore/chat` `message-list.tsx`: `Menu.Trigger
-look="plain" size="xs"`, `Menu.Content align="end"`, `Menu.Item` with an icon, hidden until hover
+look="icon" size="xs"` (a 32dp circle, 2026-11-29), `Menu.Content align="end"`, `Menu.Item` with an icon, hidden until hover
 or focus), cut to Delete; e-store's reply, edit, pin, star and mark-unread items are left out.
 Differences: it shows on any message the host allows (here: every message, the visitor's copy),
 it stays visible while its menu is open, and it is always visible on a coarse pointer (touch has

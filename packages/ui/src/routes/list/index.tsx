@@ -265,10 +265,10 @@ export default component$(() => {
                       />
                       <Menu.Root>
                         <Menu.Trigger
-                          look="plain"
+                          look="icon"
                           aria-label={`More actions for ${p.name}`}
                         >
-                          <Icon name="more_vert" size="sm" />
+                          <Icon name="more_vert" />
                         </Menu.Trigger>
                         <Menu.Content align="end">
                           <Menu.Item

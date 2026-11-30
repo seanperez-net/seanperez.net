@@ -400,8 +400,8 @@ export const ContactRowActions = component$<{
         label={`Edit ${name}`}
       />
       <Menu.Root>
-        <Menu.Trigger look="plain" aria-label={`More actions for ${name}`}>
-          <Icon name="more_vert" size="sm" />
+        <Menu.Trigger look="icon" aria-label={`More actions for ${name}`}>
+          <Icon name="more_vert" />
         </Menu.Trigger>
         <Menu.Content align="end">
           <Menu.Item onClick$={() => export$("vcard")}>

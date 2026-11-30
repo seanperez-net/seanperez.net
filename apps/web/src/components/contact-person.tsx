@@ -510,8 +510,8 @@ export const ContactPerson = component$<ContactPersonProps>(
                       Back, star, Edit, Delete and More (owner 2026-11-29: "extra edit etc on
                       the small screen"; M3 pane header: 1-2 essential actions, rule H5). */}
                   <Menu.Root>
-                    <Menu.Trigger look="plain" aria-label="More actions">
-                      <Icon name="more_vert" size="sm" />
+                    <Menu.Trigger look="icon" aria-label="More actions">
+                      <Icon name="more_vert" />
                     </Menu.Trigger>
                     <Menu.Content align="end">
                       <Menu.Item
@@ -638,7 +638,8 @@ export const ContactPerson = component$<ContactPersonProps>(
             <div
               class="flex flex-wrap items-center gap-2"
               role="group"
-              aria-label="Labels"
+              // Not "Labels": the Contacts drawer's subhead group has that name (2026-11-29).
+              aria-label="Contact labels"
             >
               {record.source === "import" && (
                 <Button
@@ -664,12 +665,12 @@ export const ContactPerson = component$<ContactPersonProps>(
               <Dropdown.Root>
                 {labelRows.value.length ? (
                   <Dropdown.Trigger
-                    look="plain"
+                    look="icon"
                     size="xs"
                     aria-label="Manage labels"
                     data-contact-labels=""
                   >
-                    <Icon name="edit" size="sm" />
+                    <Icon name="edit" />
                   </Dropdown.Trigger>
                 ) : (
                   <Dropdown.Trigger

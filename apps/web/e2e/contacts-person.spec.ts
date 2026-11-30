@@ -65,7 +65,7 @@ test("person page: star, edit in place, delete", async ({ page }) => {
 test("labels: the + Label menu applies a label at once", async ({ page }) => {
   const name = `Bea Label ${Date.now()}`;
   await createContact(page, name);
-  const labels = page.getByRole("group", { name: "Labels" });
+  const labels = page.getByRole("group", { name: "Contact labels" });
 
   await labels.getByRole("button", { name: "Label" }).click();
   // The menu is named by its trigger (APG); "Manage labels" is its group heading.

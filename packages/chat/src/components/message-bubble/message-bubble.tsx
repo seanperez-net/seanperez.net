@@ -25,7 +25,7 @@ import {
  * `showStatus`: the status line (the host sets it on the viewer's LAST message); a `failed`
  * message always shows it ("Not sent" must stay on every message that was not sent).
  * `onDelete$` (2026-11-25): the message's ACTIONS menu, e-store's pattern (`@estore/chat`
- * `message-list.tsx`: a `more_vert` `Menu.Trigger look="plain" size="xs"`, shown on hover or
+ * `message-list.tsx`: a `more_vert` `Menu.Trigger look="icon" size="xs"` (a 32dp circle, 2026-11-29), shown on hover or
  * focus, `Menu.Item` with an icon), cut to Delete. Beside the bubble, on its inner side. Always
  * shown on a coarse pointer (no hover there). The host confirms and deletes.
  */
@@ -177,44 +177,44 @@ export const ChatMessageBubble = component$<ChatMessageBubbleProps>(
           </p>
         )}
         <div class={s.line()}>
-        <p class={s.bubble()}>
-          {/* The sender in words: side and colour say nothing to a screen reader, and a
+          <p class={s.bubble()}>
+            {/* The sender in words: side and colour say nothing to a screen reader, and a
               grouped bubble shows no name. Then the time, which the header shows only once. */}
-          <span class="sr-only">
-            {m.mine ? L.you : m.author.name},{" "}
-            {formatMessageTime(m.createdAt, locale, timeZone)}:{" "}
-          </span>
-          {/* Links and chips (2026-11-24, `message-embeds`); a streaming reply stays plain
+            <span class="sr-only">
+              {m.mine ? L.you : m.author.name},{" "}
+              {formatMessageTime(m.createdAt, locale, timeZone)}:{" "}
+            </span>
+            {/* Links and chips (2026-11-24, `message-embeds`); a streaming reply stays plain
               text until it lands whole. */}
-          {m.streaming ? m.body : renderChatBody(m, labels)}
-          {m.streaming && <span aria-hidden="true" class={s.caret()} />}
-        </p>
-        {onDelete$ && !m.streaming && (
-          <div data-chat-actions="" class={s.actions()}>
-            <Menu.Root>
-              <Menu.Trigger
-                look="plain"
-                size="xs"
-                aria-label={fillLabel(L.messageActions, {
-                  name: m.mine ? L.you : m.author.name,
-                })}
-              >
-                <Icon name={moreIcon} size="sm" />
-              </Menu.Trigger>
-              {/* Opens away from the bubble: toward the column's middle (seen in Chrome 2026-11-25:
-                  e-store's `end` covered an incoming bubble's text). */}
-              <Menu.Content align={m.mine ? "end" : "start"}>
-                <Menu.Item
-                  data-chat-delete={m.id}
-                  onClick$={() => onDelete$(m.id)}
+            {m.streaming ? m.body : renderChatBody(m, labels)}
+            {m.streaming && <span aria-hidden="true" class={s.caret()} />}
+          </p>
+          {onDelete$ && !m.streaming && (
+            <div data-chat-actions="" class={s.actions()}>
+              <Menu.Root>
+                <Menu.Trigger
+                  look="icon"
+                  size="xs"
+                  aria-label={fillLabel(L.messageActions, {
+                    name: m.mine ? L.you : m.author.name,
+                  })}
                 >
-                  <Icon name={deleteIcon} size="sm" />
-                  <span class="ms-3">{L.deleteMessage}</span>
-                </Menu.Item>
-              </Menu.Content>
-            </Menu.Root>
-          </div>
-        )}
+                  <Icon name={moreIcon} />
+                </Menu.Trigger>
+                {/* Opens away from the bubble: toward the column's middle (seen in Chrome 2026-11-25:
+                  e-store's `end` covered an incoming bubble's text). */}
+                <Menu.Content align={m.mine ? "end" : "start"}>
+                  <Menu.Item
+                    data-chat-delete={m.id}
+                    onClick$={() => onDelete$(m.id)}
+                  >
+                    <Icon name={deleteIcon} size="sm" />
+                    <span class="ms-3">{L.deleteMessage}</span>
+                  </Menu.Item>
+                </Menu.Content>
+              </Menu.Root>
+            </div>
+          )}
         </div>
         {/* Link cards UNDER the bubble, outside its `<p>` (block content) and its sr-only
             prefix; each card is one link, none nested in the bubble's. */}
