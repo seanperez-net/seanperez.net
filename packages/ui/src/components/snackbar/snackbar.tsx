@@ -87,7 +87,7 @@ export const snackbarVariants = tv({
       "p-0",
       "inset-auto",
       // Safe areas (2026-11-29): 16dp above the home indicator.
-      "bottom-[calc(--spacing(4)+var(--safe-bottom))]",
+      "bottom-[calc(--spacing(4)+var(--safe-tap-bottom))]",
       "overflow-visible",
       // Compact: 16dp margins either side. From 600dp: as wide as its content, 344 to 672dp.
       "inset-s-[max(--spacing(4),var(--safe-inline-start))]",

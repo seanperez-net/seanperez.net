@@ -403,7 +403,7 @@
   grid-row: body-start / body-end;
   /* Below 600px the pane meets the bottom edge: its content keeps clear of the home indicator
    * through `--layout-pane-safe-bottom`, read by the pane rulers' bottom inset (below). */
-  --layout-pane-safe-bottom: var(--safe-bottom);
+  --layout-pane-safe-bottom: var(--safe-tap-bottom);
   @media (min-width: 600px) {
     grid-column: body-col-start / body-col-end;
     --layout-pane-safe-bottom: 0px;
@@ -545,6 +545,16 @@
   position: sticky;
   top: 0;
   z-index: var(--z-pane-sticky);
+  /* M3 app bar (material-web tokens v0_192 `top-app-bar-small`): `surface` at rest,
+     `on-scroll-container-color` `surface-container` once the pane's content scrolls under it.
+     CSS only, by the pane's scroll position (a scroll-driven animation over the first 4px); a
+     pane that does not scroll (Messages' transcript scrolls in its own log) stays `surface`, as
+     does a browser without scroll timelines. 2026-11-29 (owner: surface heights audit). */
+  @supports (animation-timeline: scroll()) {
+    animation: pane-header-on-scroll linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0 4px;
+  }
   /* The title row runs 8px into the end inset (`action-end`), so a close button at its end has
      its icon on the margin line without a negative margin. */
   > * {
@@ -719,6 +729,9 @@
  * only (M3: "Back button: Appears in detail view only for single-pane layouts"). */
 [data-pane="primary"]:has(> [data-qds-list-detail]) {
   background-color: transparent;
+  /* The size container the list-detail grid reads (its columns, the back arrow, the panes'
+     hiding): the `<main>`, the grid's only parent, so the grid needs no wrapper (2026-11-29). */
+  container: list-detail / inline-size;
 }
 [data-pane="primary"]:has(> [data-qds-list-detail]):fullscreen {
   background-color: var(--color-surface-container);
@@ -731,7 +744,7 @@
 /* `panes="one"` (NEW 2026-11-25, Google Contacts' single pane): one column at every width, the
  * pane `view` names, the back arrow always (rule above skips it). Unlayered, so it wins over the
  * slots' two-pane utilities. */
-[data-qds-list-detail][data-panes="one"] > div {
+[data-qds-list-detail][data-panes="one"] {
   grid-template-columns: minmax(0, 1fr);
 }
 [data-qds-list-detail][data-panes="one"][data-view="detail"]
@@ -797,7 +810,6 @@
     :is(
       .scaffold-body,
       [data-qds-list-detail],
-      [data-qds-list-detail] > div,
       [data-qds-list-pane],
       [data-qds-detail-pane]
     ) {
@@ -810,5 +822,12 @@
   }
   .layout-scaffold [data-qds-list-detail][data-view="detail"] [data-qds-list-pane] {
     display: none !important;
+  }
+}
+
+/* The pane header's on-scroll colour (`pane-header-bleed`). */
+@keyframes pane-header-on-scroll {
+  to {
+    background-color: var(--color-surface-container);
   }
 }

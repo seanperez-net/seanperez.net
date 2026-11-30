@@ -30,6 +30,22 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-inline-start: var(--safe-left);
   --safe-inline-end: var(--safe-right);
+  /* The lowest a TAPPABLE control's bottom edge may sit above the screen's bottom edge. */
+  --safe-tap-bottom: var(--safe-bottom);
+}
+/* In a phone's browser tab (not an installed app), the browser's own bottom bar takes taps near
+ * the bottom edge: Safari shows its toolbar instead of passing the tap on ("This is expected
+ * behavior", Apple, WebKit bug 194235; reported 44px on iOS 12, 50px on iOS 15, bug 230579), and
+ * `env(safe-area-inset-bottom)` reads 0 while that bar is minimized, so it cannot be the guard.
+ * No CSS reports the bar (WebKit bug 300965, Apple: matching the inset to it "would break more
+ * websites than it would fix"). So: a 40px floor here, which puts a control 16px above it at
+ * 56px, over every reported zone. Text may sit lower; buttons may not. Research and proof:
+ * `.claude/notes/browser-bottom-bar-2026-11-29.md`. Support: `display-mode` iOS Safari 12.2,
+ * `pointer` Chrome Android 50 (MDN browser-compat-data). */
+@media (pointer: coarse) and (display-mode: browser) {
+  :root {
+    --safe-tap-bottom: max(var(--safe-bottom), 40px);
+  }
 }
 [dir="rtl"] {
   --safe-inline-start: var(--safe-right);

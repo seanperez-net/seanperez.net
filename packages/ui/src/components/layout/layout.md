@@ -415,6 +415,14 @@ only in two-pane, a placeholder in the detail pane until something is chosen).
 - The part is the bleed primary pane's one root; the primary pane turns transparent
   (`[data-pane="primary"]:has(> [data-qds-list-detail])`, `layout.css`), so the two panes are two
   `surface` cards with `--layout-pane-radius` on the scaffold, `--layout-pane-spacer` between.
+- ONE element (flattened 2026-11-29, owner: "flatten the nesting"): `Layout.ListDetail` IS the
+  grid of the two panes; until then it was a size-container `<div>` around a grid `<div>`, because
+  an element cannot query its own size. The container is now the `<main>` itself
+  (`container: list-detail / inline-size` on `[data-pane="primary"]:has(> [data-qds-list-detail])`,
+  `layout.css`), so a pane header sits pane > grid > main > scaffold. Checked in Chrome at 1280 /
+  700 / 390 (two panes, one pane + back, list + FAB) and on Contacts' `panes="one"`. (It was
+  briefly reverted while a WebKit e2e reload hang was blamed on it; the RULE 3 panel found the
+  hang was the spec reloading mid-load, fixed in `site-updates.spec.ts`.)
 - Two panes from a 43rem CONTAINER width (`@container/list-detail`), list fixed at
   `--layout-pane-fixed` (360px, e-store's token name). Below it, `view` (from the URL, rule L19)
   picks the one pane shown. The container is the primary pane, so a docked drawer and an open
@@ -928,3 +936,26 @@ header and not hand-built (rule H5 in `.claude/rules/m3-hierarchy.md`).
 - Snackbar `position="start"` from 600px: `max(24px, inset-start)` (fable).
 - OPEN: focus return when the sheet opened below 600px closes at 600-839px (the opener is then
   hidden); the app bar action beside the Messages header's own Contact me / Details (owner).
+
+### The browser's own bottom bar (2026-11-29)
+
+`--safe-tap-bottom` (`global.css`): the lowest a TAPPABLE control's bottom edge may sit. The home
+indicator, and in a phone's browser tab (`(pointer: coarse) and (display-mode: browser)`) at least
+40px, so a control 16px above it is at 56px: Safari takes taps near the bottom edge to show its
+toolbar (Apple: "expected behavior", WebKit bug 194235) and nothing in CSS reports that bar. Panes
+at the bottom edge pad by it (`--layout-pane-safe-bottom`), as do the supporting sheet and the
+snackbar. Text may sit lower (Maps' credits); buttons may not. Research, the three agents' findings
+and the proof: workspace `.claude/notes/browser-bottom-bar-2026-11-29.md`.
+
+Pages that open the side panel themselves (Messages' header: Contact me, Details) mark those
+controls `data-layout-opens-support` (with `aria-controls` = the pane); the app bar's opener then
+hides (`:root:has(...)`), so one panel never has two openers on screen (owner 2026-11-29). A marked
+control must be on screen wherever the app bar's opener would be (below 600px).
+
+### Pane header on scroll (2026-11-29)
+
+M3 app bar tokens (material-web v0_192 `top-app-bar-small`): `container-color` `surface`,
+`on-scroll-container-color` `surface-container`. The pane header follows them by CSS alone (a
+scroll-driven animation over the pane's first 4px, `pane-header-bleed`). Checked in Chrome on
+`/contacts/sean-perez/`: rest rgb(17,19,24) = surface, scrolled rgb(29,32,36) = the app bar's
+surface-container, back to surface at the top.

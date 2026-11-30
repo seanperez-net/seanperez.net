@@ -21,6 +21,11 @@
 
 [data-map-view] {
   --map-ctrl-inset: var(--layout-margin, 16px);
+  /* The home indicator while the map's pane meets the bottom edge (below 600px), else 0. */
+  --map-safe-bottom: min(
+    var(--layout-pane-safe-bottom, 0px),
+    var(--safe-bottom)
+  );
   --map-ctrl-gap: 8px;
   --map-icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M440-280h80v-240h-80v240Zm68.5-331.5Q520-623 520-640t-11.5-28.5Q497-680 480-680t-28.5 11.5Q440-657 440-640t11.5 28.5Q463-600 480-600t28.5-11.5ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z'/%3E%3C/svg%3E");
 }
@@ -74,7 +79,7 @@
     var(--safe-left),
     var(--safe-right)
   );
-  --layout-pane-safe-bottom: var(--safe-bottom);
+  --map-safe-bottom: var(--safe-bottom);
   z-index: 99999;
 }
 [data-map-view]:fullscreen,
@@ -126,9 +131,7 @@
 }
 [data-map-view] .maplibregl-ctrl-bottom-left,
 [data-map-view] .maplibregl-ctrl-bottom-right {
-  inset-block-end: calc(
-    var(--map-ctrl-inset) + var(--layout-pane-safe-bottom, 0px)
-  );
+  inset-block-end: calc(var(--map-ctrl-inset) + var(--map-safe-bottom, 0px));
 }
 [data-map-view] .maplibregl-ctrl {
   margin: 0;
@@ -213,4 +216,42 @@
   .maplibregl-ctrl-attrib.maplibregl-compact-show
   .maplibregl-ctrl-attrib-button {
   background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* The bottom corners hold text only (scale, credits): they sit above the home indicator but may
+   sit in the zone where a phone browser's own bar takes taps (owner 2026-11-29: "put words down
+   there ... leave the info button up and out of the touch space"). So, in a phone's browser tab,
+   the info button leaves the credits pill and floats a gap ABOVE it, its bottom edge at least
+   `--safe-tap-bottom` + 16px up (global.css). Folded, the pill keeps its text box (hidden) so the
+   button stays at the same height; installed apps (no browser bar) keep the button in the pill. */
+@media (pointer: coarse) and (display-mode: browser) {
+  [data-map-view] .maplibregl-ctrl-attrib-button {
+    inset-block-start: auto;
+    inset-block-end: max(
+      calc(100% + var(--map-ctrl-gap)),
+      calc(
+        var(--safe-tap-bottom) + 16px - var(--map-ctrl-inset) -
+          var(--map-safe-bottom, 0px)
+      )
+    );
+  }
+  /* The scale shares the button's row: it stands aside by the button (32dp) and the gap. */
+  [data-map-view]
+    .maplibregl-ctrl-bottom-right:has(.maplibregl-ctrl-attrib-button)
+    .maplibregl-ctrl-scale {
+    margin-inline-end: calc(32px + var(--map-ctrl-gap));
+  }
+  [data-map-view] .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+    padding-inline: 0;
+  }
+  [data-map-view]
+    .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show {
+    padding-inline: 12px;
+  }
+  [data-map-view]
+    .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact:not(
+      .maplibregl-compact-show
+    ) {
+    background-color: transparent;
+  }
 }

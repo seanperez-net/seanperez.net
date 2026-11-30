@@ -57,6 +57,10 @@ test("Site updates shows the feed's posts, read-only, newest at the bottom", asy
   // A visitor who never opened the channel: only the newest post is unread (1, not all listed).
   await page.goto("/messages/");
   await page.evaluate(() => localStorage.removeItem("spn.v1.siteUpdatesSeen"));
+  // Let the first load finish its module fetches: a WebKit reload fired while dozens are still in
+  // flight (dev server, unbundled) never sent the new request (RULE 3 panel, 2026-11-29: hung 4/4
+  // without this wait, 3/3 passed with it).
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(row(page)).toContainText(`Spec update A ${RUN}`);
   await expect(row(page)).toContainText("1 unread");

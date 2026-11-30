@@ -68,6 +68,9 @@ export default defineConfig(({ command, mode }): UserConfig => {
     //       }
     //     : undefined,
     server: {
+      // Local Cloudflare state (Miniflare's emails, D1 files): never source. Watching it reloaded
+      // the page on every email the contact flow sent (QWIK-DEFAULTS.md 2026-11-29).
+      watch: { ignored: ["**/.wrangler/**"] },
       headers: {
         // Don't cache the server response in dev mode
         "Cache-Control": "public, max-age=0",

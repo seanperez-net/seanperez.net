@@ -99,6 +99,14 @@ export const layoutVariants = tv({
     // Below 600px only, where there is no rail: the menu button and the theme switch.
     appBarMenu: ["sm:hidden"],
     appBarTheme: ["sm:hidden"],
+    // The app bar's side-panel opener: below 600px only, and not while the page shows its own
+    // control for the panel (`data-layout-opens-support`, e.g. Messages' header: Contact me,
+    // Details), so one panel never has two openers on screen (owner 2026-11-29: "hide it where
+    // the header already opens the panel").
+    appBarSidePanel: [
+      "sm:hidden",
+      "[:root:has([data-layout-opens-support])_&]:hidden",
+    ],
     rail: ["scaffold-rail", "z-(--z-scaffold-rail)", "max-sm:hidden"],
     // e-store's rail FAB box (`nav-rail.tsx` `data-qds-nav-rail-fab`: `py-3`, centred in the icon
     // column). M3: a FAB nested in the rail rests at elevation level 0 (navigation rail
@@ -384,19 +392,15 @@ export const layoutVariants = tv({
     // reads (43rem: the list's 360 + the 24 spacer + a 304 detail; the primary track at an 840px
     // window with nothing beside it measured 696px). Which pane shows in single-pane comes from
     // `data-view` (rule L19). The back arrow and the `<main>`'s surface: `layout.css`.
+    // ONE element: the grid of the two panes (2026-11-29, owner: "flatten the nesting"; it was a
+    // container div around a grid div). The size container it reads is the `<main>` around it
+    // (`layout.css` "List-detail": an element cannot query its own size).
     listDetail: [
       "group/ld",
-      "@container/list-detail",
       "relative",
       "row-[title-start/body-end]",
-      "flex",
-      "min-h-0",
-      "flex-col",
-    ],
-    listDetailGrid: [
       "grid",
       "min-h-0",
-      "flex-1",
       "grid-cols-[minmax(0,1fr)]",
       "grid-rows-[minmax(0,1fr)]",
       "gap-x-(--layout-pane-spacer)",
@@ -521,7 +525,7 @@ export const layoutVariants = tv({
       // the end inset the sheet's padding already covers, and its bottom inset becomes
       // max(margin, home indicator) (`--layout-pane-safe-bottom`, read by the rulers).
       "support-sheet:[--layout-pane-rulers-inset-end:max(0px,var(--layout-margin)-var(--safe-inline-end))]",
-      "support-sheet:[--layout-pane-safe-bottom:var(--safe-bottom)]",
+      "support-sheet:[--layout-pane-safe-bottom:var(--safe-tap-bottom)]",
       "support-sheet:h-dvh",
       "support-sheet:max-h-none",
       "support-sheet:w-[min(var(--layout-side-sheet-max)+var(--safe-inline-end),100vw)]",
@@ -1218,7 +1222,7 @@ const LayoutAppBar = component$<LayoutAppBarProps>(
             on mobile (search, this). */}
         {(layout.config.value.companions?.length ?? 0) > 0 && (
           <IconButton
-            class="sm:hidden"
+            class={styles.appBarSidePanel()}
             icon={sidePanelIcon}
             label={sidePanelLabel}
             aria-controls={layout.supportId}
@@ -2208,9 +2212,7 @@ const LayoutListDetail = component$<LayoutListDetailProps>(
         data-panes={panes}
         class={[styles.listDetail(), className]}
       >
-        <div class={styles.listDetailGrid()}>
-          <Slot />
-        </div>
+        <Slot />
         {fab && (
           <div data-qds-list-detail-fab="" class={styles.listDetailFab()}>
             {freshJsx(fab)}

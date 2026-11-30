@@ -166,6 +166,8 @@ export const MessagesThread = component$<{
             class="sm:hidden"
             icon="waving_hand"
             label="Contact me"
+            aria-controls={layout.supportId}
+            data-layout-opens-support
             onClick$={contact$}
           />
         )}
@@ -173,6 +175,8 @@ export const MessagesThread = component$<{
           class="sm:hidden"
           icon={MESSAGES_DETAILS_COMPANION.icon}
           label={MESSAGES_DETAILS_COMPANION.label}
+          aria-controls={layout.supportId}
+          data-layout-opens-support
           onClick$={details$}
         />
         {/* DEMO: Search only says "not built yet"; WIP: only with the release switch on

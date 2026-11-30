@@ -95,19 +95,31 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
   await page.goto("/messages/sean-perez/");
   const send = page.locator("main").getByRole("button", { name: /^Send/ });
   await expect(send).toBeVisible();
-  const opener = page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true }).first();
-  await expect(opener).toBeVisible();
-  const a = (await opener.boundingBox())!;
-  const b = (await send.boundingBox())!;
-  const overlap =
-    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-  expect(overlap).toBe(false);
   const appBarOpener = page
     .locator("header")
     .first()
     .getByRole("button", { name: "Show side panel" });
+  // Every control that opens the panel here, wherever it sits: none covers Send.
+  const openers = isMobile
+    ? page.locator("main").getByRole("button", { name: /^(Contact me|Conversation details)$/ })
+    : page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true });
+  const opener = openers.last();
+  await expect(opener).toBeVisible();
+  const b = (await send.boundingBox())!;
+  for (const box of await Promise.all((await openers.all()).map((o) => o.boundingBox()))) {
+    const a = box!;
+    const overlap =
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    expect(overlap).toBe(false);
+  }
+  const a = (await opener.boundingBox())!;
   if (isMobile) {
-    // Below 600px it is an app bar action, the only opener (the old tab is gone).
+    // Owner 2026-11-29: "hide it where the header already opens the panel". Messages' header has
+    // Contact me and the details (`data-layout-opens-support`): no app bar opener here.
+    await expect(appBarOpener).toBeHidden();
+    await expect(opener).toHaveAttribute("aria-controls", "layout-support");
+    // A page without its own opener: the app bar action is the only one.
+    await page.goto("/contacts/");
     await expect(appBarOpener).toBeVisible();
     await expect(
       page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true }),
@@ -154,4 +166,33 @@ test("Messages drawer: subheads, not dropdowns", async ({ page, isMobile }) => {
   await expect(
     drawer.getByRole("group", { name: "Shortcuts" }).getByRole("link", { name: "Mentions" }),
   ).toBeVisible();
+});
+
+test("phone browser tab: buttons stay 56px clear of the bottom edge, text may sit lower", async ({
+  page,
+  isMobile,
+}) => {
+  // Owner 2026-11-29: the browser's own bottom bar takes taps near the edge (WebKit bug 194235);
+  // `--safe-tap-bottom` (global.css) keeps tappable controls out of it.
+  test.skip(!isMobile, "a touch phone in a browser tab");
+  expect(
+    await page.evaluate(() => matchMedia("(pointer: coarse) and (display-mode: browser)").matches),
+  ).toBe(true);
+  const gap = async (el: import("@playwright/test").Locator) => {
+    const b = (await el.boundingBox())!;
+    return page.viewportSize()!.height - (b.y + b.height);
+  };
+  await page.goto("/messages/sean-perez/");
+  expect(await gap(page.locator("main").getByRole("button", { name: /^Send/ }))).toBeGreaterThanOrEqual(56);
+  await page.goto("/contacts/");
+  expect(
+    await gap(page.locator("main").getByRole("link", { name: /new contact|create contact/i }).or(page.locator("main").getByRole("button", { name: /new contact|create contact/i })).first()),
+  ).toBeGreaterThanOrEqual(56);
+  // Maps: the credits sit low, their info button above them.
+  await page.goto("/maps/");
+  const info = page.locator(".maplibregl-ctrl-attrib-button");
+  await expect(info).toBeVisible();
+  expect(await gap(info)).toBeGreaterThanOrEqual(56);
+  const credits = page.locator(".maplibregl-ctrl-attrib");
+  expect(await gap(credits)).toBeLessThan(await gap(info));
 });

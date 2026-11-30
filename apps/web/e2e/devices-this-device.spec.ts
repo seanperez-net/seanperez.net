@@ -100,7 +100,13 @@ test("no location from Cloudflare: world view and Location unknown", async ({ pa
   const open = page.getByRole("button", { name: "Show side panel" });
   const unknown = page.getByText("This device: Location unknown.");
   await expect(async () => {
-    if (!(await unknown.isVisible()) && (await open.isVisible()))
+    // Only while the sheet is closed: the app bar opener stays visible behind an open sheet, and
+    // a forced click there lands on its backdrop (light dismiss).
+    if (
+      !(await unknown.isVisible()) &&
+      (await open.isVisible()) &&
+      (await open.getAttribute("aria-expanded")) === "false"
+    )
       await open.click({ force: true, timeout: 2_000 }).catch(() => {});
     await expect(unknown).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
