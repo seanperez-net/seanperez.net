@@ -121,8 +121,7 @@ export const hiddenIn = (doc: MessagesLocalDoc, threadId: string): string[] =>
 
 /** What a delete took away, for Undo (`restoreMessage`). */
 export type RemovedMessage =
-  | { kind: "stored"; message: StoredMessage }
-  | { kind: "hidden"; id: string };
+  { kind: "stored"; message: StoredMessage } | { kind: "hidden"; id: string };
 
 /**
  * `doc` without message `id` in `threadId`: an unsynced stored message is dropped; any other (a

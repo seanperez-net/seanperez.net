@@ -12,8 +12,7 @@ const hiddenInput = async (
   const { screen, render } = await createDOM();
   await render(jsx);
   return screen.querySelector('input[type="hidden"][name="at"]') as
-    | HTMLInputElement
-    | undefined;
+    HTMLInputElement | undefined;
 };
 
 describe("TimePicker hidden input", () => {

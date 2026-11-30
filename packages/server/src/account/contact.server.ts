@@ -209,8 +209,7 @@ export const SITEVERIFY =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 export type TurnstileCheck =
-  | { ok: true }
-  | { ok: false; status: 400 | 403 | 502 | 503; message: string };
+  { ok: true } | { ok: false; status: 400 | 403 | 502 | 503; message: string };
 
 /**
  * Turnstile Siteverify (developers.cloudflare.com/turnstile/get-started/server-side-validation/):

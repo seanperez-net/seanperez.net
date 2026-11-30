@@ -296,15 +296,7 @@ export const iconNames = Object.keys(paths) as IconName[];
 
 /** M3 optical sizes, with e-store's names: xs 16, dense 18, sm 20, md 24 (default), lg 40, xl 48. */
 export type IconSize =
-  | "xs"
-  | "dense"
-  | "sm"
-  | "md"
-  | "fabMd"
-  | "buttonLg"
-  | "fabLg"
-  | "lg"
-  | "xl";
+  "xs" | "dense" | "sm" | "md" | "fabMd" | "buttonLg" | "fabLg" | "lg" | "xl";
 
 export const iconVariants = tv({
   base: ["shrink-0", "fill-current", "select-none"],

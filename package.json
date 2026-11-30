@@ -5,10 +5,11 @@
   "scripts": {
     "dev": "pnpm --filter @seanperez/web dev",
     "dev:ui": "pnpm --filter @seanperez/ui dev --port 5174",
+    "dev:lab": "pnpm --filter @seanperez/lab dev",
     "build": "pnpm --filter @seanperez/ui build && pnpm --filter @seanperez/chat build && pnpm --filter @seanperez/web og && pnpm --filter @seanperez/web icons && pnpm --filter @seanperez/web repos && pnpm --filter @seanperez/web build",
     "preview": "pnpm --filter @seanperez/web preview",
     "deploy": "pnpm --filter @seanperez/web run deploy",
-    "check-types": "pnpm --filter @seanperez/web run build.types && pnpm --filter @seanperez/ui exec tsc --noEmit && pnpm --filter @seanperez/chat exec tsc --noEmit && pnpm --filter @seanperez/admin run build.types && pnpm --filter @seanperez/db run check-types && pnpm --filter @seanperez/server run check-types",
+    "check-types": "pnpm --filter @seanperez/web run build.types && pnpm --filter @seanperez/ui exec tsc --noEmit && pnpm --filter @seanperez/chat exec tsc --noEmit && pnpm --filter @seanperez/lab exec tsc --noEmit && pnpm --filter @seanperez/admin run build.types && pnpm --filter @seanperez/db run check-types && pnpm --filter @seanperez/server run check-types",
     "lint": "pnpm -r --parallel run lint",
     "format": "pnpm -r --parallel run fmt",
     "format:check": "pnpm -r --parallel run fmt.check",

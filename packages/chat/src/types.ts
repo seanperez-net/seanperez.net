@@ -59,11 +59,7 @@ export interface ChatConversation {
  * e-store). `failed` = not sent; the host decides what retry means.
  */
 export type ChatMessageStatus =
-  | "sending"
-  | "sent"
-  | "delivered"
-  | "read"
-  | "failed";
+  "sending" | "sent" | "delivered" | "read" | "failed";
 
 export interface ChatMessage {
   id: string;

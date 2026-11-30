@@ -100,6 +100,10 @@ describe("Layout drawer auto-float", () => {
     expect(css).toContain(
       "--layout-nav-need-ld: var(--layout-list-detail-min)",
     );
-    expect(css).toContain("--layout-nav-need-support: var(--layout-body-min)");
+    // Since 1615370 (2026-11-29, squeeze on first paint) the support need is 0 while squeezed:
+    // max(0px, body-min - squeeze * 100000). Still read from the token, never a literal.
+    expect(css).toMatch(
+      /--layout-nav-need-support:\s*max\(\s*0px,\s*var\(--layout-body-min\)\s*-\s*var\(--layout-support-squeeze\)/,
+    );
   });
 });

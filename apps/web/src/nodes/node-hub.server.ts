@@ -44,8 +44,7 @@ const moves = (n: MapNode) => {
 };
 
 export type IngestResult =
-  | { ok: true }
-  | { ok: false; status: 429 | 507; error: string };
+  { ok: true } | { ok: false; status: 429 | 507; error: string };
 
 type RealRow = { id: string; report: string; trail: string; at: number };
 

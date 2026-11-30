@@ -56,12 +56,7 @@ export const linkDetail = (href: string) =>
 
 /** The services with a mark (`@seanperez/ui` `media/brands.tsx`; `components/brand-mark.tsx`). */
 export type SocialBrand =
-  | "github"
-  | "x"
-  | "bluesky"
-  | "mastodon"
-  | "youtube"
-  | "instagram";
+  "github" | "x" | "bluesky" | "mastodon" | "youtube" | "instagram";
 
 /**
  * Host -> service. A host matches itself and its subdomains (`www.`, `m.`), never by "contains".

@@ -21,11 +21,7 @@ export type SelectKnob<O extends string = string> = {
 export type ColorKnob = { type: "color"; value: string; label?: string };
 
 export type KnobDef =
-  | TextKnob
-  | BooleanKnob
-  | NumberKnob
-  | SelectKnob
-  | ColorKnob;
+  TextKnob | BooleanKnob | NumberKnob | SelectKnob | ColorKnob;
 
 export type KnobDefs = Record<string, KnobDef>;
 

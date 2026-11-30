@@ -40,12 +40,7 @@ import { useBoundSignal } from "../../utils/use-bound-signal";
  */
 
 export type ModalPosition =
-  | "center"
-  | "fullScreen"
-  | "adaptive"
-  | "bottom"
-  | "left"
-  | "right";
+  "center" | "fullScreen" | "adaptive" | "bottom" | "left" | "right";
 
 type ModalContext = {
   contentRef: Signal<HTMLDialogElement | undefined>;

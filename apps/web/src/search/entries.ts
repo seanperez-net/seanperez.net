@@ -75,15 +75,13 @@ const contacts: SearchEntry[] = [
     snippet: PROFILE_CONTENT.summary,
     text: `about résumé resume cv profile contact sean perez ${PROFILE_CONTENT.summary}`,
   },
-  ...PROFILE_CONTENT.links.map(
-    (link): SearchEntry => ({
-      group: "contacts",
-      label: link.label,
-      href: link.href,
-      snippet: link.detail,
-      text: `${link.label} ${link.detail}`,
-    }),
-  ),
+  ...PROFILE_CONTENT.links.map((link): SearchEntry => ({
+    group: "contacts",
+    label: link.label,
+    href: link.href,
+    snippet: link.detail,
+    text: `${link.label} ${link.detail}`,
+  })),
 ];
 
 const projects: SearchEntry[] = PROFILE_CONTENT.projects.map((repo) => ({
