@@ -124,7 +124,7 @@ test.beforeEach(({ isMobile }) => {
   test.skip(isMobile, "Contact me is a sheet below 840px");
 });
 
-test("first send makes an unverified session; a wrong code fails; the right code verifies", async ({
+test("first send makes an unverified session; a wrong code fails; the right code verifies", { tag: "@dev" }, async ({
   page,
 }) => {
   const email = address("code");
@@ -167,7 +167,7 @@ test("first send makes an unverified session; a wrong code fails; the right code
   await expect(page.getByRole("main").getByText(later)).toBeVisible();
 });
 
-test("five wrong codes lock the code", async ({ page }) => {
+test("five wrong codes lock the code", { tag: "@dev" }, async ({ page }) => {
   const email = address("locked");
   const aside = await sendContact(page, email, "locked test");
   const { code } = await mail(page, email);
@@ -188,7 +188,7 @@ test("five wrong codes lock the code", async ({ page }) => {
   expect((await me(page))?.verified).toBe(false);
 });
 
-test("/verify GET does not verify; Confirm (POST) confirms the opening browser only", async ({
+test("/verify GET does not verify; Confirm (POST) confirms the opening browser only", { tag: "@dev" }, async ({
   page,
   browser,
 }) => {
@@ -213,7 +213,7 @@ test("/verify GET does not verify; Confirm (POST) confirms the opening browser o
   await other.close();
 });
 
-test("a known address gets the same answer as a new one (no enumeration)", async ({
+test("a known address gets the same answer as a new one (no enumeration)", { tag: "@dev" }, async ({
   page,
   browser,
 }) => {
@@ -231,7 +231,7 @@ test("a known address gets the same answer as a new one (no enumeration)", async
   await other.close();
 });
 
-test("an unverified session posts in Sean's thread after the security check, marked Unverified in /admin", async ({
+test("an unverified session posts in Sean's thread after the security check, marked Unverified in /admin", { tag: "@dev" }, async ({
   page,
 }) => {
   const email = address("unverified-thread");
@@ -252,7 +252,7 @@ test("an unverified session posts in Sean's thread after the security check, mar
   await expect(page.getByRole("main").getByText(later)).toBeVisible();
 });
 
-test("an unverified session's send in Sean's thread without a security-check token is refused", async ({
+test("an unverified session's send in Sean's thread without a security-check token is refused", { tag: "@dev" }, async ({
   page,
 }) => {
   const email = address("unverified-no-token");
@@ -277,7 +277,7 @@ test("an unverified session's send in Sean's thread without a security-check tok
   await expect(page.getByRole("main").getByText(text)).toHaveCount(0);
 });
 
-test("Send the email again: a new code arrives (in the background) and the newest one works", async ({
+test("Send the email again: a new code arrives (in the background) and the newest one works", { tag: "@dev" }, async ({
   page,
 }) => {
   const email = address("resend");
@@ -305,7 +305,7 @@ test("Send the email again: a new code arrives (in the background) and the newes
   await expect(page.getByText("Email confirmed").first()).toBeVisible();
 });
 
-test("Delete my account on /profile/: confirm, signed out, its messages gone from /admin", async ({
+test("Delete my account on /profile/: confirm, signed out, its messages gone from /admin", { tag: "@dev" }, async ({
   page,
 }) => {
   const email = address("self-delete");
@@ -350,7 +350,7 @@ test("Delete my account on /profile/: confirm, signed out, its messages gone fro
   await expect(page.getByRole("main").getByText(email)).toHaveCount(0);
 });
 
-test("Delete my account: an unverified browser gets no Delete and no name (the server refusal: account-test.ts)", async ({
+test("Delete my account: an unverified browser gets no Delete and no name (the server refusal: account-test.ts)", { tag: "@dev" }, async ({
   page,
   browser,
 }) => {
@@ -394,7 +394,7 @@ function localSql(command: string) {
   });
 }
 
-test("confirming confirms only this browser's messages: a stranger's, same address, stays unverified", async ({
+test("confirming confirms only this browser's messages: a stranger's, same address, stays unverified", { tag: "@dev" }, async ({
   page,
   browser,
 }) => {
@@ -422,7 +422,7 @@ test("confirming confirms only this browser's messages: a stranger's, same addre
   await expect(page.getByRole("main").getByText(theirs)).toBeVisible();
 });
 
-test("Send the email again without a security-check token is refused (Turnstile is on here)", async ({
+test("Send the email again without a security-check token is refused (Turnstile is on here)", { tag: "@dev" }, async ({
   page,
 }) => {
   const email = address("resend-no-token");
@@ -446,7 +446,7 @@ test("Send the email again without a security-check token is refused (Turnstile 
   expect(((await last.json()) as { text: string }).text).toBe(first.text);
 });
 
-test("each form's security check has its own Turnstile action (the server-side mismatch: account-test.ts)", async ({
+test("each form's security check has its own Turnstile action (the server-side mismatch: account-test.ts)", { tag: "@dev" }, async ({
   page,
 }) => {
   // Cloudflare's TEST secret returns no `action`, so a mismatch can only be refused end to end
@@ -464,7 +464,7 @@ test("each form's security check has its own Turnstile action (the server-side m
   ).toHaveCount(1);
 });
 
-test("Delete my account also deletes the address's messages from before accounts", async ({ page }) => {
+test("Delete my account also deletes the address's messages from before accounts", { tag: "@dev" }, async ({ page }) => {
   const email = address("pre-account");
   const old = `before accounts ${Date.now()}`;
   // A row as the contact form stored it before accounts: no account, the address as typed.
@@ -493,7 +493,7 @@ test("Delete my account also deletes the address's messages from before accounts
 
 // --- 2026-11-25: code auto-submit, subject, rate limit -------------------------------------------
 
-test("the verification email's subject leads with the code", async ({ page }) => {
+test("the verification email's subject leads with the code", { tag: "@dev" }, async ({ page }) => {
   const email = address("subject");
   await sendContact(page, email, "subject test");
   const { code } = await mail(page, email);
@@ -503,7 +503,7 @@ test("the verification email's subject leads with the code", async ({ page }) =>
   expect(body.text).toContain(`code: ${code}`);
 });
 
-test("the Code field submits by itself at six digits, once per value; AutoFill hints kept", async ({
+test("the Code field submits by itself at six digits, once per value; AutoFill hints kept", { tag: "@dev" }, async ({
   page,
 }) => {
   const email = address("auto");

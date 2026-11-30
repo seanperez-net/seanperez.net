@@ -154,7 +154,7 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
   }
 });
 
-test("Messages drawer: subheads, not dropdowns", async ({ page, isMobile }) => {
+test("Messages drawer: subheads, not dropdowns", { tag: "@dev" }, async ({ page, isMobile }) => {
   test.skip(isMobile, "the docked drawer is from 600px");
   // Two panes: the drawer floats at 1280 (auto-float); it docks with room to spare.
   await page.setViewportSize({ width: 1920, height: 900 });

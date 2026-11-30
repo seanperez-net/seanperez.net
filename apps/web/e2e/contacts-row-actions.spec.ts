@@ -60,7 +60,7 @@ test("row actions: beside the link, shown on focus, star and More > Delete", asy
   await expect(row).toHaveCount(0);
 });
 
-test("row actions: only the focused row's controls are Tab stops", async ({
+test("row actions: only the focused row's controls are Tab stops", { tag: "@dev" }, async ({
   page,
   isMobile,
 }) => {

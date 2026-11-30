@@ -26,7 +26,7 @@ async function choose(page: Page, status: string) {
   await page.getByRole("menuitemradio", { name: status }).click();
 }
 
-test("idle, manual status, expiry, reload and a second tab, with nothing sent", async ({
+test("idle, manual status, expiry, reload and a second tab, with nothing sent", { tag: "@dev" }, async ({
   page,
   context,
 }) => {

@@ -7,11 +7,20 @@ import { defineConfig, devices } from "@playwright/test";
  *
  *   pnpm test:e2e                 # all projects
  *   pnpm test:e2e --project=iphone
+ *   pnpm test:e2e:build           # against the BUILT Worker (run `pnpm build` first)
+ *
+ * `E2E_BUILD=1` (the `test:e2e:build` script, 2026-11-30): serves the build with `wrangler dev`
+ * (local only, 127.0.0.1:8787) and skips tests tagged `@dev`, which need `pnpm dev`: dev mail
+ * and `/api/dev-mail`, `?presence-test=fast`, imports from `/src/`, and the WIP-only routes and
+ * Assistant (`demo/wip.ts`, off in builds).
  *
  * Pattern from e-store `packages/ui/playwright.config.ts`. The dev server is reused if it is
  * running; our Vite listens on IPv6 only, so the URL is `[::1]`, not `localhost`.
  */
-const baseURL = process.env.E2E_URL ?? "http://[::1]:5173/";
+const BUILD = !!process.env.E2E_BUILD;
+const baseURL =
+  process.env.E2E_URL ??
+  (BUILD ? "http://127.0.0.1:8787/" : "http://[::1]:5173/");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -20,6 +29,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],
+  grepInvert: BUILD ? /@dev/ : undefined,
   use: { baseURL, trace: "retain-on-failure" },
   projects: [
     {
@@ -33,7 +43,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "pnpm dev",
+      command: BUILD
+        ? "pnpm exec wrangler dev --port 8787 --ip 127.0.0.1"
+        : "pnpm dev",
       url: baseURL,
       reuseExistingServer: true,
       timeout: 180_000,

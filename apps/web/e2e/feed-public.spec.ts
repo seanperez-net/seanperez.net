@@ -55,7 +55,10 @@ test("/feed.xml is a well-formed Atom feed with the published post and without t
   page,
   request,
 }) => {
-  const res = await request.get("/feed.xml");
+  // Its own cache key: the BUILT Worker keeps `public` GETs in the edge cache for max-age (Qwik's
+  // Cloudflare adapter, `cloudflare-pages/index.mjs`; skipped only for 127.0.0.1 / localhost, and
+  // `wrangler dev` presents the route's host), so the second project would get the first one's feed.
+  const res = await request.get(`/feed.xml?e2e=${pub.slug}`);
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toBe("application/atom+xml; charset=utf-8");
   const xml = await res.text();

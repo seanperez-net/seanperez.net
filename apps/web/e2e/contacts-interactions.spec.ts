@@ -9,7 +9,7 @@ import { expect, test } from "@playwright/test";
  * his direct thread, called in the page (the dev server serves the module). Until 2026-11-25 it
  * typed into "Site updates", which is read-only since (its messages are the feed's posts).
  */
-test("a message in a conversation with Sean shows in his Recent interactions", async ({
+test("a message in a conversation with Sean shows in his Recent interactions", { tag: "@dev" }, async ({
   page,
 }) => {
   const text = `interaction test ${Date.now()}`;

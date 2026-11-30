@@ -6,7 +6,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  * is kept in the browser (`messages.local`), shows on the thread's page and after a reload, and
  * nothing is posted.
  */
-test("Message opens the window; a sent message is kept locally and shows on the page", async ({
+test("Message opens the window; a sent message is kept locally and shows on the page", { tag: "@dev" }, async ({
   page,
   isMobile,
 }) => {

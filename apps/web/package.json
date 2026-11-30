@@ -34,7 +34,8 @@
     "db:status": "wrangler d1 migrations list seanperez-net --local",
     "db:status:remote": "wrangler d1 migrations list seanperez-net --remote",
     "db:migrate": "wrangler d1 migrations apply seanperez-net --local",
-    "db:migrate:remote": "wrangler d1 migrations apply seanperez-net --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply seanperez-net --remote",
+    "test:e2e:build": "E2E_BUILD=1 playwright test"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261119.1",

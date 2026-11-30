@@ -115,7 +115,7 @@ const setVisibility = (page: Page, state: "hidden" | "visible") =>
     document.dispatchEvent(new Event("visibilitychange"));
   }, state);
 
-test("a post made while the page is hidden shows when it is visible again", async ({
+test("a post made while the page is hidden shows when it is visible again", { tag: "@dev" }, async ({
   page,
 }) => {
   const writes = watchWrites(page);
