@@ -86,10 +86,12 @@ export const snackbarVariants = tv({
       "bg-transparent",
       "p-0",
       "inset-auto",
-      "bottom-4",
+      // Safe areas (2026-11-29): 16dp above the home indicator.
+      "bottom-[calc(--spacing(4)+var(--safe-bottom))]",
       "overflow-visible",
       // Compact: 16dp margins either side. From 600dp: as wide as its content, 344 to 672dp.
-      "inset-x-4",
+      "inset-s-[max(--spacing(4),var(--safe-inline-start))]",
+      "inset-e-[max(--spacing(4),var(--safe-inline-end))]",
       "sm:w-max",
       "sm:min-w-86",
       "sm:max-w-2xl",
@@ -127,7 +129,10 @@ export const snackbarVariants = tv({
   variants: {
     position: {
       center: { container: "sm:inset-x-0 sm:mx-auto" },
-      start: { container: "sm:inset-x-auto sm:inset-s-6" },
+      start: {
+        container:
+          "sm:inset-x-auto sm:inset-s-[max(--spacing(6),var(--safe-inline-start))]",
+      },
     },
     longerAction: {
       // The text takes the whole line; the action goes under it, at the end.

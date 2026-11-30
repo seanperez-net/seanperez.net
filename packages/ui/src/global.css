@@ -18,6 +18,24 @@
 /* Dark mode follows the `dark` class on <html> (set by ThemeModeScript and ThemeToggle). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Safe areas (2026-11-29, owner: iOS landscape). The page opts in with `viewport-fit=cover`
+ * (QWIK-DEFAULTS.md); `env(safe-area-inset-*)` is then the notch / home indicator / rounded
+ * corners, 0 elsewhere. Physical insets, plus logical start / end for the layout (swapped in
+ * right-to-left). WebKit "Designing Websites for iPhone X" (read 2026-11-29): an edge's margin is
+ * `max(margin, inset)`, never margin + inset. `layout.md` "Safe areas". */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-inline-start: var(--safe-left);
+  --safe-inline-end: var(--safe-right);
+}
+[dir="rtl"] {
+  --safe-inline-start: var(--safe-right);
+  --safe-inline-end: var(--safe-left);
+}
+
 /* The supporting pane's two modes (2026-11-29, e-store's `global.css`, ported): a modal side
  * sheet below 840px AND from 840px while the scaffold has `data-support-sheet` (squeezed:
  * `layout.css` "Supporting-pane squeeze"); side by side otherwise. e-store's

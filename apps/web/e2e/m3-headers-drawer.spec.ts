@@ -85,3 +85,73 @@ test("icon-only menu triggers are 40px circles with 24px icons", async ({
   const icon = await trigger.locator("[data-qds-icon]").boundingBox();
   expect(icon!.width).toBe(24);
 });
+
+test("side panel opener never covers Send; from 600px it lines up with light / dark", async ({
+  page,
+  isMobile,
+}) => {
+  // Owner 2026-11-29: "move the side panel tab off the send buttons ... the light dark switch in
+  // the rail should match the toggle on the sub rail".
+  await page.goto("/messages/sean-perez/");
+  const send = page.locator("main").getByRole("button", { name: /^Send/ });
+  await expect(send).toBeVisible();
+  const opener = page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true }).first();
+  await expect(opener).toBeVisible();
+  const a = (await opener.boundingBox())!;
+  const b = (await send.boundingBox())!;
+  const overlap =
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  expect(overlap).toBe(false);
+  const appBarOpener = page
+    .locator("header")
+    .first()
+    .getByRole("button", { name: "Show side panel" });
+  if (isMobile) {
+    // Below 600px it is an app bar action, the only opener (the old tab is gone).
+    await expect(appBarOpener).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(appBarOpener).toHaveAttribute("aria-expanded", "false");
+    await appBarOpener.click();
+    const sheet = page.locator("#layout-support");
+    await expect.poll(() => sheet.evaluate((el) => el.matches(":popover-open"))).toBe(true);
+    await expect(appBarOpener).toHaveAttribute("aria-expanded", "true");
+    // Closing gives focus back to it.
+    await page.keyboard.press("Escape");
+    await expect.poll(() => sheet.evaluate((el) => el.matches(":popover-open"))).toBe(false);
+    await expect(appBarOpener).toBeFocused();
+    await expect(appBarOpener).toHaveAttribute("aria-expanded", "false");
+  } else {
+    // From 600px the companion rail holds the toggle: the app bar action is hidden.
+    await expect(appBarOpener).toBeHidden();
+    const theme = (await page.getByRole("button", { name: "Swap light and dark" }).boundingBox())!;
+    expect(Math.round(a.y + a.height / 2)).toBe(Math.round(theme.y + theme.height / 2));
+    // Also at 700 and on a phone on its side.
+    for (const size of [{ width: 700, height: 600 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(size);
+      await expect(appBarOpener).toBeHidden();
+      await expect
+        .poll(async () => {
+          const t = (await page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true }).first().boundingBox())!;
+          const s2 = (await page.getByRole("button", { name: "Swap light and dark" }).boundingBox())!;
+          return Math.round(t.y + t.height / 2) - Math.round(s2.y + s2.height / 2);
+        })
+        .toBe(0);
+    }
+  }
+});
+
+test("Messages drawer: subheads, not dropdowns", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the docked drawer is from 600px");
+  // Two panes: the drawer floats at 1280 (auto-float); it docks with room to spare.
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/messages/");
+  const drawer = page.locator("#layout-drawer");
+  for (const name of ["Shortcuts", "Direct messages", "Spaces"])
+    await expect(drawer.getByRole("group", { name })).toBeVisible();
+  await expect(drawer.locator("button[aria-expanded]")).toHaveCount(0);
+  await expect(
+    drawer.getByRole("group", { name: "Shortcuts" }).getByRole("link", { name: "Mentions" }),
+  ).toBeVisible();
+});

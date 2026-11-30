@@ -79,3 +79,76 @@ test("a dialog route opened by a client navigation is a real modal", async ({
     .poll(() => page.locator("dialog[open]").evaluate((el) => el.matches(":modal")))
     .toBe(true);
 });
+
+test("safe areas: an edge is max(margin, inset), never both", async ({ page }) => {
+  // env(safe-area-inset-*) cannot be emulated in Playwright; the layout reads it only through
+  // the `--safe-*` variables (`layout.md` "Safe areas"), so set those to iPhone landscape values.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/messages/sean-perez/");
+  await expect(page.locator("meta[name=viewport]")).toHaveAttribute(
+    "content",
+    /viewport-fit=cover/,
+  );
+  const scaffold = page.locator(".layout-scaffold");
+  const before = await scaffold.evaluate((el) => getComputedStyle(el).gridTemplateRows);
+  expect(before).toMatch(/24px \[bottom-end\]$/);
+
+  await page.evaluate(() => {
+    const s = document.documentElement.style;
+    for (const [k, v] of [
+      ["--safe-left", "59px"],
+      ["--safe-inline-start", "59px"],
+      ["--safe-right", "59px"],
+      ["--safe-inline-end", "59px"],
+      ["--safe-bottom", "21px"],
+    ])
+      s.setProperty(k, v);
+  });
+  await expect
+    .poll(() => scaffold.evaluate((el) => getComputedStyle(el).padding))
+    .toBe("0px 59px 21px");
+  // The 24px bottom margin keeps only what the 21px inset does not cover.
+  await expect
+    .poll(() => scaffold.evaluate((el) => getComputedStyle(el).gridTemplateRows))
+    .toMatch(/3px \[bottom-end\]$/);
+  // The rail sits beside the notch, not under it.
+  const rail = await page.locator("#layout-rail").boundingBox();
+  expect(rail!.x).toBe(59);
+  // The companion rail ends at the end inset, not under it.
+  const trail = await page.locator("[data-layout-trail]").boundingBox();
+  expect(Math.round(trail!.x + trail!.width)).toBe(844 - 59);
+});
+
+test("safe areas: below 600px the pane reaches the bottom edge", async ({ page }) => {
+  // Owner 2026-11-29: "why is the margin bottom fucked up". The home-indicator inset is padding
+  // INSIDE the pane (its surface runs to the edge), not a scaffold-coloured band under it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/messages/sean-perez/");
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--safe-bottom", "34px"),
+  );
+  const main = page.locator("main");
+  // The pane that meets the bottom edge pads by max(margin, inset): 34px here, its 16px margin
+  // (or 0 for a bleed pane) without the inset.
+  const bottomPads = () =>
+    main.evaluate((el) =>
+      [el, ...el.querySelectorAll<HTMLElement>(".layout-pane-rulers")]
+        .filter((p) => p.getBoundingClientRect().bottom >= innerHeight - 1)
+        .map((p) => getComputedStyle(p).paddingBottom),
+    );
+  await expect.poll(bottomPads).toContain("34px");
+  await page.evaluate(() => document.documentElement.style.removeProperty("--safe-bottom"));
+  await expect.poll(bottomPads).not.toContain("34px");
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--safe-bottom", "34px"),
+  );
+  const box = await main.boundingBox();
+  expect(Math.round(box!.y + box!.height)).toBe(844);
+  // The composer keeps clear of the 34px inset (the surface still runs under it).
+  await expect
+    .poll(async () => {
+      const input = await page.locator("main textarea").boundingBox();
+      return 844 - (input!.y + input!.height);
+    })
+    .toBeGreaterThanOrEqual(34);
+});

@@ -24,7 +24,7 @@ export default component$(() => {
     <>
       <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         {/* The admin is never indexed (also `public/robots.txt`). */}
         <meta name="robots" content="noindex" />

@@ -49,8 +49,10 @@ export const messagesWindowVariants = tv({
       // Undo the UA popover box; fixed to the bottom END (logical: right in LTR, left in RTL).
       "fixed",
       "inset-auto",
-      "bottom-0",
-      "inset-e-6",
+      // Safe areas (2026-11-29, `@seanperez/ui` layout.md "Safe areas"): above the home
+      // indicator, clear of an end-edge notch in landscape.
+      "bottom-(--safe-bottom)",
+      "inset-e-[max(--spacing(6),var(--safe-inline-end))]",
       "m-0",
       "border-0",
       "p-0",
@@ -222,7 +224,12 @@ export const MessagesWindow = component$<MessagesWindowProps>(
             close$();
         }}
       >
-        <TitleBar title={title} headingId={headingId} size="sm" tone="container">
+        <TitleBar
+          title={title}
+          headingId={headingId}
+          size="sm"
+          tone="container"
+        >
           <ChatAvatar q:slot="leading" person={person} size="xs" />
           {onVideoCall$ && (
             <IconButton

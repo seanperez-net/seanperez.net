@@ -42,7 +42,7 @@ export default component$(() => {
     <>
       <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
         {/* App icons, drawn at build time by `scripts/icons.ts` (sources cited there). The SVG
             follows light / dark itself; `/favicon.ico` is there for clients that ignore links.
             Apple: the link wins over the root lookup (Safari "Configuring Web Applications"). */}

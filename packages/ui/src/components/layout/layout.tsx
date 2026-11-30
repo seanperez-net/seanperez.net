@@ -80,8 +80,9 @@ export const layoutVariants = tv({
       // Not on paper (2026-11-25, the résumé's print view; `layout.css` "@media print").
       "print:hidden",
       "fixed",
-      "top-3",
-      "inset-s-4",
+      // Safe areas (2026-11-29): below the status bar / notch.
+      "top-[calc(var(--safe-top)+--spacing(3))]",
+      "inset-s-[max(--spacing(4),var(--safe-inline-start))]",
       "z-(--z-scaffold-skip)",
       "translate-y-[-200%]",
       "rounded-full",
@@ -159,7 +160,7 @@ export const layoutVariants = tv({
       "data-[docked=false]:fixed",
       "data-[docked=false]:inset-auto",
       "data-[docked=false]:w-(--layout-drawer-panel-width)",
-      "data-[docked=false]:h-[calc(100dvh-var(--layout-app-bar-height)-var(--layout-margin))]",
+      "data-[docked=false]:h-[calc(100dvh-var(--safe-top)-var(--layout-app-bar-height)-max(var(--layout-margin),var(--safe-bottom)))]",
     ],
     // The card: e-store's `--layout-drawer-bg`, floating with a shadow (ours: level 2, as a menu).
     drawerCard: [
@@ -425,12 +426,13 @@ export const layoutVariants = tv({
       "rounded-(--layout-pane-radius)",
       "@max-[43rem]/list-detail:group-data-[view=list]/ld:hidden",
     ],
-    // 72px up: 16px above the compact side-sheet opener at the end edge (16px inset, 40 tall);
-    // 16px from the end edge (M3 FAB on compact). Below 600px, list view only.
+    // 16px from the end and bottom edges (M3 FAB on compact; until 2026-11-29 it sat 72px up, over
+    // the side-sheet tab that is now an app bar action), above the home indicator when the pane
+    // meets the screen's bottom edge (`--layout-pane-safe-bottom`). Below 600px, list view only.
     listDetailFab: [
       "absolute",
       "inset-e-4",
-      "bottom-18",
+      "bottom-[calc(--spacing(4)+var(--layout-pane-safe-bottom,0px))]",
       "sm:hidden",
       "group-data-[view=detail]/ld:hidden",
     ],
@@ -511,9 +513,18 @@ export const layoutVariants = tv({
       "support-sheet:inset-y-0",
       "support-sheet:inset-s-auto",
       "support-sheet:inset-e-0",
+      // Safe areas (2026-11-29): clear of the end edge's notch and the home indicator; the
+      // sheet grows by the inset so its content keeps its width.
+      "support-sheet:pt-(--safe-top)",
+      "support-sheet:pe-(--safe-inline-end)",
+      // max(margin, inset), never both (review panel 2026-11-29): the panel's ruler grid gives up
+      // the end inset the sheet's padding already covers, and its bottom inset becomes
+      // max(margin, home indicator) (`--layout-pane-safe-bottom`, read by the rulers).
+      "support-sheet:[--layout-pane-rulers-inset-end:max(0px,var(--layout-margin)-var(--safe-inline-end))]",
+      "support-sheet:[--layout-pane-safe-bottom:var(--safe-bottom)]",
       "support-sheet:h-dvh",
       "support-sheet:max-h-none",
-      "support-sheet:w-[min(var(--layout-side-sheet-max),100vw)]",
+      "support-sheet:w-[min(var(--layout-side-sheet-max)+var(--safe-inline-end),100vw)]",
       "support-sheet:max-w-none",
       "support-sheet:rounded-s-lg",
       "support-sheet:bg-surface-container-low",
@@ -616,8 +627,11 @@ export const layoutVariants = tv({
       "group/side",
       "print:hidden",
       "fixed",
-      "inset-e-0",
-      "bottom-[calc(var(--layout-margin)+(--spacing(2)))]",
+      "inset-e-(--safe-inline-end)",
+      // Its centre on the rail's light / dark switch's line (owner 2026-11-29: "the light dark
+      // switch in the rail should match the toggle on the sub rail"): the switch is 48dp tall on
+      // the bottom edge, max(margin, inset); this tab is 40dp, so 4dp above that edge.
+      "bottom-[calc(max(var(--layout-margin),var(--safe-bottom))+(--spacing(1)))]",
       "z-(--z-scaffold-side-toggle)",
       "h-10",
       "w-12",
@@ -639,18 +653,6 @@ export const layoutVariants = tv({
       "rtl:not-aria-expanded:-translate-x-6",
       "not-aria-expanded:hover:translate-x-0",
       "not-aria-expanded:focus-visible:translate-x-0",
-    ],
-    // The same tab below 600px, where the rail is hidden: it opens the supporting pane's sheet
-    // (e-store's sheet trigger). It peeks 24px like the rail's tab (owner 2026-11-23: "small until
-    // hovered"); a tap on the peeking part opens the sheet. While the sheet is open only the sheet
-    // shows: the tab is hidden (the sheet's own close button and the scrim close it).
-    sheetTrigger: [
-      "sm:hidden",
-      "translate-x-6",
-      "rtl:-translate-x-6",
-      "hover:translate-x-0",
-      "focus-visible:translate-x-0",
-      "aria-expanded:invisible",
     ],
     // The collapsed tab: the brightest surface, raised one step (elevation level 1).
     sideToggleShape: [
@@ -989,6 +991,7 @@ const LayoutRoot = component$<LayoutRootProps>(
     // (`--layout-support-squeeze` on the `[data-layout-support-fit]` probe); the same kind of
     // observer hands it over. False until measured, as the server renders.
     const supportSheet = useSignal(false);
+    const supportSheetOpen = useSignal(false);
     useOnDocument(
       "qinit",
       $(() => {
@@ -1034,6 +1037,7 @@ const LayoutRoot = component$<LayoutRootProps>(
       drawerModalOpen,
       supportExpanded,
       supportSheet,
+      supportSheetOpen,
       activeCompanion,
     });
     const styles = layoutVariants();
@@ -1165,6 +1169,10 @@ export type LayoutAppBarProps = Omit<TopAppBarProps, "title"> & {
   menuButton?: boolean;
   /** The menu button's name. */
   menuLabel?: string;
+  /** Below 600px, the side panel's opener (shown when there are companions): its icon. */
+  sidePanelIcon?: IconName;
+  /** Its name. */
+  sidePanelLabel?: string;
 };
 
 /**
@@ -1176,6 +1184,8 @@ const LayoutAppBar = component$<LayoutAppBarProps>(
   ({
     menuButton,
     menuLabel = "Open menu",
+    sidePanelIcon = "right_panel_open",
+    sidePanelLabel = "Show side panel",
     title,
     titleHref,
     class: className,
@@ -1200,6 +1210,33 @@ const LayoutAppBar = component$<LayoutAppBarProps>(
         <Slot name="pane" q:slot="pane" />
         {layout.config.value.themeToggle === true && (
           <ThemeToggle size="sm" class={styles.appBarTheme()} />
+        )}
+        {/* Below 600px (no companion rail): the side panel's opener, a trailing app bar action
+            (owner 2026-11-29: "move the side panel tab off the send buttons"; it was a tab
+            peeking over the pane's bottom end). It opens the sheet on the open companion, or
+            the first, as the companion rail does. M3 app bars: an avatar plus up to two icons
+            on mobile (search, this). */}
+        {(layout.config.value.companions?.length ?? 0) > 0 && (
+          <IconButton
+            class="sm:hidden"
+            icon={sidePanelIcon}
+            label={sidePanelLabel}
+            aria-controls={layout.supportId}
+            aria-expanded={layout.supportSheetOpen.value}
+            onClick$={(_, element) => {
+              const list = layout.config.value.companions ?? [];
+              if (!list.some((c) => c.id === layout.activeCompanion.value)) {
+                layout.activeCompanion.value = list[0].id;
+              }
+              showSupport(
+                {
+                  supportId: layout.supportId,
+                  supportExpanded: layout.supportExpanded,
+                },
+                element,
+              );
+            }}
+          />
         )}
         <Slot />
       </TopAppBar>
@@ -2247,10 +2284,6 @@ export type LayoutSupportingPaneProps = Omit<
    * or more companions). e-store's `companionTabsLabel`.
    */
   companionTabsLabel?: string;
-  /** The name of the button that opens the sheet below 600px, where the companion rail is hidden. */
-  showLabel?: string;
-  /** That button's icon, drawn turned 180 degrees (pointing at the panel's edge). */
-  showIcon?: IconName;
 };
 
 /**
@@ -2476,7 +2509,7 @@ const markSheetDismiss = sync$((event: Event, sheet: HTMLElement) => {
  * `Layout.SupportToggle`). Beside the primary pane from 840px; a modal side sheet below that
  * (a `popover="manual"`: top layer, `::backdrop`; Escape and the scrim press are ours, so the
  * exit can play: see `markSheetDismiss`).
- * Below 600px, where the companion rail is hidden, it renders its own opener at the bottom end,
+ * Below 600px, where the companion rail is hidden, `Layout.AppBar` holds its opener (2026-11-29),
  * and with two or more companions the sheet starts with a tab row, one tab per companion.
  * Give it ONE element as its body.
  */
@@ -2486,17 +2519,15 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
     closeLabel = "Close side panel",
     closeIcon = "close",
     companionTabsLabel = "Companion apps",
-    showLabel = "Show side panel",
-    showIcon = "chevron_right",
     class: className,
     ...rest
   }) => {
     const layout = useContext(layoutContextId);
-    const { supportExpanded, activeCompanion, supportId } = layout;
+    const { supportExpanded, activeCompanion } = layout;
     const styles = layoutVariants();
     const sheetRef = useSignal<HTMLElement>();
-    // Whether the sheet is open (below 840px): the opener's `aria-expanded`.
-    const sheetOpen = useSignal(false);
+    // Whether the sheet is open (below 840px): its openers' `aria-expanded` (context).
+    const sheetOpen = layout.supportSheetOpen;
     // Whether the tab row is on show (the sheet open below 600px): only then is the panel a
     // `tabpanel` (ARIA, not visible layout, so a client value is fine here: rule L19).
     const tabsShown = useSignal(false);
@@ -2702,29 +2733,8 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
             <Slot />
           </div>
         </aside>
-        {/* Below 600px the companion rail is hidden: this opens the sheet on the open companion,
-            or the first. The rail's own hide / show tab, at the same place. */}
-        {companions.value.length > 0 && (
-          <button
-            type="button"
-            aria-label={showLabel}
-            data-tooltip=""
-            aria-controls={layout.supportId}
-            aria-expanded={sheetOpen.value}
-            class={[styles.sideToggle(), styles.sheetTrigger()]}
-            onClick$={(_, element) => {
-              if (!activeApp.value) {
-                activeCompanion.value = companions.value[0].id;
-              }
-              showSupport({ supportId, supportExpanded }, element);
-            }}
-          >
-            <span class={styles.sideToggleShape()} />
-            <span class={styles.sideToggleIcon()}>
-              <Icon name={showIcon} size="sm" />
-            </span>
-          </button>
-        )}
+        {/* Below 600px the opener is `Layout.AppBar`'s side-panel action (2026-11-29): the
+            tab that peeked here covered the pane's bottom end (the composer's Send). */}
       </>
     );
   },

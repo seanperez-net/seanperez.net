@@ -209,6 +209,51 @@ and the primary pane was ~90px wide.
   me opens as a 400px sheet, focus on Name, `main` inert); 1000 x 600 Messages (not squeezed,
   drawer floats, pane beside a 512px body).
 
+## Safe areas (NEW 2026-11-29, not in e-store)
+
+Owner 2026-11-29: "some os or browsers like iOS have safe areas ... if there is margin on left or
+right in landscape it can probably be deleted since the safe area is there".
+
+- **Opt in:** every app's viewport meta has `viewport-fit=cover` (QWIK-DEFAULTS.md 2026-11-29).
+  Without it iOS Safari letterboxes the page inside the safe area in landscape, filling the side
+  bars with the body's background, and our margin stacks inside that. With it the page reaches
+  the screen edges and `env(safe-area-inset-*)` is non-zero (WebKit, "Designing Websites for
+  iPhone X", read 2026-11-29).
+- **Variables** (`global.css`, on `:root`): `--safe-top` / `--safe-bottom` / `--safe-left` /
+  `--safe-right`, plus `--safe-inline-start` / `--safe-inline-end` (swapped under `[dir=rtl]`).
+  Use these, never `env()` directly: one place to read, and tests can set them.
+- **Scaffold:** `padding` = the four insets, so the app bar, rail and companion rail sit inside
+  them. Each EDGE margin track is `--layout-edge-start` / `-end` / `-bottom` =
+  `max(0px, --layout-margin - inset)`, so an edge is `max(margin, inset)`, never margin + inset
+  (WebKit: `padding-left: max(12px, env(safe-area-inset-left))`; "Safe area insets are not a
+  replacement for margins"). Inner insets (pane rulers, app bar rulers) keep `--layout-margin`.
+- **Bottom, below 600px** (fixed 2026-11-29, owner: "why is the margin bottom fucked up"): the
+  first version padded the SCAFFOLD's bottom too, which showed a scaffold-coloured band under the
+  pane. Now the pane runs to the edge and the OUTER pane at the bottom pads its content:
+  `--layout-pane-safe-bottom` (set on `scaffold-body` below 600px) makes the pane rulers' bottom
+  inset `max(margin, inset)`, and a bleed pane's `inset`; a pane nested in a padded pane does not
+  add it again. WebKit: backgrounds to the edge, content inside the safe area.
+- **Fixed parts that follow the insets:** the rail's bottom row (`--layout-edge-bottom`), the
+  floating drawer's height, the side-panel toggle (8dp above `max(margin, inset)`), the squeeze's
+  end margin (`--layout-edge-end`), a `:fullscreen` pane, the skip link, `@seanperez/chat`
+  `MessagesWindow`, the site's floating form check and the map's pseudo full screen.
+- **Review panel 2026-11-29** (opus, sonnet, fable; RULE 3): all three agreed the approach. OPEN:
+  inside the Modal sheets the content's own `px-6` adds to the inset (59 + 24 in landscape), not
+  `max()` (opus); the standalone PWA has no `apple-mobile-web-app-status-bar-style`, so its top
+  inset is untested (all three); `[dir="rtl"]` does not catch `dir="auto"` (fable, opus).
+- **Top layer** (outside the scaffold): `Modal` full-screen (and compact) dialogs pad all four
+  sides; the start / end side sheets pad their edge, top and bottom; the bottom sheet pads its
+  bottom; the supporting pane's modal sheet pads its end edge, top and bottom and GROWS by the end
+  inset so its content keeps 400dp; the snackbar sits 16dp above the home indicator and at
+  `max(16dp, inset)` from the sides; the side-panel toggle sits inside the end inset and above
+  the home indicator. `Sheet`'s body already had `pb-[env(safe-area-inset-bottom)]`.
+- **Measured** (2026-11-29): Chrome at 390 / 844 with no insets, every track unchanged. With the
+  variables set to iPhone landscape values (59px on the notch side, 21px bottom): scaffold
+  padding 59 / 21, rail beside the notch, the bottom row 3px (24 - 21), the supporting sheet 459px
+  wide with 59px end padding. iOS simulator (iPhone 18 Pro) portrait: app bar under the status
+  bar, composer above Safari's toolbar. Landscape on the simulator: NOT checked (simctl cannot
+  rotate; DeviceHub needs a person). Android Chrome: not checked.
+
 ## Drawer subheads (NEW 2026-11-29, not in e-store)
 
 A drawer GROUP (a child with its own `items`) is e-store's accordion by default. `collapsible: false`
@@ -332,13 +377,13 @@ Owner: "the drawer should match ... the same as the panes ... if its compact its
 | Part                    | Props                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Layout.Root`           | `LayoutConfig` (below), `bind:drawerOpen?`, `bind:drawerDocked?` (both start `false`), `bind:supportExpanded?`, `bind:activeCompanion?`, `bind:trailShown?`, ids (`mainId`, `drawerId`, `railId`, `supportId`, `trailId`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `Layout.AppBar`         | `title`, `menuButton?` (default: `Layout.Root drawer`), `menuLabel?`; actions in the slot                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `Layout.AppBar`         | `title`, `menuButton?` (default: `Layout.Root drawer`), `menuLabel?`, `sidePanelIcon?` / `sidePanelLabel?` (below 600px, the side panel's opener); actions in the slot                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `Layout.Rail`           | `menuLabel?`, `closeMenuLabel?`, `dockLabel?`, `undockLabel?`, `menuIcon?`, `menuOpenIcon?`, `fab?` (JSX), `aria-label?`; slot: more `Layout.RailItem`s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `Layout.RailItem`       | `icon`, `label`, `current?`, plus `<a>` props (`href`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `Layout.Drawer`         | `header?` (modal title), `closeLabel?`, `closeIcon?`, `panelLabel?`; rows from `drawerItems` (no slot)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `Layout.Pane`           | `role="primary"`, `bleed?` (full-bleed content such as a map: no insets, no scroll; e-store's, ported 2026-11-23); slot: a `Layout.PaneHeader` and ONE body element                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `Layout.PaneHeader`     | `title`, `headingLevel?` (2), `titleId?` (the heading's `id`, for `aria-labelledby` on the region it titles; `id` is the `<header>`'s, which holds the actions too, NEW 2026-11-24), `fullscreen?` / `fullscreenLabel?` (a `FullscreenButton` on the pane's `<main>` after the actions, NEW 2026-11-24, see below), `backHref?` / `backLabel?` ("Back") / `backIcon?` ("arrow_back"): a link `IconButton` before the title, marked `data-pane-header-back` (FROM E-STORE `pane-header.tsx`, 2026-11-24); `hideTitle?` (false): the heading stays for screen readers only and a spacer keeps the actions at the end, as Google Contacts' person page (NEW 2026-11-24, owner); `subtitle?` (a line under the title, M3 app bar subtitle: label-medium, on-surface-variant, the bar stays 64dp) and `leading?` (JSX between Back and the title: an avatar or logo), both NEW 2026-11-25, see "Pane header: subtitle, leading, title width"; actions in the slot |
-| `Layout.SupportingPane` | `header`, `closeLabel?`, `closeIcon?`, `companionTabsLabel?` (`"Companion apps"`), `showLabel?` (`"Show side panel"`), `showIcon?`; slot: ONE body element; named slot `header-actions` (FROM E-STORE, 2026-11-25): the open companion's actions in the title row, before Close (the site's Contact me "More" menu)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `Layout.SupportingPane` | `header`, `closeLabel?`, `closeIcon?`, `companionTabsLabel?` (`"Companion apps"`); slot: ONE body element; named slot `header-actions` (FROM E-STORE, 2026-11-25): the open companion's actions in the title row, before Close (the site's Contact me "More" menu)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `Layout.CompanionRail`  | `apps?: { id, label, icon, emphasis? }[]` (default `Layout.Root companions`; `emphasis`: see "An emphasized companion"), `hideButton?` (true), `hideLabel?`, `showLabel?`, `hideIcon?` (`chevron_right`, turned 180deg while hidden; U4, 2026-11-25), `aria-label?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `Layout.SupportToggle`  | `icon`, `label`, `app?`, `onToggle$?`: opens the supporting pane from anywhere                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `Layout.DrawerItem`     | `current?`, `nested?`, plus `<a>` props: a drawer row (router `Link`) for rows a host renders itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -662,6 +707,10 @@ the pill is a tint. Name and tooltip are the companion's `label`, unchanged.
 `Layout.CompanionRail` renders ONE fixed button at the bottom end (`hideButton`, `hideLabel`,
 `showLabel`, `hideIcon`): a 40dp circle while the rail shows; with the rail hidden, a tab on the viewport
 edge that peeks 24px and slides out on hover or focus. Hiding the rail closes the supporting pane.
+Its centre is on the rail's light / dark switch's line (2026-11-29, owner: "the light dark switch
+in the rail should match the toggle on the sub rail"): 4dp above the bottom edge
+`max(margin, inset)` (switch 48dp, tab 40dp). Measured in Chrome at 700 x 600 and 844 x 390: both
+centres equal. With the rail hidden the 24px peek sits in the 24px end margin.
 
 ## Compact screens: the opener and the companion tabs (2026-11-23)
 
@@ -702,11 +751,17 @@ Ported from e-store (`layout.md` "Companion tabs in the compact sheet (owner 202
 - The rail's buttons and `Layout.SupportToggle` decide "open or close" from what is on show (the
   sheet below 840px, the state from 840px), so a pane rendered expanded on a narrow window opens
   on the first click instead of needing two.
-- Below 600px, where the companion rail is hidden, the pane renders its own opener (driven by
-  `Layout.Root companions`, no page markup): the rail's "Show side panel" tab, fixed at the bottom
-  end, peeking 24px until hovered or focused like the rail's tab and hidden while the sheet is
-  open (`sheetTrigger`, owner 2026-11-23). It opens the active companion, or the first.
-  `aria-controls` = the pane, `aria-expanded` = the sheet is open.
+- Below 600px, where the companion rail is hidden, the opener is `Layout.AppBar`'s trailing
+  "Show side panel" action (`sidePanelIcon` `right_panel_open`, `sidePanelLabel`; driven by
+  `Layout.Root companions`, no page markup), since 2026-11-29 (owner: "move the side panel tab
+  off the send buttons"). Until then it was a tab fixed at the bottom end peeking 24px
+  (`sheetTrigger`, owner 2026-11-23), which covered the pane's bottom end: the composer's Send
+  at 390px (measured 8 x 28px over it). It opens the active companion, or the first, and focus
+  returns to it on close. `aria-controls` = the pane. M3 app bars: an avatar and up to two icons
+  on mobile (search, this). The supporting pane's `showLabel` / `showIcon` props are gone. It carries
+  `aria-expanded` from the context's `supportSheetOpen` (written by the sheet's `toggle`). The
+  list-detail FAB sits 16dp from the bottom (it sat 72px up, over the old tab), and Maps' bottom
+  controls no longer keep 48px clear for it (review panel 2026-11-29: opus, sonnet, fable).
 - With two or more companions the sheet starts with a tab row (`[data-layout-companion-tabs]`,
   `sm:hidden`): `role="tablist"` named by `companionTabsLabel`, one `role="tab"` per companion
   (the rail's pill over a `label-medium` label), `aria-selected`, `aria-controls` = the panel, a
@@ -861,3 +916,15 @@ header and not hand-built (rule H5 in `.claude/rules/m3-hierarchy.md`).
   menu (M3 app bars: trailing actions that do not fit go into an overflow menu); the library does
   not hide them. Messages does it by the pane's container width (`messages-thread.tsx`).
 - `hideTitle` with `subtitle`: both are screen-reader only.
+
+### Review panel fixes (2026-11-29, opus / sonnet / fable, blind)
+
+- Full screen pads by every inset in an UNLAYERED rule (`.layout-pane-rulers.scaffold-body:fullscreen`):
+  the layered one lost to the bleed pane's `padding: 0` (opus, fable; read from the compiled CSS).
+- Maps: the map runs under the home indicator (its bleed pane drops the bottom inset); the bottom
+  controls add `--layout-pane-safe-bottom` instead. Pseudo full screen is `inset: 0` (the safe-area
+  inset let the page show through the notch band, fable) with the controls at max(margin, insets).
+- The supporting sheet: max(margin, inset) at the end and the bottom, not margin + inset (fable).
+- Snackbar `position="start"` from 600px: `max(24px, inset-start)` (fable).
+- OPEN: focus return when the sheet opened below 600px closes at 600-839px (the opener is then
+  hidden); the app bar action beside the Messages header's own Contact me / Details (owner).

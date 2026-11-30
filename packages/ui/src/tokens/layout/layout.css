@@ -67,6 +67,22 @@
 @utility layout-scaffold {
   display: grid;
   height: var(--layout-scaffold-height, 100dvh);
+  /* Safe areas (2026-11-29, `layout.md` "Safe areas"): the scaffold pads itself by the insets
+   * (the rail, app bar and companion rail sit inside them), and each EDGE margin track below is
+   * `--layout-edge-*` = what the margin adds beyond the inset, so the edge is max(margin, inset).
+   * Every inset is 0 off iOS / without a notch, so nothing moves there. */
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  /* The bottom inset: from 600px the scaffold has a bottom margin row, so the scaffold pads it
+   * (panes float above it, max(margin, inset)). Below 600px the pane runs to the screen's edge,
+   * so the PANE pads its own content (`scaffold-body`): its surface reaches the edge and no
+   * scaffold-coloured band shows under it (owner 2026-11-29: "why is the margin bottom fucked
+   * up"; WebKit: backgrounds to the edge, content inside the safe area). */
+  @media (min-width: 600px) {
+    padding-bottom: var(--safe-bottom);
+  }
+  --layout-edge-start: max(0px, var(--layout-margin) - var(--safe-inline-start));
+  --layout-edge-end: max(0px, var(--layout-margin) - var(--safe-inline-end));
+  --layout-edge-bottom: max(0px, var(--layout-margin) - var(--safe-bottom));
   overflow: hidden;
   transition:
     grid-template-columns 300ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
@@ -77,9 +93,9 @@
   }
 
   grid-template-columns:
-    [frame-start] var(--layout-scaffold-margin-start, var(--layout-margin))
+    [frame-start] var(--layout-scaffold-margin-start, var(--layout-edge-start))
     [body-col-start] var(--layout-scaffold-content, 1fr)
-    [body-col-end] var(--layout-scaffold-margin-end, var(--layout-margin))
+    [body-col-end] var(--layout-scaffold-margin-end, var(--layout-edge-end))
     [frame-end];
   grid-template-rows:
     [bar-start] var(--layout-scaffold-bar, auto)
@@ -93,10 +109,10 @@
       [rail-end nav-start] var(--layout-scaffold-nav, 0px)
       [nav-end frame-start] var(
         --layout-scaffold-margin-start,
-        var(--layout-margin)
+        var(--layout-edge-start)
       )
       [body-col-start] var(--layout-scaffold-content, 1fr)
-      [body-col-end] var(--layout-scaffold-margin-end, var(--layout-margin))
+      [body-col-end] var(--layout-scaffold-margin-end, var(--layout-edge-end))
       [frame-end spacer-start] var(--layout-scaffold-support-spacer, 0px)
       [spacer-end support-start] var(--layout-scaffold-support, 0px)
       [support-end trail-start] var(
@@ -109,7 +125,7 @@
       [bar-end body-start] var(--layout-scaffold-body, minmax(0, 1fr))
       [body-end bottom-start] var(
         --layout-scaffold-bottom,
-        var(--layout-margin)
+        var(--layout-edge-bottom)
       )
       [bottom-end];
   }
@@ -161,7 +177,7 @@
       var(--layout-pane-spacer) - var(--layout-support-squeeze) * 100000
     );
     --layout-scaffold-margin-end: 0px;
-    --layout-scaffold-trailing: var(--layout-margin);
+    --layout-scaffold-trailing: var(--layout-edge-end);
   }
 }
 @media (min-width: 600px) {
@@ -211,7 +227,7 @@
     --layout-nav-need-support: 0px;
     --layout-nav-room: calc(
       100% - var(--layout-nav-rail) -
-        var(--layout-scaffold-margin-end, var(--layout-margin)) -
+        var(--layout-scaffold-margin-end, var(--layout-edge-end)) -
         var(--layout-scaffold-support-spacer, 0px) -
         var(--layout-scaffold-support, 0px) -
         var(--layout-scaffold-trail, var(--layout-scaffold-trailing, 0px))
@@ -283,7 +299,7 @@
  * CSS with the drawer FLOATED (e-store measures with the docked drawer); the drawer's own
  * auto-float then re-decides against the room the squeeze gave back. */
 .layout-scaffold {
-  --layout-support-end: var(--layout-margin);
+  --layout-support-end: var(--layout-edge-end);
   --layout-support-squeeze: 0px;
 }
 @media (min-width: 600px) {
@@ -348,7 +364,7 @@
 .layout-scaffold:has([data-layout-footer]) {
   --layout-scaffold-bottom: auto;
   @media (min-width: 600px) {
-    --layout-scaffold-bottom: minmax(var(--layout-margin), auto);
+    --layout-scaffold-bottom: minmax(var(--layout-edge-bottom), auto);
   }
 }
 
@@ -385,8 +401,12 @@
 @utility scaffold-body {
   grid-column: frame-start / frame-end;
   grid-row: body-start / body-end;
+  /* Below 600px the pane meets the bottom edge: its content keeps clear of the home indicator
+   * through `--layout-pane-safe-bottom`, read by the pane rulers' bottom inset (below). */
+  --layout-pane-safe-bottom: var(--safe-bottom);
   @media (min-width: 600px) {
     grid-column: body-col-start / body-col-end;
+    --layout-pane-safe-bottom: 0px;
   }
 }
 
@@ -495,8 +515,10 @@
       minmax(min-content, 1fr)
     )
     [body-end];
-  /* Top and bottom insets. With a header the header is the top inset. */
+  /* Top and bottom insets. With a header the header is the top inset. The bottom one is
+   * max(margin, home indicator) on the pane that meets the screen's bottom edge (safe areas). */
   padding-block: var(--layout-margin);
+  padding-block-end: max(var(--layout-margin), var(--layout-pane-safe-bottom, 0px));
   scroll-padding-block-start: var(--layout-margin);
   &:has(.pane-header-bleed) {
     padding-block-start: 0px;
@@ -637,7 +659,7 @@
     [rail-body-end rail-footer-start] auto
     [rail-footer-end rail-margin-start] var(
       --layout-rail-margin-bottom,
-      var(--layout-margin)
+      var(--layout-edge-bottom)
     )
     [rail-margin-end];
   grid-template-columns: minmax(0, 1fr);
@@ -656,9 +678,25 @@
   overflow: hidden;
   overscroll-behavior: contain;
   padding-block: 0;
+  /* Safe areas: a bleed pane at the bottom edge keeps its content above the home indicator. */
+  padding-block-end: var(--layout-pane-safe-bottom, 0px);
   padding-inline: 0;
   scroll-padding-block-start: 0;
   row-gap: 0;
+}
+/* Full screen leaves the scaffold (and its padding) for the top layer: pad by every inset. Unlayered
+ * and more specific than the bleed rule above, which would set it to 0 (review panel 2026-11-29). */
+.layout-pane-rulers.scaffold-body:fullscreen {
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+/* Only the OUTER pane at the bottom edge takes the inset: a pane nested in a padded pane does not
+ * add it again; a bleed pane holding panes passes it on to them instead of padding itself. */
+.layout-pane-rulers:not([data-qds-pane-bleed]) .layout-pane-rulers {
+  --layout-pane-safe-bottom: 0px;
+}
+.layout-pane-rulers[data-qds-pane-bleed]:has(.layout-pane-rulers) {
+  padding-block-end: 0;
 }
 .layout-pane-rulers[data-qds-pane-bleed] > :not(.pane-header-bleed) {
   grid-column: inset-start / inset-end;

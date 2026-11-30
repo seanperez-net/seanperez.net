@@ -214,6 +214,12 @@ export type LayoutContextValue = {
    * is by width). 2026-11-29, e-store's `supportPaneSqueezed`.
    */
   supportSheet: ReadonlySignal<boolean>;
+  /**
+   * Whether the supporting pane's modal SHEET is open (below 840px, or squeezed). Written by
+   * `Layout.SupportingPane` from the sheet's `toggle`; read by its openers for `aria-expanded`
+   * (the app bar's side-panel action below 600px). NEW 2026-11-29 (review panel).
+   */
+  supportSheetOpen: Signal<boolean>;
   /** Whether the companion rail shows. `Layout.Root bind:trailShown`. */
   trailShown: Signal<boolean>;
   /** Which companion the supporting pane shows. `Layout.Root bind:activeCompanion`. */

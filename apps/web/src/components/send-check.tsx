@@ -39,7 +39,11 @@ export const SendCheck = component$<{
       aria-label="Security check"
       preventdefault:submit
       // Placement only (see the comment above).
-      class={floating ? "fixed inset-s-6 bottom-6" : undefined}
+      class={
+        floating
+          ? "fixed inset-s-[max(--spacing(6),var(--safe-inline-start))] bottom-[calc(--spacing(6)+var(--safe-bottom))]"
+          : undefined
+      }
     >
       <Turnstile
         siteKey={setup.value.siteKey}

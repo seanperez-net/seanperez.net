@@ -133,6 +133,12 @@ export const modalContentVariants = tv({
       ],
       // M3 full-screen dialog: square corners, the whole window.
       fullScreen: [
+        // Safe areas (2026-11-29, `layout.md` "Safe areas"): the content keeps clear of the
+        // notch and the home indicator; the surface still reaches the screen's edge.
+        "pt-(--safe-top)",
+        "pb-(--safe-bottom)",
+        "ps-(--safe-inline-start)",
+        "pe-(--safe-inline-end)",
         "inset-0",
         "m-0",
         "h-dvh",
@@ -180,6 +186,11 @@ export const modalContentVariants = tv({
         // Compact: the full-screen dialog (as `fullScreen`).
         "max-sm:inset-0",
         "max-sm:m-0",
+        // Safe areas (2026-11-29), as `fullScreen`.
+        "max-sm:pt-(--safe-top)",
+        "max-sm:pb-(--safe-bottom)",
+        "max-sm:ps-(--safe-inline-start)",
+        "max-sm:pe-(--safe-inline-end)",
         "max-sm:h-dvh",
         "max-sm:max-h-dvh",
         "max-sm:w-dvw",
@@ -217,6 +228,8 @@ export const modalContentVariants = tv({
         "inset-x-0",
         "top-auto",
         "bottom-0",
+        // Safe areas (2026-11-29): above the home indicator.
+        "pb-(--safe-bottom)",
         "mx-auto",
         "mt-auto",
         "mb-0",
@@ -255,6 +268,10 @@ export const modalContentVariants = tv({
         "inset-s-0",
         "m-0",
         "me-auto",
+        // Safe areas (2026-11-29): the start edge, top and bottom.
+        "pt-(--safe-top)",
+        "pb-(--safe-bottom)",
+        "ps-(--safe-inline-start)",
         "h-full",
         "max-h-dvh",
         // The host can narrow a side sheet: `--modal-sheet-width`.
@@ -286,6 +303,10 @@ export const modalContentVariants = tv({
         "inset-s-auto",
         "m-0",
         "ms-auto",
+        // Safe areas (2026-11-29): the end edge, top and bottom.
+        "pt-(--safe-top)",
+        "pb-(--safe-bottom)",
+        "pe-(--safe-inline-end)",
         "h-full",
         "max-h-dvh",
         // The host can narrow a side sheet: `--modal-sheet-width`.

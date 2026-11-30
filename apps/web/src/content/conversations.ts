@@ -256,15 +256,17 @@ export const shortcutThreads = (slug: "" | MessagesShortcut) =>
 /**
  * The Messages app's navigation as the scaffold's DRAWER (2026-11-24, owner: "the shortcuts etc
  * are in the drawer why are you not using our drawer for this"; Google Chat's nav). Each section
- * is a GROUP (a drawer item with its own `items`, e-store's level-2 expandable row), all open,
- * as Google Chat's sections start. `routes/layout.tsx` hangs these under the rail's Messages
+ * is a SUBHEAD over its rows (`collapsible: false`, 2026-11-29, owner: "why do the drawers have
+ * expanded Lists is that how its supposed to be"): M3's navigation drawer has headers, subheads
+ * and dividers, no expandable groups (m3 navigation-drawer guidelines, read 2026-11-29). Google
+ * Chat's own sections DO collapse; we follow M3 and Google Contacts here, as the Contacts drawer. `routes/layout.tsx` hangs these under the rail's Messages
  * destination, on `/messages/` routes only. Plain data (no QRLs): it is serialised with the
  * layout config.
  */
 export const MESSAGES_DRAWER_GROUPS: LayoutDrawerItem[] = [
   {
     label: "Shortcuts",
-    open: true,
+    collapsible: false,
     items: MESSAGES_SHORTCUTS.map((s) => ({
       href: messagesHref(s.slug),
       label: s.label,
@@ -273,7 +275,7 @@ export const MESSAGES_DRAWER_GROUPS: LayoutDrawerItem[] = [
   },
   ...MESSAGES_SECTIONS.map((section) => ({
     label: section.label,
-    open: true,
+    collapsible: false,
     items: section.threads.map((id) => {
       const thread = THREADS.find((t) => t.id === id)!;
       return {
