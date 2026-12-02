@@ -11,6 +11,7 @@ import {
 } from "@qwik.dev/core";
 import {
   MessagesSettingsButton,
+  MessagesSplitToggle,
   useMessagesSettingsProvider,
 } from "../../components/messages-settings";
 import { routeLoader$, useLocation, useNavigate } from "@qwik.dev/router";
@@ -213,7 +214,7 @@ export default component$(() => {
   );
   const action = useComputed$(() => appActionFor(loc.url.pathname));
   // Messages settings (density, notifications), this browser's (`messages-settings.tsx`).
-  useMessagesSettingsProvider();
+  const settings = useMessagesSettingsProvider();
 
   // The channel's last-seen time, in the browser only (localStorage): read it, and save the
   // newest post shown when the channel is open. On the document's `qinit` (a server-rendered
@@ -298,6 +299,8 @@ export default component$(() => {
           mail hides its FAB while composing). */}
       <Layout.ListDetail
         view={view.value}
+        // Split pane mode off: one pane at every width (`messages-settings.tsx`).
+        panes={settings.value.split ? "two" : "one"}
         fab={action.value ? <AppActionFab action={action.value} /> : undefined}
       >
         {/* The list pane: the chosen shortcut's conversations. */}
@@ -306,7 +309,8 @@ export default component$(() => {
             title={shortcut.value.label}
             titleId={LIST_TITLE_ID}
           >
-            {/* Google Chat's Settings gear (owner 2026-12-01: in Home's header). */}
+            {/* Google Chat's Home toggles (owner 2026-12-01): Split pane mode, then Settings. */}
+            <MessagesSplitToggle />
             <MessagesSettingsButton />
           </Layout.PaneHeader>
           {/* The list pane's body. */}

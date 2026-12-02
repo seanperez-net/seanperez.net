@@ -20,12 +20,19 @@ export interface MessagesSettings {
   notify: boolean;
   /** Play a short sound when a message arrives. */
   sound: boolean;
+  /**
+   * Google Chat's Home toggle "Split pane mode" (Help 16059642): on = the list and the open
+   * conversation side by side where there is room (`Layout.ListDetail` two panes); off = one
+   * pane at every width (`panes="one"`). On by default (what Messages did before).
+   */
+  split: boolean;
 }
 
 export const DEFAULT_MESSAGES_SETTINGS: MessagesSettings = {
   density: "comfortable",
   notify: false,
   sound: false,
+  split: true,
 };
 
 export const MESSAGES_SETTINGS_KEY = "messages.settings";
@@ -34,6 +41,7 @@ const schema = v.object({
   density: v.optional(v.picklist(CHAT_DENSITIES)),
   notify: v.optional(v.boolean()),
   sound: v.optional(v.boolean()),
+  split: v.optional(v.boolean()),
 });
 
 /** A stored value as settings: the default for each field that is missing or malformed. */
@@ -44,6 +52,7 @@ export function parseMessagesSettings(raw: unknown): MessagesSettings {
     density: out.density ?? DEFAULT_MESSAGES_SETTINGS.density,
     notify: out.notify ?? DEFAULT_MESSAGES_SETTINGS.notify,
     sound: out.sound ?? DEFAULT_MESSAGES_SETTINGS.sound,
+    split: out.split ?? DEFAULT_MESSAGES_SETTINGS.split,
   };
 }
 

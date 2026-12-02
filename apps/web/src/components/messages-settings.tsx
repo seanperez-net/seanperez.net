@@ -215,3 +215,28 @@ export const MessagesSettingsButton = component$(() => {
     </Modal.Root>
   );
 });
+
+/**
+ * Google Chat's "Split pane mode" toggle at the top of Home (Help 16059642), saved with the other
+ * Messages settings in this browser. An M3 toggle icon button (`aria-pressed`, one name). Shown
+ * only where two panes fit (`@min-[43rem]/list-detail`, the list-detail's own container): below
+ * that Messages is one pane anyway.
+ */
+export const MessagesSplitToggle = component$(() => {
+  const settings = useMessagesSettings();
+  return (
+    <IconButton
+      // Placement only: hidden where the list-detail cannot show two panes.
+      class="@max-[43rem]/list-detail:hidden"
+      toggle
+      selected={settings.value.split}
+      icon="vertical_split"
+      label="Split pane mode"
+      data-messages-split=""
+      onSelectedChange$={(on: boolean) => {
+        const next = { ...settings.value, split: on };
+        if (writeMessagesSettings(next)) settings.value = next;
+      }}
+    />
+  );
+});
