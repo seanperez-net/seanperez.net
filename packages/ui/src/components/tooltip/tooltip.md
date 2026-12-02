@@ -20,7 +20,9 @@ so a screen reader hears it once (e-store's `type="label"`).
 
 - Hover (mouse / pen): shows after `TooltipProvider delay` ms (default 700, e-store's delay; M3
   gives none). Keyboard focus
-  (`:focus-visible`): at once. A click that focuses it does not show it.
+  (`:focus-visible`): at once. A click that focuses it does not show it. Only focus the USER moved
+  (a Tab, arrow, Home or End key within 500ms): a dialog's first control, focused by the dialog on
+  open, shows no tip, so Escape closes the dialog at once (2026-12-02; it took two presses).
 - Leaves 1.5s after the pointer leaves the control (M3), stays while the pointer is on the tip
   (WCAG 1.4.13 hoverable), leaves at once on blur or on a press of the control.
 - Escape closes it and goes no further (a `sync$` that cancels the key), so a dialog around the

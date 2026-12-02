@@ -74,6 +74,22 @@
   }
 }
 
+/* The adaptive dialog's two forms (2026-12-01, owner: Settings was cramped on a landscape phone).
+ * Full screen below 600px wide (M3: "Full-screen dialogs are for compact breakpoints only"), and
+ * also when the window is under 480px TALL: M3's compact HEIGHT class ("most phones in
+ * landscape", m3.material.io/foundations/layout/applying-layout/window-size-classes), where a
+ * basic dialog leaves a few lines to scroll. Using the height class here is HOUSE. */
+@custom-variant dialog-full {
+  @media (width < 600px), (height < 480px) {
+    @slot;
+  }
+}
+@custom-variant dialog-basic {
+  @media (width >= 600px) and (height >= 480px) {
+    @slot;
+  }
+}
+
 @theme {
   /* Material 3 window size classes in place of Tailwind's default breakpoints:
      compact < 600px, sm = medium, md = expanded, lg = large, xl = extra-large. */

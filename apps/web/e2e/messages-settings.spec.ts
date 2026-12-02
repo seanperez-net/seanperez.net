@@ -62,3 +62,45 @@ test("Split pane mode: off shows one pane, kept after a reload", async ({ page, 
   await page.goto("/messages/sean-perez/");
   await expect(page.locator("[data-qds-list-pane]")).toBeVisible();
 });
+
+// Adaptive dialogs (review panel 2026-12-02): full screen below 600px wide OR 480px tall (a
+// landscape phone), the 560px basic dialog otherwise; the full-screen bar and the Header / Footer
+// swap together. Messages settings and Edit profile.
+test("adaptive dialogs: full screen on a short window, basic dialog otherwise", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "sets desktop window sizes");
+  const cases = [
+    { url: "/messages/", open: "Settings", done: "Done", close: "Close" },
+    { url: "/profile/", open: "Edit profile", done: "Save", close: "Cancel" },
+  ];
+  for (const c of cases) {
+    for (const [w, h, full] of [
+      [844, 390, true],
+      [844, 600, false],
+    ] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto(c.url);
+      await page.locator("main").getByRole("button", { name: c.open, exact: true }).first().click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await page.waitForTimeout(600); // the open transition
+      const box = (await dialog.boundingBox())!;
+      const footerAction = dialog.getByRole("button", { name: c.done, exact: true }).last();
+      if (full) {
+        expect(Math.round(box.width)).toBe(w);
+        expect(Math.round(box.height)).toBe(h);
+        await expect(dialog.getByRole("button", { name: c.close, exact: true }).filter({ visible: true }).first()).toBeVisible();
+      } else {
+        expect(Math.round(box.width)).toBe(560);
+        await expect(footerAction).toBeVisible();
+      }
+      // ONE Escape closes it: the control the dialog focuses on open shows no tooltip to take
+      // that key first (2026-12-02). Never Edit profile's Save: it would write the profile.
+      await expect(page.locator("[data-tooltip-tip]:popover-open")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    }
+  }
+});

@@ -167,6 +167,8 @@ export type LayoutConfig = {
 export type LayoutContextValue = {
   /** The id of the primary pane: what the skip link jumps to. */
   mainId: string;
+  /** The id of the scaffold itself: what `PaneHeader fullscreen` puts in full screen. */
+  scaffoldId: string;
   /** The id of the floating / docked drawer: what the rail's menu button controls when there are drawer items. */
   drawerId: string;
   /** The id of the navigation rail. */

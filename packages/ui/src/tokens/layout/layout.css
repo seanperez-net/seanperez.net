@@ -732,11 +732,6 @@
   scroll-padding-block-start: 0;
   row-gap: 0;
 }
-/* Full screen leaves the scaffold (and its padding) for the top layer: pad by every inset. Unlayered
- * and more specific than the bleed rule above, which would set it to 0 (review panel 2026-11-29). */
-.layout-pane-rulers.scaffold-body:fullscreen {
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-}
 
 /* Only the OUTER pane at the bottom edge takes the inset: a pane nested in a padded pane does not
  * add it again; a bleed pane holding panes passes it on to them instead of padding itself. */
@@ -794,9 +789,6 @@
      hiding): the `<main>`, the grid's only parent, so the grid needs no wrapper (2026-11-29). */
   container: list-detail / inline-size;
 }
-[data-pane="primary"]:has(> [data-qds-list-detail]):fullscreen {
-  background-color: var(--color-surface-container);
-}
 @container list-detail (min-width: 43rem) {
   [data-qds-list-detail]:not([data-panes="one"]) [data-pane-header-back] {
     display: none;
@@ -821,9 +813,29 @@
  * FAB below 600px; from 600px it is at the top of the drawer (`LayoutDrawerItem.create`), so the
  * pane's FAB shows only while the drawer is NOT docked (closed, floating, or forced to float for
  * lack of room: `data-nav-effective`). Never both on screen. */
+/* While the FAB shows, the list pane ends with room for it (2026-12-01, owner's landscape phone:
+ * the FAB covered the last row's More button): the FAB's 56px, its bottom margin (16px, or the
+ * phone tap floor less the edge gap, as `listDetailFab`) and 16px more, so the last row can always
+ * scroll out from under it. HOUSE (Android's FAB guidance: pad the end of a list it floats over). */
+[data-qds-list-detail]:has(> [data-qds-list-detail-fab]) > [data-qds-list-pane] {
+  padding-block-end: calc(
+    56px + 32px +
+      max(
+        var(--layout-pane-safe-bottom, 0px),
+        var(--safe-tap-bottom, 0px) - var(--layout-edge-bottom, 0px)
+      )
+  );
+}
 @media (width >= 600px) {
-  .layout-scaffold[data-nav]:not([data-nav-effective]) [data-qds-list-detail-fab] {
+  /* Not in full screen: the drawer (and its create action) is hidden there ("Full screen"). */
+  .layout-scaffold[data-nav]:not([data-nav-effective]):not(:fullscreen)
+    [data-qds-list-detail-fab] {
     display: none;
+  }
+  .layout-scaffold[data-nav]:not([data-nav-effective]):not(:fullscreen)
+    [data-qds-list-detail]:has(> [data-qds-list-detail-fab])
+    > [data-qds-list-pane] {
+    padding-block-end: max(var(--layout-margin), var(--layout-pane-safe-bottom, 0px));
   }
 }
 
@@ -909,3 +921,24 @@
     --pane-header-band: var(--color-surface-container);
   }
 }
+
+/* ── Full screen (2026-12-01, NEW, not in e-store) ─────────────────────────────
+ * `Layout.PaneHeader fullscreen` puts the SCAFFOLD in full screen: the panes, the supporting pane
+ * and the companion rail stay; the app bar, the rail and the drawer go (the page's own chrome).
+ * Owner: the side pane must stay available in full screen. A margin row replaces the app bar; the
+ * start margin returns with the rail gone. `!important` only because the drawer's width comes
+ * from the more specific auto-float rules above; a hidden drawer must take no track. The modal
+ * sheets (drawer below 600px, supporting pane below 840px) are top-layer, so they open over it. */
+.layout-scaffold:fullscreen {
+  --layout-scaffold-bar: var(--layout-margin) !important;
+  --layout-scaffold-nav: 0px !important;
+  --layout-scaffold-margin-start: var(--layout-edge-start) !important;
+}
+.layout-scaffold:fullscreen :is(.scaffold-appbar, .scaffold-rail, .scaffold-nav) {
+  display: none !important;
+}
+
+/* The docked drawer holds the create action and is hidden here, so the "Pane FAB" rule's docked
+ * hide skips full screen (`:not(:fullscreen)`): the list pane's FAB and its end padding come back,
+ * and every other rule that hides the FAB (detail view, one pane) still applies (review panel
+ * 2026-12-02: an override here had shown the FAB over a person page). */

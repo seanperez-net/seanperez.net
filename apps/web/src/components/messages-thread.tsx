@@ -79,7 +79,7 @@ export const MessagesReadContext =
  * (single-pane), avatar, name, what it is ("Space · 3 members"), then icon buttons: Search in
  * this conversation (a demo notice: not built, PLAN.md; a filter would rewrite the ARIA log),
  * Conversation details (the `messages-details` companion; a device member links to the map),
- * Full screen (`FullscreenButton` on the primary pane's `<main>`, the target `Layout.PaneHeader
+ * Full screen (`FullscreenButton` on the SCAFFOLD since 2026-12-01, the target `Layout.PaneHeader
  * fullscreen` uses). Since 2026-11-25 the header IS `Layout.PaneHeader` (its `leading` avatar and
  * `subtitle`, owner); what does not fit a narrow pane goes into a More menu (see the JSX).
  * The owner's thread (2026-11-25; was the self thread while the site looked signed in as him) has
@@ -119,13 +119,11 @@ export const MessagesThread = component$<{
   const contact$ = $((_: Event, el: HTMLElement) =>
     openCompanion(layout, CONTACT_COMPANION_ID, el),
   );
-  // The supporting pane is outside the full-screen `<main>`: leave full screen first, or the
-  // panel would open where it cannot be seen (second agent, 2026-11-24).
-  const details$ = $(async (_: Event, el: HTMLElement) => {
-    if (document.fullscreenElement)
-      await document.exitFullscreen().catch(() => {});
-    openCompanion(layout, MESSAGES_DETAILS_COMPANION.id, el);
-  });
+  // Full screen holds the whole scaffold since 2026-12-01, supporting pane included, so the
+  // details open in place (until then this left full screen first).
+  const details$ = $((_: Event, el: HTMLElement) =>
+    openCompanion(layout, MESSAGES_DETAILS_COMPANION.id, el),
+  );
   const search$ = $(() => showSnackbar$({ message: MESSAGES_SEARCH_NOTICE }));
   // DEMO: Contact me in Sean's thread, unless the visitor removed that app.
   const contactMe = useComputed$(
@@ -191,7 +189,7 @@ export const MessagesThread = component$<{
             onClick$={search$}
           />
         )}
-        <FullscreenButton class="max-sm:hidden" targetId={layout.mainId} />
+        <FullscreenButton class="max-sm:hidden" targetId={layout.scaffoldId} />
       </Layout.PaneHeader>
 
       {/* The detail's ONE body element: transcript, typing line, composer. */}

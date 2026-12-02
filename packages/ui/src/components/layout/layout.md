@@ -344,6 +344,8 @@ HOUSE). The dock choice is kept and returns from 840px. Measured (WebKit): a 620
 pane 476px (was ~220), a 756px landscape phone 612px (was 372). The list pane's FAB keeps 16px
 above the 40px phone tap floor at every width (`--safe-tap-bottom` less `--layout-edge-bottom`):
 56px from the screen's edge in portrait and landscape.
+While the FAB shows, the list pane pads its end by the FAB's height plus its margins, so the last
+row scrolls out from under it (a landscape phone's FAB covered the last contact's More button).
 
 ## The drawer's create action (2026-12-01, NEW, not in e-store)
 
@@ -473,6 +475,14 @@ the app's `DRAWER_GROUPS` entry (`apps/web/src/routes/layout.tsx`); each is a ro
 reached from the drawer is a route too (rows are links): `/contacts/import/`.
 
 ## Pane full screen (NEW 2026-11-24, not in e-store)
+
+**Since 2026-12-01 the target is the SCAFFOLD** (`Layout.Root scaffoldId`, default
+`layout-scaffold`), not `<main>`: owner, "don't we need the side pane to be available in
+fullscreen". In full screen the app bar, rail and drawer are hidden and take no track (`layout.css`
+"Full screen"); the panes, the supporting pane and the companion rail stay, so a companion opens in
+place (Messages' Details no longer leaves full screen first). With the drawer docked, the list
+pane's FAB takes over the create action. Checked in Chromium; WebKit headless has no element full
+screen, so the e2e test skips there.
 
 `Layout.PaneHeader fullscreen` ends the header with a `FullscreenButton` (e-store's, cut to any
 element; `fullscreen-button.md`) whose target is the primary pane's `<main>`. Opt-in per page: the

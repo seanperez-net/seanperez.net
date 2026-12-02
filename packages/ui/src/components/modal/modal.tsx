@@ -164,7 +164,8 @@ export const modalContentVariants = tv({
       // M3 adaptive dialog (2026-11-24, for forms): "Full-screen dialogs are for compact
       // breakpoints only ... For medium and expanded breakpoints, use a basic dialog"; "Dialogs
       // can swap variants as the breakpoint changes" (m3.material.io/components/dialogs/
-      // guidelines). Below 600px it IS `fullScreen`, from 600px `center` at its full 560px
+      // guidelines). Below 600px wide or 480px tall (`dialog-full`, global.css; the height
+      // half since 2026-12-01) it IS `fullScreen`, else `center` at its full 560px
       // (M3 full-screen width "Container width; Max 560dp"; a form needs the room: the basic
       // dialog's fit-content width shrank to its inputs' 20-character intrinsic width). CSS
       // only, no breakpoint read in render (rule L19). Every class is a literal so Tailwind
@@ -179,42 +180,42 @@ export const modalContentVariants = tv({
         "open:data-closing:opacity-0",
         "open:data-closing:ease-emphasized-accelerate",
         // Compact: the full-screen dialog (as `fullScreen`).
-        "max-sm:inset-0",
-        "max-sm:m-0",
+        "dialog-full:inset-0",
+        "dialog-full:m-0",
         // Safe areas (2026-11-29), as `fullScreen`.
-        "max-sm:pt-(--safe-top)",
-        "max-sm:pb-(--safe-bottom)",
-        "max-sm:ps-(--safe-inline-start)",
-        "max-sm:pe-(--safe-inline-end)",
-        "max-sm:h-dvh",
-        "max-sm:max-h-dvh",
-        "max-sm:w-dvw",
-        "max-sm:max-w-dvw",
-        "max-sm:rounded-none",
-        "max-sm:translate-y-12",
-        "max-sm:open:translate-y-0",
-        "max-sm:starting:open:translate-y-12",
-        "max-sm:open:data-closing:translate-y-12",
-        "max-sm:duration-medium-4",
-        "max-sm:ease-emphasized-decelerate",
-        "max-sm:open:data-closing:duration-short-4",
-        "max-sm:backdrop:duration-medium-4",
-        "max-sm:open:data-closing:backdrop:duration-short-4",
+        "dialog-full:pt-(--safe-top)",
+        "dialog-full:pb-(--safe-bottom)",
+        "dialog-full:ps-(--safe-inline-start)",
+        "dialog-full:pe-(--safe-inline-end)",
+        "dialog-full:h-dvh",
+        "dialog-full:max-h-dvh",
+        "dialog-full:w-dvw",
+        "dialog-full:max-w-dvw",
+        "dialog-full:rounded-none",
+        "dialog-full:translate-y-12",
+        "dialog-full:open:translate-y-0",
+        "dialog-full:starting:open:translate-y-12",
+        "dialog-full:open:data-closing:translate-y-12",
+        "dialog-full:duration-medium-4",
+        "dialog-full:ease-emphasized-decelerate",
+        "dialog-full:open:data-closing:duration-short-4",
+        "dialog-full:backdrop:duration-medium-4",
+        "dialog-full:open:data-closing:backdrop:duration-short-4",
         // From 600px: the basic dialog (as `center`), 560px wide or the window less 24px a side.
-        "sm:m-auto",
-        "sm:max-h-[calc(100dvh-3rem)]",
-        "sm:w-[min(35rem,calc(100dvw-3rem))]",
-        "sm:rounded-xl",
-        "sm:shadow-3",
-        "sm:-translate-y-12.5",
-        "sm:open:translate-y-0",
-        "sm:starting:open:-translate-y-12.5",
-        "sm:open:data-closing:-translate-y-12.5",
-        "sm:duration-long-2",
-        "sm:ease-emphasized",
-        "sm:open:data-closing:duration-short-3",
-        "sm:backdrop:duration-long-2",
-        "sm:open:data-closing:backdrop:duration-short-3",
+        "dialog-basic:m-auto",
+        "dialog-basic:max-h-[calc(100dvh-3rem)]",
+        "dialog-basic:w-[min(35rem,calc(100dvw-3rem))]",
+        "dialog-basic:rounded-xl",
+        "dialog-basic:shadow-3",
+        "dialog-basic:-translate-y-12.5",
+        "dialog-basic:open:translate-y-0",
+        "dialog-basic:starting:open:-translate-y-12.5",
+        "dialog-basic:open:data-closing:-translate-y-12.5",
+        "dialog-basic:duration-long-2",
+        "dialog-basic:ease-emphasized",
+        "dialog-basic:open:data-closing:duration-short-3",
+        "dialog-basic:backdrop:duration-long-2",
+        "dialog-basic:open:data-closing:backdrop:duration-short-3",
       ],
       // M3 bottom sheet: 28px top corners, surface-container-low, at most 640px wide, 72dp below
       // the window's top (56dp once the window is wider than 640dp). With a `Modal.DragHandle`
@@ -348,7 +349,7 @@ export const modalBarVariants = tv({
       center: "h-16",
       fullScreen: "h-14",
       // The full-screen bar, on compact only: from 600px the Header and Footer take over.
-      adaptive: "h-14 sm:hidden",
+      adaptive: "h-14 dialog-basic:hidden",
       bottom: "h-16",
       left: "h-16",
       right: "h-16",
@@ -376,7 +377,7 @@ export const modalHeaderVariants = tv({
     },
     /** `position="adaptive"`: compact shows the bar's headline instead. */
     adaptive: {
-      true: "max-sm:hidden",
+      true: "dialog-full:hidden",
       false: "",
     },
   },
@@ -416,7 +417,7 @@ export const modalFooterVariants = tv({
       center: "justify-end",
       fullScreen: "justify-end",
       // Compact: the bar's action (Save) and close button replace the footer (M3 full screen).
-      adaptive: "justify-end max-sm:hidden",
+      adaptive: "justify-end dialog-full:hidden",
       bottom: "justify-end",
       left: "justify-end",
       right: "justify-start",

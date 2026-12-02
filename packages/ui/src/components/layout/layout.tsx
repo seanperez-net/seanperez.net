@@ -385,9 +385,6 @@ export const layoutVariants = tv({
       // e-store's pane TV (`sm:rounded-xl`, compact `sm:rounded-lg`) as one variable:
       // `--layout-pane-radius` (`layout.css`), square below 600px.
       "rounded-(--layout-pane-radius)",
-      // In full screen (`FullscreenButton`, `Layout.PaneHeader fullscreen`) the pane is the whole
-      // screen: square corners. The UA's `:fullscreen` rule does the box (fixed, inset 0, 100%).
-      "[&:fullscreen]:rounded-none",
       // Square below 600px: nothing to clear there.
       "scrollbar-pane",
       "max-sm:[--scrollbar-track-margin:0px]",
@@ -867,6 +864,8 @@ export type LayoutRootProps = PropsOf<"div"> &
   ThemeProps & {
     /** The id of the primary pane. Defaults to "main-content". */
     mainId?: string;
+    /** The id of the scaffold (the full-screen target). Defaults to "layout-scaffold". */
+    scaffoldId?: string;
     /** The id of the floating / docked drawer. Defaults to "layout-drawer"; the modal one is `${drawerId}-modal`. */
     drawerId?: string;
     /** The id of the navigation rail. Defaults to "layout-rail". */
@@ -895,6 +894,7 @@ export type LayoutRootProps = PropsOf<"div"> &
 const LayoutRoot = component$<LayoutRootProps>(
   ({
     mainId = "main-content",
+    scaffoldId = "layout-scaffold",
     drawerId = "layout-drawer",
     railId = "layout-rail",
     supportId = "layout-support",
@@ -1043,6 +1043,7 @@ const LayoutRoot = component$<LayoutRootProps>(
       trailId,
       trailShown,
       mainId,
+      scaffoldId,
       drawerId,
       railId,
       supportId,
@@ -1071,6 +1072,7 @@ const LayoutRoot = component$<LayoutRootProps>(
       <RippleProvider>
         <div
           {...rest}
+          id={scaffoldId}
           class={[styles.root(), className]}
           data-nav={dockChoice.value ? "" : undefined}
           // Forced off the track for lack of room: what the drawer is instead (tests, styling).
@@ -2110,9 +2112,12 @@ export type LayoutPaneHeaderProps = PropsOf<"header"> & {
    */
   titleId?: string;
   /**
-   * A full-screen toggle for the primary pane, after the slot's actions (`FullscreenButton` on
-   * the pane's `<main>`). Shown only where the browser can put an element in full screen. NEW
-   * 2026-11-24, not in e-store (whose layout has no pane full screen; the button is its).
+   * A full-screen toggle for the primary pane, after the slot's actions. Shown only where the
+   * browser can put an element in full screen. NEW 2026-11-24, not in e-store (whose layout has
+   * no pane full screen; the button is its). Since 2026-12-01 the target is the SCAFFOLD, with the
+   * app bar, rail and drawer hidden (`layout.css` "Full screen"), so the supporting pane and the
+   * companion rail stay usable (owner: "don't we need the side pane to be available in
+   * fullscreen"); until then it was `<main>` alone and a companion could not open.
    */
   fullscreen?: boolean;
   /** That button's name. */
@@ -2207,7 +2212,7 @@ const LayoutPaneHeader = component$<LayoutPaneHeaderProps>(
           <Slot />
           {fullscreen && (
             <FullscreenButton
-              targetId={layout.mainId}
+              targetId={layout.scaffoldId}
               label={fullscreenLabel}
             />
           )}

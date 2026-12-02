@@ -303,4 +303,56 @@ test("phone landscape: the list pane's FAB stays 56px clear of the bottom edge",
   await expect(fab).toBeVisible();
   const b = (await fab.boundingBox())!;
   expect(page.viewportSize()!.height - (b.y + b.height)).toBeGreaterThanOrEqual(56);
+  // Scrolled to the end, no control in the list is under the FAB (the list pads its end).
+  const covered = await page.locator("[data-qds-list-pane]").evaluate((pane, f) => {
+    if (pane.scrollHeight <= pane.clientHeight) return -1; // the padding must make it scroll
+    pane.scrollTop = 1e6;
+    return [...pane.querySelectorAll("button, a")].filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.right > f.x && r.left < f.x + f.width && r.bottom > f.y && r.top < f.y + f.height;
+    }).length;
+  }, b);
+  expect(covered).toBe(0);
+});
+
+// Owner 2026-12-01: full screen keeps the side pane. The scaffold goes full screen without the
+// app bar, rail and drawer; a companion opens in it; with the drawer docked, the list pane's FAB
+// takes over the create action on the LIST only (review panel 2026-12-02: never over a record).
+// Chromium only (`@chromium`): headless WebKit has no element full screen. No skip in Chromium,
+// so a missing button fails.
+test("full screen keeps the supporting pane and the create action @chromium", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "element full screen: Chromium only");
+  await page.setViewportSize({ width: 1400, height: 800 });
+  const inFullScreen = () => page.evaluate(() => document.fullscreenElement?.id ?? null);
+  const fab = page.locator("[data-qds-list-detail-fab]");
+
+  await page.goto("/messages/sean-perez/");
+  await page.locator("main header").getByRole("button", { name: "Full screen" }).click();
+  await expect.poll(inFullScreen).toBe("layout-scaffold");
+  await expect(page.locator(".scaffold-appbar")).toBeHidden();
+  await expect(page.locator(".scaffold-rail")).toBeHidden();
+  const details = page.locator(".scaffold-trail").getByRole("button", { name: "Conversation details" });
+  if ((await details.getAttribute("aria-pressed")) !== "true") await details.click();
+  await expect(page.locator("#layout-support")).toContainText("Members");
+  expect(await inFullScreen()).toBe("layout-scaffold");
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(page.locator(".scaffold-rail")).toBeVisible();
+
+  // Contacts, drawer docked: the create action is the drawer's until full screen hides it.
+  await page.goto("/contacts/");
+  await expect(page.locator(".layout-scaffold")).toHaveAttribute("data-nav", "");
+  await expect(fab).toBeHidden();
+  await page.locator("main header").getByRole("button", { name: "Full screen" }).click();
+  await expect.poll(inFullScreen).toBe("layout-scaffold");
+  await expect(page.locator(".scaffold-nav")).toBeHidden();
+  await expect(fab).toBeVisible();
+  // A person page in full screen (one pane, detail view): no FAB over the record.
+  await page.locator("[data-qds-list-pane]").getByRole("link", { name: /Sean Perez/ }).first().click();
+  await expect(page).toHaveURL(/\/contacts\/sean-perez\//);
+  expect(await inFullScreen()).toBe("layout-scaffold");
+  await expect(fab).toBeHidden();
+  await page.evaluate(() => document.exitFullscreen());
 });

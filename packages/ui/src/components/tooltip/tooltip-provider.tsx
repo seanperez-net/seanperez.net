@@ -20,7 +20,11 @@ import { placeTooltip } from "./tooltip-place";
  *
  * Behaviour (m3.material.io/components/tooltips, read 2026-11-23):
  * - Shows after `delay` on hover (mouse / pen; touch has no hover), at once on KEYBOARD focus
- *   (`:focus-visible`; a click that focuses does not pin it).
+ *   (`:focus-visible`; a click that focuses does not pin it) that the USER moved: a Tab or arrow
+ *   key just before (`noteNavKey`). Focus a script places (a dialog's first control when it
+ *   opens) shows no tip, even though browsers mark it `:focus-visible` after a key press: the tip
+ *   on a full-screen dialog's Close took the first Escape, so closing took two (2026-12-02, owner:
+ *   "fix the tooltip").
  * - Above the control, 4dp away; below it with `data-tooltip-side="bottom"` (M3: in an app bar)
  *   or when there is no room above. Kept 8dp inside the window.
  * - Leaves 1.5s after the pointer leaves the control (M3 "disappear 1.5 seconds after navigating
@@ -146,6 +150,24 @@ const show = (tip: HTMLElement | undefined, host: HTMLElement) => {
  * Escape closes the tip and goes no further, so a dialog around the control stays open. A
  * `sync$` (it must cancel the key), so it only touches the DOM; `onToggle$` then resets the state.
  */
+/** The keys that move focus: their time, read by `focusin` (a `sync$`: set before focus moves). */
+const noteNavKey = sync$((event: KeyboardEvent) => {
+  if (
+    event.key === "Tab" ||
+    event.key.startsWith("Arrow") ||
+    event.key === "Home" ||
+    event.key === "End"
+  ) {
+    document.documentElement.setAttribute(
+      "data-tooltip-nav-key",
+      String(Date.now()),
+    );
+  }
+});
+
+/** A focus move this soon after a navigation key is the user's own. */
+const NAV_KEY_MS = 500;
+
 const escapeTip = sync$((event: KeyboardEvent) => {
   if (event.key !== "Escape") return;
   const tip = document.querySelector<HTMLElement>(
@@ -237,6 +259,10 @@ export const TooltipProvider = component$<TooltipProviderProps>(
         if (!host || !(event.target as Element).matches(":focus-visible")) {
           return;
         }
+        const navAt = Number(
+          document.documentElement.getAttribute("data-tooltip-nav-key"),
+        );
+        if (!(Date.now() - navAt < NAV_KEY_MS)) return;
         if (host !== timers.host) hide(tip);
         clear("show");
         show(tip, host);
@@ -251,6 +277,7 @@ export const TooltipProvider = component$<TooltipProviderProps>(
       }),
     );
 
+    useOnDocument("keydown", noteNavKey);
     useOnDocument("keydown", escapeTip);
 
     // A press: the tip goes (a toggle's click changes its name, and the old one would stay).

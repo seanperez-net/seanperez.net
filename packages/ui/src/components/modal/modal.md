@@ -250,3 +250,11 @@ on the LEFT in right-to-left (0-330, corners `0 16 16 0`) while its menu button 
 after, LTR 0-330 corners `0 16 16 0`, RTL 58-388 corners `16 0 0 16`, sliding in from and out to
 the right (mid-slide left 376, mid-exit left 318). Second agent (2026-11-25): logical behaviour
 under the current names is the minimum fix. NOT PROOFED: Safari / iOS.
+
+## Adaptive on short windows (2026-12-01)
+
+`position="adaptive"` is the full-screen dialog below 600px wide OR below 480px tall (M3's compact
+height class: a phone in landscape), the basic dialog otherwise. The two forms are the
+`dialog-full:` / `dialog-basic:` variants in `global.css`. Owner: Settings on a landscape phone
+showed one row at a time in the 304px basic dialog. Using the height class is HOUSE; M3's dialog
+page names only the width breakpoints.
