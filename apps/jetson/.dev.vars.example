@@ -1,0 +1,29 @@
+# Copy to .dev.vars (gitignored) for `pnpm dev:jetson` / `wrangler dev`. NAMES ONLY here: this
+# repo is public. In production these are secrets on the `seanperez-net-jetson` Worker
+# (`wrangler secret put <NAME>` from apps/jetson), never `vars` in wrangler.jsonc.
+
+# The Access gate (`@seanperez/server/feed/access.server`, as apps/admin). With any unset, every
+# build answers 403 (fails closed); only `vite dev` (`import.meta.env.DEV`) skips the check.
+# The Zero Trust team domain: https://<team-name>.cloudflareaccess.com
+ACCESS_TEAM_DOMAIN=
+# The jetson.seanperez.net Access application's Application Audience (AUD) tag
+ACCESS_POLICY_AUD=
+# The one email allowed in
+ACCESS_ALLOWED_EMAIL=
+
+# The Jetson's bridge (repo `rover`, bridge.py) through its tunnel, e.g. https://rover-api.seanperez.net:
+# an Access app with a Service Auth policy whose service token is the next two values.
+# Dev on the Jetson itself: http://127.0.0.1:8100 and no token.
+ROVER_BRIDGE_URL=
+ROVER_ACCESS_CLIENT_ID=
+ROVER_ACCESS_CLIENT_SECRET=
+# The bridge's command key (its ROVER_COMMAND_KEY, 32+ chars). Unset: the page shows no commands.
+ROVER_COMMAND_KEY=
+
+# The Jetson's video server (repo `rover`: MediaMTX, WebRTC port 8889) through its tunnel, e.g.
+# https://rover-video.seanperez.net: an Access app with the SAME service token as the bridge.
+# Dev on the Jetson itself: http://127.0.0.1:8889
+CAMERA_URL=
+# Cloudflare Realtime TURN key (so video plays away from home). Unset: STUN only (home network).
+CF_TURN_KEY_ID=
+CF_TURN_API_TOKEN=

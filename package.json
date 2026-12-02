@@ -9,7 +9,7 @@
     "build": "pnpm --filter @seanperez/ui build && pnpm --filter @seanperez/chat build && pnpm --filter @seanperez/web og && pnpm --filter @seanperez/web icons && pnpm --filter @seanperez/web repos && pnpm --filter @seanperez/web build",
     "preview": "pnpm --filter @seanperez/web preview",
     "deploy": "pnpm --filter @seanperez/web run deploy",
-    "check-types": "pnpm --filter @seanperez/web run build.types && pnpm --filter @seanperez/ui exec tsc --noEmit && pnpm --filter @seanperez/chat exec tsc --noEmit && pnpm --filter @seanperez/lab exec tsc --noEmit && pnpm --filter @seanperez/admin run build.types && pnpm --filter @seanperez/db run check-types && pnpm --filter @seanperez/server run check-types",
+    "check-types": "pnpm --filter @seanperez/web run build.types && pnpm --filter @seanperez/ui exec tsc --noEmit && pnpm --filter @seanperez/chat exec tsc --noEmit && pnpm --filter @seanperez/lab exec tsc --noEmit && pnpm --filter @seanperez/admin run build.types && pnpm --filter @seanperez/jetson run build.types && pnpm --filter @seanperez/db run check-types && pnpm --filter @seanperez/server run check-types",
     "lint": "pnpm -r --parallel run lint",
     "format": "pnpm -r --parallel run fmt",
     "format:check": "pnpm -r --parallel run fmt.check",
@@ -25,6 +25,9 @@
     "db:status": "pnpm --filter @seanperez/web db:status",
     "db:status:remote": "pnpm --filter @seanperez/web db:status:remote",
     "db:migrate": "pnpm --filter @seanperez/web db:migrate",
-    "db:migrate:remote": "pnpm --filter @seanperez/web db:migrate:remote"
+    "db:migrate:remote": "pnpm --filter @seanperez/web db:migrate:remote",
+    "dev:jetson": "pnpm --filter @seanperez/jetson dev",
+    "build:jetson": "pnpm --filter \"@seanperez/jetson...\" build",
+    "deploy:jetson": "pnpm --filter @seanperez/jetson run deploy"
   }
 }

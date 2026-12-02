@@ -115,6 +115,23 @@ export const ADMIN_SECURITY_HEADERS: SecurityHeaderValues = {
   }),
 };
 
+/**
+ * apps/jetson (2026-12-02): the rover's private map (OpenFreeMap styles, tiles, glyphs and sprites;
+ * MapLibre's self-hosted worker, as apps/web), otherwise same-origin like admin: the Worker, not the
+ * browser, talks to the Jetson. No geolocation, no Turnstile.
+ */
+export const JETSON_SECURITY_HEADERS: SecurityHeaderValues = {
+  permissionsPolicy: permissions(["fullscreen"]).concat(", geolocation=()"),
+  cspReportOnly: csp({
+    ...CSP_COMMON,
+    "script-src": "'self' 'unsafe-inline'",
+    "style-src": "'self' 'unsafe-inline'",
+    "connect-src": "'self' https://tiles.openfreemap.org",
+    "frame-src": "'none'",
+    "worker-src": "'self' blob:",
+  }),
+};
+
 /** The full header list for one app, in the order `_headers` writes them. */
 export const securityHeaderList = (
   values: SecurityHeaderValues,

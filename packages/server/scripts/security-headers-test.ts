@@ -1,6 +1,6 @@
 /**
  * Unit test for `src/http/security-headers.ts` (audit H1 / M5, 2026-11-25), and the check that
- * both apps' `public/_headers` `/*` rule carries exactly the same headers (static assets are
+ * every app's `public/_headers` `/*` rule carries exactly the same headers (static assets are
  * served before the Worker, so they get theirs from `_headers`). Run from packages/server:
  *   node --test scripts/security-headers-test.ts
  */
@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   ADMIN_SECURITY_HEADERS,
+  JETSON_SECURITY_HEADERS,
   WEB_SECURITY_HEADERS,
   securityHeaderList,
   withSecurityHeaders,
@@ -114,6 +115,7 @@ function starRule(path: string): [string, string][] {
 for (const [app, values] of [
   ["web", WEB_SECURITY_HEADERS],
   ["admin", ADMIN_SECURITY_HEADERS],
+  ["jetson", JETSON_SECURITY_HEADERS],
 ] as [string, SecurityHeaderValues][]) {
   test(`apps/${app}/public/_headers /* = the Worker's headers`, () => {
     const file = new URL(
