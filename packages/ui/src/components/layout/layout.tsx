@@ -2578,8 +2578,9 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
         sheet.removeAttribute(CLOSING_ATTR);
         if (open) sheet.hidePopover();
       } else if (squeezed && supportExpanded.value && !open) {
+        // The companion is kept (as in `window:onResize$` below): only a pane that was on show
+        // clears it, after its exit (`onSheetToggle$`, `close$`).
         supportExpanded.value = false;
-        activeCompanion.value = null;
       }
     });
 
@@ -2644,8 +2645,11 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
               sheet.removeAttribute(CLOSING_ATTR);
               if (open) sheet.hidePopover();
             } else if (supportExpanded.value && !open) {
+              // Collapsed, never shown as a sheet: KEEP the chosen companion, so the opener
+              // opens it (a page's `?node=` choice). Clearing it here sent a resize after load
+              // (iOS toolbar, rotation, WebKit's own first resize) to the first companion
+              // (RULE 3 panel 2026-11-30, measured: 4 of 45 iPhone runs).
               supportExpanded.value = false;
-              activeCompanion.value = null;
             }
           }}
         >

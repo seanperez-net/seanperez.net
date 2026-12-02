@@ -114,3 +114,17 @@ test("no location from Cloudflare: world view and Location unknown", async ({ pa
   await expect(page).toHaveURL(/at=[-\d.]+,[-\d.]+,[0-3](\.\d+)?z/, { timeout: 15_000 });
 });
 });
+
+// 2026-11-30 (RULE 3 panel; 4 of 45 iPhone runs of the test above): a `resize` after load (iOS
+// toolbar, rotation, WebKit's own first one) collapsed the never-shown sheet AND cleared the
+// companion `?node=` chose, so the opener showed Search. Dispatched here so it happens every run.
+test("a resize after load keeps the ?node= companion for the opener", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "the sheet and its app bar opener are below 600px");
+  await page.goto("/maps/?node=this-device");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+  const open = page.getByRole("button", { name: "Show side panel" });
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await open.click();
+  await expect(page.getByRole("tab", { name: "Devices" })).toHaveAttribute("aria-selected", "true");
+});

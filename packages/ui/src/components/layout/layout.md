@@ -748,6 +748,10 @@ Ported from e-store (`layout.md` "Companion tabs in the compact sheet (owner 202
   sheet's `toggle` event writes it back (Escape, scrim) and clears `activeCompanion`, as the close
   button does. Crossing 840px upwards closes the sheet and the pane stays expanded beside the
   primary pane; crossing downwards with the pane expanded collapses it.
+  That collapse (and the squeeze's) KEEPS `activeCompanion`: the pane was never on show, and the
+  next open shows the companion the page chose (2026-11-30: a resize after load, from WebKit's
+  first resize, the iOS toolbar or a rotation, cleared a `/maps/?node=` choice and the opener fell
+  back to the first companion; RULE 3 panel, reproduced by dispatching `resize`).
 - Modal: while the sheet is open every other child of the scaffold is `inert` (the rest of the
   page leaves the tab order and the accessibility tree; the scrim blocks the pointer). Opening
   moves focus to the sheet's first control on show (the selected tab, else the close button).
