@@ -17,7 +17,10 @@ export type PanelTab = "messages" | "terminal";
 export interface PanelState {
   size: PanelSize;
   tab: PanelTab;
-  chat: ChatMessage[];
+  /** Chat lines per target id (`components/chat/chat-model.ts`). */
+  chat: Record<string, ChatMessage[]>;
+  /** The Chat companion's current target. */
+  chatTarget: string;
   /** `t` of the newest robot message the owner has seen (shown or popped up); 0 = none yet. */
   seenT: number;
 }
@@ -28,7 +31,8 @@ export function usePanelProvider(): PanelState {
   const panel = useStore<PanelState>({
     size: "bar",
     tab: "messages",
-    chat: [],
+    chat: {},
+    chatTarget: "rover",
     seenT: 0,
   });
   useContextProvider(PanelContext, panel);

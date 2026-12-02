@@ -47,3 +47,25 @@ e-store as quoted there (the e-store and cloudflare-os repos are private; not re
 - For the Mac (shared library): port the split as a `Layout` part once proved here; layout.md:487-489 still says
   full screen targets `<main>` (it is the scaffold since 2026-12-01); layout.tsx:488 says `popover="auto"` (it is
   `manual`); M3 puts the compact supporting pane BELOW the focus pane (ours is a side sheet, "NOT PROOFED").
+
+## Chat (redesign, 2026-12-02)
+Owner: the small chat in the side pane "looks bad"; do it like the Claude side panel in Chrome, Claude Code in VS Code
+and Gemini's side panel: "/" commands, "+", options, and a way to change the chat room or the person, as in the
+Messages / Contacts apps. Built in `src/components/chat/` (port candidate for `@seanperez/chat`: its
+`MessageComposer` has no slots, menus or commands; the library's Menu / Combobox only anchor to their own trigger):
+- Title row (`header-actions` slot of the supporting pane): More (New chat, history and settings coming).
+- Target switcher at the top (avatar, name, caret): a menu grouped by kind (Devices, Assistants; People / Rooms
+  from Contacts later), one conversation per target (`panel.chat[targetId]`). Jetson assistant listed, not set up.
+- Empty state: what to ask + M3 suggestion chips. Then `MessageList` bubbles.
+- Composer (`chat-composer.tsx`): a rounded `surface-container-high` field (Gemini's pill, Claude Code's prompt
+  box), toolbar under the text: "+" menu (insert the rover's position; camera snapshot and files coming), "/"
+  button, Send (filled). "/" opens the command list above the field: WAI-ARIA APG combobox (focus stays in the
+  textarea, `aria-activedescendant`, Up / Down, Enter or Tab, Escape). Commands are read-only.
+- Pinned to the pane's bottom (a full-height grid; sticky once the thread overflows).
+Sources: code.claude.com/docs/en/vs-code; support.claude.com "Get started with Claude in Chrome"; support.google.com
+Gemini in Chrome (16283624); code.visualstudio.com Copilot Chat context; w3.org APG combobox; M3 chips.
+Not done: "@" mentions, history, settings, streaming replies (the assistant), Esc to stop a reply.
+
+Bottom panel: kept as is (owner, 2026-12-02: "fine for now"). To look at: M3 standard bottom sheet styling
+(`surface-container-low`, 28dp top corners, level 1, optional 32x4dp drag handle) instead of a plain border, and
+minimized pop-ups docking in the margin (Gmail: title-bar pills at the bottom end, side by side). No M3 rule found.

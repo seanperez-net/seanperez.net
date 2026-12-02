@@ -18,7 +18,7 @@ import {
   type LayoutCompanion,
   type LayoutRailItem,
 } from "@seanperez/ui";
-import { ChatPanel } from "../components/chat-panel";
+import { ChatHeaderActions, ChatPanel } from "../components/chat/chat-panel";
 import { CameraPanel, MapPanel } from "../components/companion-panels";
 import { RoverPanel } from "../components/rover-panel";
 import { accessUser } from "../rover/access-user.server";
@@ -155,6 +155,9 @@ export default component$(() => {
         </Layout.AppBar>
         <Slot />
         <Layout.SupportingPane>
+          {activeCompanion.value === CHAT_PANEL.id && (
+            <ChatHeaderActions q:slot="header-actions" />
+          )}
           {/* The pane's ONE body element (layout.md). */}
           <div>
             {activeCompanion.value === ROVER_PANEL.id && <RoverPanel />}
