@@ -9,6 +9,10 @@ import {
   useSignal,
   useTask$,
 } from "@qwik.dev/core";
+import {
+  MessagesSettingsButton,
+  useMessagesSettingsProvider,
+} from "../../components/messages-settings";
 import { routeLoader$, useLocation, useNavigate } from "@qwik.dev/router";
 import { excerpt } from "@seanperez/server/feed/markdown.server";
 import { listUpdates } from "@seanperez/db/feed/posts.server";
@@ -208,6 +212,8 @@ export default component$(() => {
     ),
   );
   const action = useComputed$(() => appActionFor(loc.url.pathname));
+  // Messages settings (density, notifications), this browser's (`messages-settings.tsx`).
+  useMessagesSettingsProvider();
 
   // The channel's last-seen time, in the browser only (localStorage): read it, and save the
   // newest post shown when the channel is open. On the document's `qinit` (a server-rendered
@@ -299,7 +305,10 @@ export default component$(() => {
           <Layout.PaneHeader
             title={shortcut.value.label}
             titleId={LIST_TITLE_ID}
-          />
+          >
+            {/* Google Chat's Settings gear (owner 2026-12-01: in Home's header). */}
+            <MessagesSettingsButton />
+          </Layout.PaneHeader>
           {/* The list pane's body. */}
           <div class="flex min-w-0 flex-col gap-2">
             {rows.value.length === 0 ? (

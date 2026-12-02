@@ -269,3 +269,38 @@ test("detail pane: bottom inset under tall content; scrolled header band behind 
   expect(m.gap).toBeGreaterThanOrEqual(16);
   expect(m.band).toBe(m.header);
 });
+
+// Owner 2026-12-01: below 840px the drawer floats by itself (the dock choice is kept and returns
+// from 840px), and a narrow transcript never scrolls sideways (the message menu's touch target
+// ran past the row's end).
+test("below 840px the drawer floats by itself; the transcript never scrolls sideways", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the rail and drawer are from 600px");
+  await page.setViewportSize({ width: 760, height: 700 });
+  await page.goto("/messages/sean-perez/");
+  const scaffold = page.locator(".layout-scaffold");
+  await expect(scaffold).toHaveAttribute("data-nav-effective", "floating");
+  const t = page.locator("[data-chat-transcript]");
+  await expect(t).toBeVisible();
+  expect(await t.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/contacts/");
+  await expect(scaffold).not.toHaveAttribute("data-nav-effective", /.+/);
+  await expect(page.locator("#layout-drawer").getByRole("link", { name: "Create contact" })).toBeVisible();
+});
+
+test("phone landscape: the list pane's FAB stays 56px clear of the bottom edge", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "a touch phone in a browser tab");
+  // Under 840px, so the drawer floats and the pane's FAB is the create action.
+  await page.setViewportSize({ width: 800, height: 390 });
+  await page.goto("/contacts/");
+  const fab = page.locator("[data-qds-list-detail-fab]");
+  await expect(fab).toBeVisible();
+  const b = (await fab.boundingBox())!;
+  expect(page.viewportSize()!.height - (b.y + b.height)).toBeGreaterThanOrEqual(56);
+});

@@ -201,7 +201,10 @@
  *          (e-store's rule in `supportPaneSqueezed`).
  *   need = what the body must keep, per pair of panes: `--layout-list-detail-min` for a
  *          two-pane `ListDetail`, `--layout-body-min` beside the supporting pane (from 840px);
- *          0 without that pair.
+ *          0 without that pair. And the body ALONE (2026-12-01, owner: "as the screen size gets
+ *          smaller it should switch automatically to the floating mode"): `--layout-body-min`
+ *          for the one pane, so a docked drawer never leaves it narrower than that (a 756px
+ *          landscape phone left Messages ~330px, a 606px window ~220px).
  *   fit  = per pair, the drawer's width when the body keeps that `need` beside it, or when it
  *          would not even without it (floating would not save that pair: stay docked, owner);
  *          else 0. The drawer floats when ANY pair is saved by it (`min()` of the pairs): at
@@ -225,6 +228,7 @@
     --layout-nav-rail: 0px;
     --layout-nav-need-ld: 0px;
     --layout-nav-need-support: 0px;
+    --layout-nav-need-body: var(--layout-body-min);
     --layout-nav-room: calc(
       100% - var(--layout-nav-rail) -
         var(--layout-scaffold-margin-end, var(--layout-edge-end)) -
@@ -265,9 +269,26 @@
         var(--layout-drawer-panel-width)
       )
     );
+    --layout-nav-fit-body: max(
+      clamp(
+        0px,
+        (
+            var(--layout-nav-room) - var(--layout-drawer-panel-width) -
+              var(--layout-nav-need-body)
+          ) *
+          10000 + var(--layout-drawer-panel-width),
+        var(--layout-drawer-panel-width)
+      ),
+      clamp(
+        0px,
+        (var(--layout-nav-need-body) - var(--layout-nav-room)) * 10000,
+        var(--layout-drawer-panel-width)
+      )
+    );
     --layout-nav-fit: min(
       var(--layout-nav-fit-ld),
-      var(--layout-nav-fit-support)
+      var(--layout-nav-fit-support),
+      var(--layout-nav-fit-body)
     );
   }
   .layout-scaffold:has([data-layout-rail]) {
@@ -275,6 +296,15 @@
   }
   .layout-scaffold:has([data-qds-list-detail]:not([data-panes="one"])) {
     --layout-nav-need-ld: var(--layout-list-detail-min);
+  }
+}
+/* Below 840px (medium windows: a landscape phone, a narrow window) the drawer always floats
+ * (2026-12-01, owner: "as the screen size gets smaller it should switch automatically to the
+ * floating mode"; at 756px a docked drawer left the pane 372px). HOUSE: the same line where the
+ * supporting pane becomes a sheet (L5). The dock choice is kept and returns from 840px. */
+@media (min-width: 600px) and (max-width: 839.98px) {
+  .layout-scaffold {
+    --layout-nav-fit: 0px;
   }
 }
 @media (min-width: 840px) {

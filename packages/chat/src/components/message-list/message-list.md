@@ -44,3 +44,13 @@ The scroller is `flex-1 min-h-0`: put it in a flex column with a bounded height.
 <ChatTypingIndicator name={reply.value ? "Assistant" : null} kind="replying" />
 <MessageComposer onSend$={send$} />
 ```
+
+## Density (2026-12-01)
+
+`density`: `comfortable` (default; bubbles, the viewer's at the end, Google Chat's default) or
+`compact` (e-store's `ChatDensity` flat rows: every message on the start side, the author's name
+once per run, "You" for the viewer, less space). The site sets it from Messages Settings
+(`apps/web/src/components/messages-settings.tsx`). The scroller carries `data-chat-density`
+(e-store's attribute) and clips sideways overflow (`overflow-x-clip`): the message menu's 48px
+touch target ran 8px past a narrow row and made the transcript scroll sideways (owner
+2026-12-01, "overflow for no reason").

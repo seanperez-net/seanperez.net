@@ -8,6 +8,7 @@ import {
   useTask$,
   useVisibleTask$,
 } from "@qwik.dev/core";
+import { announceIncoming } from "../messages/notify";
 import {
   layoutContextId,
   openCompanion,
@@ -303,6 +304,9 @@ export function useDemoThread(id: string, updates?: SiteUpdate[]) {
       } else {
         streaming.value = null;
         local.value = [...local.value, { ...reply, body: ASSISTANT_REPLY }];
+        // Settings > Notifications (`messages/notify.ts`): a sound, and a browser notification
+        // when the tab is in the background.
+        announceIncoming(thread.person.name, ASSISTANT_REPLY, `messages-${id}`);
         void storeMessage(id, {
           id: reply.id,
           body: ASSISTANT_REPLY,

@@ -334,6 +334,17 @@ scrollbars". Until then the section's name was the first row of the scrolling li
   Messages in a 1000px iframe; compact modal in a 390px iframe (bar 0-64, list from 64, track
   margin 0). Light theme not checked (no colour changed).
 
+## Drawer auto-float: one pane, and below 840px (2026-12-01)
+
+Owner: "as the screen size gets smaller it should switch automatically to the floating mode".
+Two additions to "Drawer auto-float" (`layout.css`): a third pair, the body ALONE, must keep
+`--layout-body-min` (360px) beside the docked drawer; and from 600px to 839px the drawer always
+floats (`--layout-nav-fit: 0px`), the same line where the supporting pane becomes a sheet (L5,
+HOUSE). The dock choice is kept and returns from 840px. Measured (WebKit): a 620px window gave the
+pane 476px (was ~220), a 756px landscape phone 612px (was 372). The list pane's FAB keeps 16px
+above the 40px phone tap floor at every width (`--safe-tap-bottom` less `--layout-edge-bottom`):
+56px from the screen's edge in portrait and landscape.
+
 ## The drawer's create action (2026-12-01, NEW, not in e-store)
 
 The site no longer puts a FAB on the rail (owner, after a RULE 3 panel): a FAB on only some

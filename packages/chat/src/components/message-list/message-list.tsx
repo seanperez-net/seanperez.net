@@ -1,7 +1,7 @@
 import { component$, type PropsOf, type QRL } from "@qwik.dev/core";
 import { tv } from "tailwind-variants/lite";
 import type { ChatLabels } from "../../labels";
-import type { ChatMessage } from "../../types";
+import type { ChatDensity, ChatMessage } from "../../types";
 import { CHAT_LOCALE, CHAT_TIME_ZONE, dayKey, startsGroup } from "../../utils";
 import { ChatDaySeparator } from "../day-separator/day-separator";
 import { ChatMessageBubble } from "../message-bubble/message-bubble";
@@ -31,7 +31,7 @@ export const messageListVariants = tv({
     // 2026-11-25). 4px of inline padding, given back by a negative margin: the messages stay where
     // they were, the ring has room. Same for the message menu's focus ring at the end.
     scroller: [
-      "flex min-h-0 flex-1 flex-col-reverse overflow-y-auto",
+      "flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overflow-x-clip",
       "-mx-1 px-1",
     ],
     list: "flex flex-col pb-2",
@@ -47,6 +47,8 @@ export type MessageListProps = Omit<PropsOf<"div">, "children"> & {
   labels?: Partial<ChatLabels>;
   /** Each message gets an actions menu with Delete (`ChatMessageBubble onDelete$`). */
   onDelete$?: QRL<(id: string) => void>;
+  /** Messages settings "Density": `comfortable` (default, bubbles) or `compact` (flat rows). */
+  density?: ChatDensity;
   /** Day headings' level; default 3. */
   dayHeadingLevel?: 2 | 3 | 4 | 5 | 6;
   locale?: string;
@@ -60,6 +62,7 @@ export const MessageList = component$<MessageListProps>(
     streaming,
     labels,
     onDelete$,
+    density = "comfortable",
     dayHeadingLevel = 3,
     locale = CHAT_LOCALE,
     timeZone = CHAT_TIME_ZONE,
@@ -75,7 +78,12 @@ export const MessageList = component$<MessageListProps>(
       if (m.mine) lastMine = i;
     });
     return (
-      <div {...rest} data-chat-transcript="" class={[s.scroller(), className]}>
+      <div
+        {...rest}
+        data-chat-transcript=""
+        data-chat-density={density}
+        class={[s.scroller(), className]}
+      >
         {/* column-reverse: this one child sits at the scroller's end. */}
         <div>
           <div role="log" aria-live="polite" aria-label={label}>
@@ -101,6 +109,7 @@ export const MessageList = component$<MessageListProps>(
                     message={m}
                     groupStart={newDay || startsGroup(prev, m)}
                     showStatus={i === lastMine}
+                    density={density}
                     onDelete$={onDelete$}
                     labels={labels}
                     locale={locale}
@@ -116,6 +125,7 @@ export const MessageList = component$<MessageListProps>(
               aria-hidden="true"
               message={{ ...streaming, streaming: true }}
               groupStart={!last || startsGroup(last, streaming)}
+              density={density}
               labels={labels}
               locale={locale}
               timeZone={timeZone}

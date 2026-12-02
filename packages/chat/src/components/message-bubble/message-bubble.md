@@ -60,3 +60,9 @@ Differences: it shows on any message the host allows (here: every message, the v
 it stays visible while its menu is open, and it is always visible on a coarse pointer (touch has
 no hover). The confirm dialog is the HOST's (e-store keeps its `ChatConfirmDialog` in the list;
 ours keeps the library free of storage and wording).
+
+## Density (2026-12-01)
+
+`density="compact"` draws the message as a flat row on the start side (no bubble fill or corners,
+`px-1`), with the avatar and the name (`You` for the viewer) at the start of a run. From e-store's
+`ChatDensity`; `comfortable` (the default) is the bubble above.

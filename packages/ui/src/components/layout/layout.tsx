@@ -451,7 +451,12 @@ export const layoutVariants = tv({
       "justify-self-end",
       "z-1",
       "me-4",
-      "mb-[calc(--spacing(4)+var(--layout-pane-safe-bottom,0px))]",
+      // 16px above the pane's edge, and on a touch phone in a browser tab at least 16px above
+      // the 40px tap floor at EVERY width (`--safe-tap-bottom`, global.css): from 600px the pane
+      // sits `--layout-edge-bottom` above the screen's edge, so that much less (2026-12-01,
+      // owner: a landscape phone's FAB "should be high enough that it doesn't trigger the iOS"
+      // toolbar).
+      "mb-[max(calc(--spacing(4)+var(--layout-pane-safe-bottom,0px)),calc(--spacing(4)+var(--safe-tap-bottom,0px)-var(--layout-edge-bottom,0px)))]",
       "@max-[43rem]/list-detail:group-data-[view=detail]/ld:hidden",
     ],
     paneHeader: ["pane-header-bleed", "bg-surface"],

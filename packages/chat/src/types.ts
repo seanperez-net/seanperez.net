@@ -61,6 +61,13 @@ export interface ChatConversation {
 export type ChatMessageStatus =
   "sending" | "sent" | "delivered" | "read" | "failed";
 
+/**
+ * Messages settings "Density" (2026-12-01, e-store's `ChatDensity`): `comfortable` = bubbles, the
+ * viewer's at the end (Google Chat's default); `compact` = flat rows on one side.
+ */
+export type ChatDensity = "comfortable" | "compact";
+export const CHAT_DENSITIES: readonly ChatDensity[] = ["comfortable", "compact"];
+
 export interface ChatMessage {
   id: string;
   author: ChatPerson;

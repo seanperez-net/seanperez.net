@@ -38,6 +38,7 @@ import { ConfirmDialog } from "./contacts-dialogs";
 import { MESSAGES_DETAILS_COMPANION } from "./messages-details";
 import { SendCheck } from "./send-check";
 import { useDemoThread } from "./use-demo-thread";
+import { useMessagesSettings } from "./messages-settings";
 import type { SiteUpdate } from "../messages/site-updates";
 
 /** The composer's textarea id: the focus target when a conversation is opened. */
@@ -98,6 +99,7 @@ export const MessagesThread = component$<{
   const presence = usePresence();
   // The visitor's own edited name on their self thread and avatar (2026-11-24).
   const own = useProfileOverride();
+  const settings = useMessagesSettings();
   // Static content; the id was checked by the route's loader.
   const thread = findThread(id)!;
   // The messages and the demo send, shared with the floating Messages window.
@@ -212,6 +214,7 @@ export const MessagesThread = component$<{
             streaming={streaming.value}
             label={`Messages with ${ownThreadTitle(thread, own.fields)}`}
             onDelete$={askDelete$}
+            density={settings.value.density}
           />
         )}
 

@@ -2,7 +2,11 @@ import { component$, type PropsOf, type QRL } from "@qwik.dev/core";
 import { Icon, Menu, type IconName } from "@seanperez/ui";
 import { tv } from "tailwind-variants/lite";
 import { chatLabels, fillLabel, type ChatLabels } from "../../labels";
-import type { ChatMessage, ChatMessageStatus } from "../../types";
+import type {
+  ChatDensity,
+  ChatMessage,
+  ChatMessageStatus,
+} from "../../types";
 import { CHAT_LOCALE, CHAT_TIME_ZONE, formatMessageTime } from "../../utils";
 import { ChatAvatar } from "../conversation-item/conversation-item";
 import {
@@ -42,7 +46,7 @@ export const messageBubbleVariants = tv({
     // The bubble and its actions on one line (the bubble keeps its 85% cap of the column).
     line: "flex w-full min-w-0 items-center gap-1",
     bubble: [
-      "max-w-[min(40rem,85%)] rounded-lg-increased px-4 py-2",
+      "max-w-[min(40rem,85%)]",
       "text-body-large wrap-break-word whitespace-pre-wrap",
     ],
     // e-store's: hidden until the message is hovered or holds focus (or its menu is open);
@@ -68,32 +72,53 @@ export const messageBubbleVariants = tv({
         embeds: "justify-self-end",
         // Reversed: the bubble at the end, its actions on its inner (start) side.
         line: "flex-row-reverse",
-        bubble: "bg-primary-container text-on-primary-container",
         meta: "justify-end",
       },
       false: {
         // The second column is the bubbles; the avatar (or nothing) holds the first.
         root: "grid-cols-[2rem_minmax(0,1fr)] [&>*:not([data-chat-avatar])]:col-start-2",
-        bubble: "bg-surface-container-high text-on-surface",
         embeds: "justify-self-start",
       },
     },
-    groupStart: { true: { root: "pt-4" }, false: { root: "pt-0.5" } },
+    // Messages settings "Density" (2026-12-01, owner; e-store `ChatDensity`): `comfortable`
+    // (Google Chat's default) = the bubbles; `compact` = e-store's flat rows, every message on
+    // the start side, the author once per run, less space. The host passes `mine: false` for a
+    // compact row (one side).
+    compact: {
+      false: { bubble: "rounded-lg-increased px-4 py-2" },
+      true: { bubble: "px-1 text-on-surface" },
+    },
+    groupStart: { true: {}, false: {} },
   },
   compoundVariants: [
+    { compact: false, groupStart: true, class: { root: "pt-4" } },
+    { compact: false, groupStart: false, class: { root: "pt-0.5" } },
+    { compact: true, groupStart: true, class: { root: "pt-3" } },
+    {
+      compact: false,
+      mine: true,
+      class: { bubble: "bg-primary-container text-on-primary-container" },
+    },
+    {
+      compact: false,
+      mine: false,
+      class: { bubble: "bg-surface-container-high text-on-surface" },
+    },
     // The corner on the author's side joins the bubble to the one above it.
     {
+      compact: false,
       mine: true,
       groupStart: false,
       class: { bubble: "rounded-se-xs" },
     },
     {
+      compact: false,
       mine: false,
       groupStart: false,
       class: { bubble: "rounded-ss-xs" },
     },
   ],
-  defaultVariants: { mine: false, groupStart: true },
+  defaultVariants: { mine: false, groupStart: true, compact: false },
 });
 
 /** The status line's icon and its words (the icon is decorative; the words are spoken). */
@@ -114,6 +139,8 @@ export type ChatMessageBubbleProps = Omit<PropsOf<"li">, "children" | "ref"> & {
   groupStart?: boolean;
   /** Show the status line (the viewer's last message). `failed` shows it anyway. Default `true`. */
   showStatus?: boolean;
+  /** `comfortable` (default): bubbles, the viewer's at the end; `compact`: flat rows on one side. */
+  density?: ChatDensity;
   /** `li` in a `MessageList`'s `<ol>`; `div` for the streaming bubble outside it. */
   as?: "li" | "div";
   /** Shows the message's actions menu with Delete; called with the message's id. */
@@ -130,6 +157,7 @@ export const ChatMessageBubble = component$<ChatMessageBubbleProps>(
     message: m,
     groupStart = true,
     showStatus = true,
+    density = "comfortable",
     as = "li",
     onDelete$,
     moreIcon = "more_vert",
@@ -141,7 +169,10 @@ export const ChatMessageBubble = component$<ChatMessageBubbleProps>(
     ...rest
   }) => {
     const L = chatLabels(labels);
-    const s = messageBubbleVariants({ mine: m.mine, groupStart });
+    const compact = density === "compact";
+    // The side it is drawn on: compact rows are all on the start side.
+    const end = m.mine && !compact;
+    const s = messageBubbleVariants({ mine: end, groupStart, compact });
     const status =
       m.mine && m.status && (showStatus || m.status === "failed")
         ? STATUS[m.status]
@@ -163,7 +194,7 @@ export const ChatMessageBubble = component$<ChatMessageBubbleProps>(
         aria-busy={m.streaming ? "true" : undefined}
         class={[s.root(), className]}
       >
-        {!m.mine && groupStart && (
+        {!end && groupStart && (
           <div data-chat-avatar="" class={s.avatar()}>
             <ChatAvatar person={m.author} size="appbar" />
           </div>
@@ -172,7 +203,9 @@ export const ChatMessageBubble = component$<ChatMessageBubbleProps>(
             who (sr-only) and the time is read from the meta of each message instead. */}
         {groupStart && (
           <p aria-hidden="true" class={s.header()}>
-            {!m.mine && <span class={s.name()}>{m.author.name}</span>}
+            {!end && (
+              <span class={s.name()}>{m.mine ? L.you : m.author.name}</span>
+            )}
             {time}
           </p>
         )}
@@ -203,7 +236,7 @@ export const ChatMessageBubble = component$<ChatMessageBubbleProps>(
                 </Menu.Trigger>
                 {/* Opens away from the bubble: toward the column's middle (seen in Chrome 2026-11-25:
                   e-store's `end` covered an incoming bubble's text). */}
-                <Menu.Content align={m.mine ? "end" : "start"}>
+                <Menu.Content align={end ? "end" : "start"}>
                   <Menu.Item
                     data-chat-delete={m.id}
                     onClick$={() => onDelete$(m.id)}
