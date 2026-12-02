@@ -58,6 +58,12 @@ export interface AccountMenuUser {
   name?: string;
   email?: string;
   image?: string | null;
+  /**
+   * The avatar's icon in place of initials (and of the image), e.g. `person` for a guest whose
+   * name is a placeholder ("You" would draw "YO"). The name still shows in the menu and the
+   * button's label. NEW 2026-12-02, not in e-store (owner); `@seanperez/chat`'s `person.icon`.
+   */
+  icon?: IconName;
 }
 
 /** One menu row, as data (serialisable). */
@@ -438,8 +444,9 @@ export const AccountMenu = component$<AccountMenuProps>(
             data-qds-account-menu-trigger=""
           >
             <Avatar
-              src={user.image}
-              name={name ?? email}
+              src={user.icon ? undefined : user.image}
+              name={user.icon ? undefined : (name ?? email)}
+              fallbackIcon={user.icon}
               seed={seed}
               size={size}
               presence={presence}
@@ -453,8 +460,9 @@ export const AccountMenu = component$<AccountMenuProps>(
               data-qds-account-menu-header=""
             >
               <Avatar
-                src={user.image}
-                name={name ?? email}
+                src={user.icon ? undefined : user.image}
+                name={user.icon ? undefined : (name ?? email)}
+                fallbackIcon={user.icon}
                 seed={seed}
                 size={headerSize}
                 presence={presence}

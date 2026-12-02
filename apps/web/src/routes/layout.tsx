@@ -257,6 +257,8 @@ export default component$(() => {
   const accountUser = useComputed$(() => ({
     id: GUEST_ACCOUNT.id,
     name: ownName(profileOverride.fields),
+    // Unnamed: the person icon, not "YO" from "You" (2026-12-02, owner).
+    icon: profileOverride.fields?.name ? undefined : ("person" as const),
   }));
   // The visitor's removed apps (2026-11-25, Contact me), from their browser after resume.
   const myApps = useMyAppsProvider();

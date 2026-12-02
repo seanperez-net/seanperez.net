@@ -100,6 +100,16 @@ export function useShownProfile(): ReadonlySignal<Profile> {
 export const ownName = (fields: ProfileFields | null): string =>
   fields?.name || GUEST_ACCOUNT.name;
 
+/**
+ * The name an AVATAR draws initials from: none for the unnamed guest, so the circle shows the
+ * person icon, not "YO" from the placeholder "You" (2026-12-02, PLAN group 1 item 6). The
+ * accessible name stays "You" where the avatar is not decorative (pass it as `alt`).
+ */
+export const avatarNameFor = (id: string, name?: string): string | undefined =>
+  id === GUEST_ACCOUNT.id && (!name || name === GUEST_ACCOUNT.name)
+    ? undefined
+    : name;
+
 /** How a list names the visitor among others: "Ada (you)", or "You" while unnamed. */
 export const ownLabel = (fields: ProfileFields | null): string =>
   fields?.name ? `${fields.name} (you)` : GUEST_ACCOUNT.name;
@@ -117,7 +127,8 @@ export const withOwnAccount = <P extends { id: string; name?: string }>(
     ? {
         ...person,
         presence: shown,
-        ...(fields?.name ? { name: fields.name } : {}),
+        // Unnamed: the person icon instead of "YO" (`ChatAvatar` draws `icon` over initials).
+        ...(fields?.name ? { name: fields.name } : { icon: "person" as const }),
       }
     : person;
 

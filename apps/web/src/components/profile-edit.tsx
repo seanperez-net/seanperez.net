@@ -5,6 +5,7 @@ import { PROFILE_MAX } from "@seanperez/db/profile/limits";
 import type { Profile } from "@seanperez/db/profile/profile";
 import { diffProfile, type ProfileFields } from "../profile/profile-local";
 import {
+  avatarNameFor,
   replaceProfile,
   saveProfileChanges,
   useProfileOverride,
@@ -137,7 +138,7 @@ export const ProfileEdit = component$<{ profile: Profile }>(({ profile }) => {
             <div class="grid gap-4 pt-2">
               <div class="flex items-center gap-4">
                 <Avatar
-                  name={profile.name}
+                  name={avatarNameFor(GUEST_ACCOUNT.id, profile.name)}
                   seed={GUEST_ACCOUNT.id}
                   size="lg"
                   decorative

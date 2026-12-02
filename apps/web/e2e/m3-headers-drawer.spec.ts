@@ -187,6 +187,41 @@ test("floating drawer card: a click on its link navigates", { tag: "@chromium" }
   await expect(page).toHaveURL(/\/messages\/$/);
 });
 
+// 2026-12-02 (owner: "hover and the rail open close is messed up"): on every hop between
+// sections the drawer's create FAB re-read `shownSection.value.create.*` for the NEW section
+// before its guard unmounted it, and threw ("reading 'create'" / "'label'"), leaving the drawer
+// half-updated. Hops in both directions, through pages without a section, must throw nothing,
+// and hover must show each section's own card.
+test("rail hops between sections throw nothing; hover shows each section's card", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the rail is from 600px");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" && /Cannot read properties|is not a function/.test(m.text()))
+      errors.push(m.text().slice(0, 200));
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/contacts/");
+  const rail = page.locator("#layout-rail");
+  for (const name of ["Messages", "Contacts", "Home", "Messages", "Maps", "Contacts", "Messages"]) {
+    await rail.getByRole("link", { name, exact: true }).click();
+    await expect(rail.getByRole("link", { name, exact: true })).toHaveAttribute(
+      "aria-current",
+      /page|section|true/,
+    );
+  }
+  // On Messages the drawer floats here (auto-float): hover shows each section's own card.
+  const drawer = page.locator("#layout-drawer");
+  await rail.getByRole("link", { name: "Contacts", exact: true }).hover();
+  await expect(drawer.getByRole("link", { name: "Create contact" })).toBeVisible();
+  await rail.getByRole("link", { name: "Messages", exact: true }).hover();
+  await expect(drawer.getByRole("button", { name: "New chat" }).or(drawer.getByRole("link", { name: "New chat" }))).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("phone browser tab: buttons stay 56px clear of the bottom edge, text may sit lower", async ({
   page,
   isMobile,

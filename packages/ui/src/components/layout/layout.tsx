@@ -1945,9 +1945,13 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
                       id={`${drawerId}-title`}
                       class={styles.drawerHeaderTitle()}
                     >
-                      {shownSection.value.label}
+                      {shownSection.value?.label}
                     </span>
                   </div>
+                  {/* Optional chains on every read below: Qwik keeps a child's props as live
+                      expressions, so on a section switch they re-run for the NEW section before
+                      this guard unmounts them (a section without `create` threw "reading
+                      'create'" on every Contacts <-> Messages hop, 2026-12-02). */}
                   {shownSection.value.create && (
                     <div
                       class={styles.drawerCreate()}
@@ -1956,14 +1960,14 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
                       {shownSection.value.create.href ? (
                         <FAB
                           type="link"
-                          href={shownSection.value.create.href}
-                          icon={shownSection.value.create.icon}
-                          label={shownSection.value.create.label}
+                          href={shownSection.value?.create?.href}
+                          icon={shownSection.value?.create?.icon}
+                          label={shownSection.value?.create?.label ?? ""}
                         />
                       ) : (
                         <FAB
-                          icon={shownSection.value.create.icon}
-                          label={shownSection.value.create.label}
+                          icon={shownSection.value?.create?.icon}
+                          label={shownSection.value?.create?.label ?? ""}
                           onClick$={() =>
                             onCreate$?.(shownSection.value?.href ?? "")
                           }
@@ -1980,7 +1984,7 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
                       class={styles.drawerList()}
                       aria-labelledby={`${drawerId}-title`}
                     >
-                      {rows(shownSection.value.items ?? [], false)}
+                      {rows(shownSection.value?.items ?? [], false)}
                     </nav>
                   </div>
                 </>

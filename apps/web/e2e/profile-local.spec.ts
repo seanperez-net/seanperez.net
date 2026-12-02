@@ -37,10 +37,16 @@ test("save locally, reload, a second tab, reset with Undo, nothing sent", async 
 
   await page.goto("/profile/");
   await expect(page.locator("#profile-name")).toHaveText("You");
+  // Unnamed: the person icon in the avatars, never "YO" (2026-12-02); the button is still "You".
+  const initials = (page: Page) => trigger(page).locator("[data-qds-avatar-initials]");
+  await expect(trigger(page)).toHaveAttribute("aria-label", /^Account: You,/);
+  await expect(initials(page)).toHaveCount(0);
+  await expect(page.locator("main [data-qds-avatar-initials]")).toHaveCount(0);
   await editName(page, NAME);
   await expect(page.getByText("Profile saved on this device. Only you see it.", { exact: true })).toBeVisible();
   await expect(page.locator("#profile-name")).toHaveText(NAME);
   await expect(trigger(page)).toHaveAttribute("aria-label", new RegExp(`^Account: ${NAME},`));
+  await expect(initials(page)).toHaveAttribute("data-qds-avatar-initials", "AV");
 
   // A reload reads it back; a second tab shows it in Messages (self thread).
   await page.reload();

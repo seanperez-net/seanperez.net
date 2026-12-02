@@ -13,6 +13,7 @@ import {
   useMyApps,
 } from "../apps/use-my-apps";
 import { usePresence } from "../presence/use-presence";
+import { avatarNameFor } from "../profile/use-profile";
 import type { Profile, ProfileLink } from "@seanperez/db/profile/profile";
 import { BrandMark } from "./brand-mark";
 import { APPS_DOCS_HREF } from "./contact-me-menu";
@@ -44,7 +45,8 @@ export const ProfileHeader = component$<{ profile: Profile; seed: string }>(
         <div class="flex items-end justify-between gap-4">
           <span class="inline-flex shrink-0 rounded-full">
             <Avatar
-              name={profile.name}
+              // The unnamed guest: the person icon, not "YO" (`avatarNameFor`).
+              name={avatarNameFor(seed, profile.name)}
               seed={seed}
               size="xl"
               // The visitor's own status.

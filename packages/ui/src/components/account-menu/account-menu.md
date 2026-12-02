@@ -223,3 +223,10 @@ the inline rows only (`account-menu.tsx`, `statusRows` in one `Menu.RadioGroup`;
   For 1 hour chosen by keyboard, the row then read "Busy / Until 6:30 AM", focus back on the
   avatar, set back to Automatic. Playground: `/account-menu/` knob "Status look". Playwright
   `e2e/presence-local.spec.ts` updated (opens Status first).
+
+## `user.icon` (2026-12-02, NEW, not in e-store)
+
+`AccountMenuUser.icon` (an `IconName`) draws that icon in both avatars (the trigger and the menu
+header) instead of the initials and the image; the name still shows in the header and in the
+button's accessible name. For a guest whose name is a placeholder: the site's unnamed visitor is
+"You", which drew "YO". Owner's choice; same pattern as `@seanperez/chat`'s `person.icon`.
