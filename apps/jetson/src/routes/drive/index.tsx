@@ -52,7 +52,10 @@ export default component$(() => {
             No camera on the rover in devices.yaml.
           </p>
         )}
-        <div class="absolute inset-x-3 bottom-3">
+        {/* Above the phone's bottom tap dead zone (Safari's toolbar, the home indicator):
+            `--safe-tap-bottom`, packages/ui global.css. Matters in full screen, where the video
+            reaches the screen's bottom edge. */}
+        <div class="absolute inset-x-3 bottom-[max(--spacing(3),var(--safe-tap-bottom))]">
           <DrivePad blocked={blocked} maxSpeed={maxSpeed} />
         </div>
       </div>
