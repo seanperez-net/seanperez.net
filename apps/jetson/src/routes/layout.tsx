@@ -1,4 +1,10 @@
-import { component$, Slot, useComputed$, useSignal } from "@qwik.dev/core";
+import {
+  component$,
+  Slot,
+  useComputed$,
+  useSignal,
+  useTask$,
+} from "@qwik.dev/core";
 import {
   routeLoader$,
   useLocation,
@@ -12,8 +18,10 @@ import {
   type LayoutCompanion,
   type LayoutRailItem,
 } from "@seanperez/ui";
+import { CameraPanel, MapPanel } from "../components/companion-panels";
 import { RoverPanel } from "../components/rover-panel";
 import { accessUser } from "../rover/access-user.server";
+import { loadCameras } from "../rover/cameras.server";
 import { useRoverProvider } from "../rover/rover-context";
 
 /**
@@ -39,6 +47,14 @@ export const useAccessUser = routeLoader$(async (ev) => {
   return accessUser(ev);
 });
 
+/** The rover's own camera (the first one riding on it, `devices.yaml`): Drive and the Camera panel. */
+export const useRoverCamera = routeLoader$(async (ev) => {
+  await requireAdmin(ev);
+  ev.cacheControl({ noStore: true });
+  const cams = await loadCameras(ev);
+  return cams?.find((c) => c.vehicle === "rover") ?? null;
+});
+
 const RAIL_ITEMS: LayoutRailItem[] = [
   { href: "/map/", label: "Map", icon: "explore" },
   { href: "/cameras/", label: "Cameras", icon: "videocam" },
@@ -49,6 +65,16 @@ const ROVER_PANEL = {
   id: "rover",
   label: "Rover",
   icon: "smart_toy",
+} satisfies LayoutCompanion;
+const MAP_PANEL = {
+  id: "map",
+  label: "Map",
+  icon: "explore",
+} satisfies LayoutCompanion;
+const CAMERA_PANEL = {
+  id: "camera",
+  label: "Camera",
+  icon: "videocam",
 } satisfies LayoutCompanion;
 
 export default component$(() => {
@@ -66,6 +92,26 @@ export default component$(() => {
   // Open by default from 840px (below that the supporting pane is a sheet: closed).
   const supportExpanded = useSignal(true);
   const activeCompanion = useSignal<string>(ROVER_PANEL.id);
+  const roverCam = useRoverCamera();
+  // Each route gets the panels it does not already show (as apps/web's companions by route).
+  const companions = useComputed$<LayoutCompanion[]>(() => {
+    const path = loc.url.pathname;
+    return [
+      ROVER_PANEL,
+      ...(path.startsWith("/map/") ? [] : [MAP_PANEL]),
+      ...(roverCam.value &&
+      !path.startsWith("/cameras/") &&
+      !path.startsWith("/drive/")
+        ? [CAMERA_PANEL]
+        : []),
+    ];
+  });
+  // A route that drops the open panel falls back to Rover (apps/web's layout does the same).
+  useTask$(({ track }) => {
+    const ids = track(() => companions.value.map((c) => c.id));
+    if (!ids.includes(activeCompanion.value))
+      activeCompanion.value = ROVER_PANEL.id;
+  });
   return (
     <Snackbar.Root>
       <Layout.Root
@@ -73,7 +119,7 @@ export default component$(() => {
         titleHref="/map/"
         activeHref={activeHref.value}
         railItems={RAIL_ITEMS}
-        companions={[ROVER_PANEL]}
+        companions={companions.value}
         themeToggle="rail"
         bind:supportExpanded={supportExpanded}
         bind:activeCompanion={activeCompanion}
@@ -102,6 +148,13 @@ export default component$(() => {
           {/* The pane's ONE body element (layout.md). */}
           <div>
             {activeCompanion.value === ROVER_PANEL.id && <RoverPanel />}
+            {activeCompanion.value === MAP_PANEL.id && <MapPanel />}
+            {activeCompanion.value === CAMERA_PANEL.id && roverCam.value && (
+              <CameraPanel
+                name={roverCam.value.name}
+                label={roverCam.value.label}
+              />
+            )}
           </div>
         </Layout.SupportingPane>
         <Layout.CompanionRail />

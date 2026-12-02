@@ -1,19 +1,10 @@
 import { component$, useComputed$ } from "@qwik.dev/core";
-import { routeLoader$, type DocumentHead } from "@qwik.dev/router";
-import { requireAdmin } from "@seanperez/server/feed/access.server";
+import type { DocumentHead } from "@qwik.dev/router";
 import { Layout } from "@seanperez/ui";
 import { CameraView } from "../../components/camera-view";
 import { DrivePad } from "../../components/drive-pad";
-import { loadCameras } from "../../rover/cameras.server";
 import { useRover } from "../../rover/rover-context";
-
-/** The rover's own camera (the first one riding on it), from `devices.yaml`. */
-export const useRoverCamera = routeLoader$(async (ev) => {
-  await requireAdmin(ev);
-  ev.cacheControl({ noStore: true });
-  const cams = await loadCameras(ev);
-  return cams?.find((c) => c.vehicle === "rover") ?? null;
-});
+import { useRoverCamera } from "../layout";
 
 /**
  * Drive (2026-12-02): a bleed pane, its `Layout.PaneHeader` (mode / speed / armed as the
