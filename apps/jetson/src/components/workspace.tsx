@@ -163,13 +163,15 @@ export const Workspace = component$(() => {
           <Tabs.Content value="messages" class="h-full overflow-y-auto">
             {messages.value.length ? (
               <List.Root aria-label="Robot messages" padding="none">
-                {[...messages.value].reverse().map((m) => (
-                  <List.Item
-                    key={`${m.t}${m.text}`}
-                    headline={m.text}
-                    supportingText={new Date(m.t * 1000).toLocaleTimeString()}
-                  />
-                ))}
+                {[...messages.value]
+                  .sort((a, b) => b.t - a.t)
+                  .map((m) => (
+                    <List.Item
+                      key={`${m.t}${m.text}`}
+                      headline={m.text}
+                      supportingText={new Date(m.t * 1000).toLocaleTimeString()}
+                    />
+                  ))}
               </List.Root>
             ) : (
               <p class="text-body-medium text-on-surface-variant m-0 p-4">
