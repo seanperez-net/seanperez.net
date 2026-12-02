@@ -136,6 +136,8 @@ export function withMapsUrl(
     from: LngLat | null;
     to: LngLat | null;
     mode: TravelMode;
+    /** The selected device (`?node=`): Clear removes it (Maps audit 2026-12-02). */
+    node: string | null;
   }>,
 ): string {
   const url = new URL(href);
@@ -150,6 +152,10 @@ export function withMapsUrl(
     const point = view[key];
     if (point) params.set(key, formatPointParam(point));
     else params.delete(key);
+  }
+  if ("node" in view) {
+    if (view.node) params.set("node", view.node);
+    else params.delete("node");
   }
   if (view.mode) {
     if (view.mode === "car") params.delete("mode");

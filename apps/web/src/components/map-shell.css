@@ -1,0 +1,86 @@
+/*
+ * The map's own elements (`[data-map-view]`, our controls `[data-map-controls]`, the pane it
+ * bleeds into): loaded with `useStyles$` (`map-view.tsx`), so the server's HTML carries it in
+ * `<head>` and the toolbar is in its corner from the first paint (2026-12-02, owner: the toolbar
+ * flashed in the page flow until the map's task attached `map-view.css`). Qwik rc.5 docs
+ * "Styles": "The component is rendered on the server and the styles are inserted into <head>".
+ * MapLibre's own DOM is styled in `map-view.css`, attached after MapLibre's sheet with the map.
+ */
+@reference "../global.css";
+
+[data-map-view] {
+  --map-ctrl-inset: var(--layout-margin, 16px);
+  /* The home indicator while the map's pane meets the bottom edge (below 600px), else 0. */
+  --map-safe-bottom: min(
+    var(--layout-pane-safe-bottom, 0px),
+    var(--safe-bottom)
+  );
+  --map-ctrl-gap: 8px;
+  --map-icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M440-280h80v-240h-80v240Zm68.5-331.5Q520-623 520-640t-11.5-28.5Q497-680 480-680t-28.5 11.5Q440-657 440-640t11.5 28.5Q463-600 480-600t28.5-11.5ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z'/%3E%3C/svg%3E");
+}
+
+/* ── Our controls: the top-end corner ─────────────────────────────────────────────────────── */
+[data-map-controls] {
+  position: absolute;
+  z-index: 2;
+  /* A short map (a phone on its side: ~300px) scrolls the column instead of cutting off its last
+     buttons at the pane's edge (owner 2026-11-29: "pushed instead of scrolling or disappearing").
+     It ends above the bottom-end scale; the padding (cancelled by the inset) keeps the floating
+     toolbar's shadow inside the scroll box, which would otherwise clip it. */
+  --map-ctrl-shadow-room: 8px;
+  inset-block-start: calc(var(--map-ctrl-inset) - var(--map-ctrl-shadow-room));
+  inset-inline-end: calc(var(--map-ctrl-inset) - var(--map-ctrl-shadow-room));
+  padding: var(--map-ctrl-shadow-room);
+  max-block-size: calc(
+    100% - 2 * var(--map-ctrl-inset) - 2rem + 2 * var(--map-ctrl-shadow-room)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+/* A map under 360px high (a phone on its side; the column is 225px, plus the insets, the scale
+   and the credits) drops the zoom buttons: pinch, the wheel and double-tap still zoom, and Google
+   Maps shows none on phones (2026-11-29). The compass, locate and full screen stay; the scroll
+   above is the fallback for anything shorter. */
+[data-map-view] {
+  container: map-view / size;
+}
+@container map-view (height < 360px) {
+  [data-map-controls] [data-map-zoom] {
+    display: none;
+  }
+}
+
+/* ── Pseudo full screen (no Fullscreen API: iPhone Safari, a refusing iframe) ─────────────────
+   MapLibre's `pseudo` option did the same: the element fixed over the viewport. */
+[data-map-view][data-map-fullscreen="pseudo"] {
+  position: fixed;
+  /* Safe areas (2026-11-29): the map and its controls stay clear of the notch and the home
+     indicator (`--safe-*`, `@seanperez/ui` global.css). */
+  inset: 0;
+  /* Safe areas (2026-11-29): the map runs under the notch and the home indicator (no page shows
+     through); its controls keep clear of them: the corner inset is max(margin, every side
+     inset), and the bottom controls add the home indicator. */
+  --map-ctrl-inset: max(
+    var(--layout-margin, 16px),
+    var(--safe-top),
+    var(--safe-left),
+    var(--safe-right)
+  );
+  --map-safe-bottom: var(--safe-bottom);
+  z-index: 99999;
+}
+[data-map-view]:fullscreen,
+[data-map-view][data-map-fullscreen="pseudo"] {
+  background-color: var(--color-surface-container);
+}
+
+/* Safe areas (2026-11-29): the map is a background, so its pane does not lift it above the home
+   indicator (the map runs to the screen's edge, WebKit's guidance); its bottom controls do keep
+   clear of it. `--layout-pane-safe-bottom` is the inset only while the pane meets the bottom edge
+   (below 600px). The compact "Show side panel" tab these controls once made room for is an app
+   bar action since 2026-11-29. */
+.layout-pane-rulers[data-qds-pane-bleed]:has([data-map-view]) {
+  padding-block-end: 0;
+}

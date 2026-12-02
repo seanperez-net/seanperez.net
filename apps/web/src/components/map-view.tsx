@@ -4,6 +4,7 @@ import {
   noSerialize,
   useContext,
   useOnDocument,
+  useStyles$,
   useSignal,
   useTask$,
   useVisibleTask$,
@@ -21,6 +22,7 @@ import type { GeoJSONSource } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import maplibreCss from "maplibre-gl/dist/maplibre-gl.css?inline";
 import mapControlsCss from "./map-view.css?inline";
+import mapShellCss from "./map-shell.css?inline";
 import { MapControls } from "./map-controls";
 import {
   fetchRoute,
@@ -90,7 +92,8 @@ import type { LngLat, MapCamera, MapsUrlState } from "./map-url";
  *   required (openfreemap.org, read 2026-11-23). Search and routing credits are added to MapLibre's
  *   attribution control (`customAttribution`), with links to the services.
  * - Size: MapLibre follows its container (`trackResize`); the MapLibre stylesheet is adopted once,
- *   with the map's chunk (`adoptMapLibreCss`).
+ *   with the map's chunk (`adoptMapLibreCss`); our own elements' rules are `map-shell.css`,
+ *   rendered into the server's HTML with `useStyles$` (2026-12-02: the toolbar flashed).
  * - Nodes (2026-11-24, new, not in e-store; a fresh agent reviewed it): `map-nodes.ts`. One
  *   GeoJSON source of points (the selected one marked by a property) and one of trails, each
  *   `setData` once per source tick; the arrow image comes back through
@@ -562,6 +565,8 @@ export type MapViewProps = {
 
 export const MapView = component$<MapViewProps>(
   ({ initial, label = "Map" }) => {
+    // Our elements' rules, in the server's <head>: no flash of the toolbar (2026-12-02).
+    useStyles$(mapShellCss);
     const mount = useSignal<HTMLElement>();
     const wrapper = useSignal<HTMLElement>();
     const state = useContext(mapsContextId);
@@ -1025,7 +1030,12 @@ export const MapView = component$<MapViewProps>(
       const from = track(() => state.from?.lngLat);
       const to = track(() => state.to?.lngLat);
       const mode = track(() => state.mode);
-      if (!isBrowser) return;
+      // A shared link's stops are set on the server, where this task returns; a task that ran
+      // there only runs again when something it tracks changes. `ready` turns true in the map's
+      // first browser task, so a link's route loads without opening Directions (2026-12-02,
+      // found in Chrome).
+      const ready = track(() => state.ready);
+      if (!isBrowser || !ready) return;
       if (!from || !to) {
         state.route = null;
         state.routeStatus = "idle";
@@ -1085,6 +1095,7 @@ export const MapView = component$<MapViewProps>(
         state.to && !state.to.private ? state.to.lngLat : null,
       );
       const mode = track(() => state.mode);
+      const node = track(() => state.selectedNode);
       const style = track(() => state.style);
       const overrides = track(() => state.overrides);
       const nodesShown = track(() => state.nodesShown);
@@ -1097,6 +1108,7 @@ export const MapView = component$<MapViewProps>(
           from,
           to,
           mode,
+          node,
         });
         if (next !== location.href)
           history.replaceState(history.state, "", next);

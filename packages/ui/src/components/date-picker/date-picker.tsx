@@ -390,10 +390,13 @@ const Input = component$<DatePickerInputProps>(
           supportingText={ctx.cfg.value.supportingText}
         />
         {ctx.cfg.value.name && (
+          // `disabled`: a disabled control is not submitted (HTML "constructing the entry
+          // list"), as TimePicker's (2026-12-02).
           <input
             type="hidden"
             name={ctx.cfg.value.name}
             value={ctx.value.value}
+            disabled={ctx.cfg.value.disabled}
           />
         )}
       </div>

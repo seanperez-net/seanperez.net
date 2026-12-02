@@ -25,6 +25,7 @@
  * from / to / mode, cached; a map click asks for one reverse lookup.
  */
 import type { LngLat, TravelMode } from "./map-url";
+import { freshRoute, staleRoute, storeRoute } from "./map-route-store";
 
 /** A 429 (too many requests): the service asks us to slow down; said so, not retried. */
 export const BUSY = "The service is busy. Try again in a moment.";
@@ -172,6 +173,17 @@ export type PhotonOptions = {
 
 const searchCache = new Map<string, MapPlace[]>();
 
+/**
+ * Keeps a cache to its newest `max` entries (Maps audit 2026-12-02: both caches grew for the
+ * page's life). A `Map` iterates in insertion order, so the first key is the oldest.
+ */
+const CACHE_MAX = 50;
+function remember<V>(cache: Map<string, V>, key: string, value: V) {
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+}
+
 /** Places for `query`, nearest to `near` first (Photon's `lat` / `lon` bias). */
 export async function searchPlaces(
   query: string,
@@ -198,7 +210,7 @@ export async function searchPlaces(
   if (!response.ok) throw new Error(`Search failed (${response.status})`);
   const data = (await response.json()) as { features?: PhotonFeature[] };
   const places = (data.features ?? []).map(toPlace);
-  searchCache.set(key, places);
+  remember(searchCache, key, places);
   return places;
 }
 
@@ -355,6 +367,12 @@ export async function fetchRouteThrough(
   const key = `${mode}|${pair}|${steps}|${radius ?? ""}|${straight ?? ""}`;
   const cached = routeCache.get(key);
   if (cached) return cached;
+  // Kept in the visitor's browser (OPFS / IndexedDB, `map-route-store.ts`, 2026-12-02).
+  const stored = await freshRoute(key);
+  if (stored) {
+    remember(routeCache, key, stored);
+    return stored;
+  }
   const url = new URL(`/${PROFILE_PATH[mode]}/${pair}`, ROUTER_URL);
   url.searchParams.set("overview", "full");
   url.searchParams.set("geometries", "geojson");
@@ -363,7 +381,16 @@ export async function fetchRouteThrough(
     url.searchParams.set("radiuses", stops.map(() => radius).join(";"));
   if (straight) url.searchParams.set("continue_straight", "true");
   await routerTurn(signal);
-  const response = await fetch(url, { signal });
+  const response = await fetch(url, { signal }).catch(async (error: unknown) => {
+    // Offline or unreachable: an older stored copy beats no route.
+    const old = error instanceof TypeError ? await staleRoute(key) : null;
+    if (old) return old;
+    throw error;
+  });
+  if (!(response instanceof Response)) {
+    remember(routeCache, key, response);
+    return response;
+  }
   if (response.status === 429) throw new Error(BUSY);
   const data = (await response.json().catch(() => null)) as OsrmResponse | null;
   const best = data?.routes?.[0];
@@ -385,7 +412,8 @@ export async function fetchRouteThrough(
       ([lng, lat]) => [lng, lat] as LngLat,
     ),
   };
-  routeCache.set(key, route);
+  remember(routeCache, key, route);
+  void storeRoute(key, route);
   return route;
 }
 

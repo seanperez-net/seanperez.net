@@ -1,4 +1,4 @@
-import { $, component$, useContext, useSignal } from "@qwik.dev/core";
+import { $, component$, useContext, useSignal, useTask$ } from "@qwik.dev/core";
 import {
   Button,
   Card,
@@ -165,6 +165,12 @@ const DirectionsTab = component$(() => {
   const { showSnackbar$, closeSnackbar$ } = useSnackbar();
   const { query, results, status } = usePlaceSearch();
   const locateStatus = useSignal("");
+  // ToggleGroup's `value` is a seed, read once: the map view applies a link's `?mode=` after
+  // this panel rendered, so the group binds a signal that follows the store (2026-12-02).
+  const mode = useSignal(state.mode);
+  useTask$(({ track }) => {
+    mode.value = track(() => state.mode);
+  });
 
   // "Choose on map" (Maps audit 2026-12-02, all three reviewers): below 840px the panel is a
   // modal sheet that makes the map inert, so a pick closes it and says what to do in a snackbar
@@ -242,7 +248,7 @@ const DirectionsTab = component$(() => {
     // Spacing between the panel's parts (placement only; no library component is restyled).
     <div class="grid gap-4">
       <ToggleGroup.Root
-        value={state.mode}
+        bind:value={mode}
         onValueChange$={(value) => (state.mode = value as TravelMode)}
         aria-label="Travel mode"
       >
@@ -416,6 +422,11 @@ const download = (name: string, text: string) => {
 const StyleTab = component$(() => {
   const state = useContext(mapsContextId);
   const importError = useSignal("");
+  // As the travel mode above: the group follows the store, not its first value.
+  const style = useSignal(state.style);
+  useTask$(({ track }) => {
+    style.value = track(() => state.style);
+  });
 
   const setColor = $((id: StyleGroupId, color: string) => {
     state.overrides = {
@@ -488,7 +499,7 @@ const StyleTab = component$(() => {
         </Card.Header>
         <Card.Content>
           <ToggleGroup.Root
-            value={state.style}
+            bind:value={style}
             onValueChange$={(value) => (state.style = value as MapStyle)}
             aria-labelledby="map-style-title"
           >
