@@ -18,6 +18,8 @@ import {
   type LayoutCompanion,
   type LayoutRailItem,
 } from "@seanperez/ui";
+import type { ChatMessage } from "@seanperez/chat";
+import { ChatPanel } from "../components/chat-panel";
 import { CameraPanel, MapPanel } from "../components/companion-panels";
 import { RoverPanel } from "../components/rover-panel";
 import { accessUser } from "../rover/access-user.server";
@@ -71,6 +73,11 @@ const MAP_PANEL = {
   label: "Map",
   icon: "explore",
 } satisfies LayoutCompanion;
+const CHAT_PANEL = {
+  id: "chat",
+  label: "Chat",
+  icon: "chat",
+} satisfies LayoutCompanion;
 const CAMERA_PANEL = {
   id: "camera",
   label: "Camera",
@@ -93,11 +100,14 @@ export default component$(() => {
   const supportExpanded = useSignal(true);
   const activeCompanion = useSignal<string>(ROVER_PANEL.id);
   const roverCam = useRoverCamera();
+  // The Chat panel's lines for this tab (kept here so switching panels does not lose them).
+  const chatNotes = useSignal<ChatMessage[]>([]);
   // Each route gets the panels it does not already show (as apps/web's companions by route).
   const companions = useComputed$<LayoutCompanion[]>(() => {
     const path = loc.url.pathname;
     return [
       ROVER_PANEL,
+      CHAT_PANEL,
       ...(path.startsWith("/map/") ? [] : [MAP_PANEL]),
       ...(roverCam.value &&
       !path.startsWith("/cameras/") &&
@@ -148,6 +158,9 @@ export default component$(() => {
           {/* The pane's ONE body element (layout.md). */}
           <div>
             {activeCompanion.value === ROVER_PANEL.id && <RoverPanel />}
+            {activeCompanion.value === CHAT_PANEL.id && (
+              <ChatPanel notes={chatNotes} />
+            )}
             {activeCompanion.value === MAP_PANEL.id && <MapPanel />}
             {activeCompanion.value === CAMERA_PANEL.id && roverCam.value && (
               <CameraPanel
