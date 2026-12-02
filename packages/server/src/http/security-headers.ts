@@ -63,7 +63,9 @@ const DENIED_FEATURES = [
 const permissions = (allowSelf: string[]) =>
   [
     ...allowSelf.map((f) => `${f}=(self)`),
-    ...DENIED_FEATURES.map((f) => `${f}=()`),
+    // A feature allowed here is not also denied (a duplicate key: browsers take the first, but
+    // the header would contradict itself).
+    ...DENIED_FEATURES.filter((f) => !allowSelf.includes(f)).map((f) => `${f}=()`),
   ].join(", ");
 
 const csp = (directives: Record<string, string>) =>
@@ -121,7 +123,8 @@ export const ADMIN_SECURITY_HEADERS: SecurityHeaderValues = {
  * browser, talks to the Jetson. No geolocation, no Turnstile.
  */
 export const JETSON_SECURITY_HEADERS: SecurityHeaderValues = {
-  permissionsPolicy: permissions(["fullscreen"]).concat(", geolocation=()"),
+  // autoplay=(self): the camera views start their (muted) live video on their own (2026-12-02).
+  permissionsPolicy: permissions(["fullscreen", "autoplay"]).concat(", geolocation=()"),
   cspReportOnly: csp({
     ...CSP_COMMON,
     "script-src": "'self' 'unsafe-inline'",
