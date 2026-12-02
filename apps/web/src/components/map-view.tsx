@@ -1,13 +1,16 @@
 import {
+  $,
   component$,
   noSerialize,
   useContext,
+  useOnDocument,
   useSignal,
   useTask$,
   useVisibleTask$,
 } from "@qwik.dev/core";
 import type { NoSerialize } from "@qwik.dev/core";
 import { isBrowser } from "@qwik.dev/core/build";
+import { useSnackbar } from "@seanperez/ui";
 import {
   Map as MapLibreMap,
   ScaleControl,
@@ -24,6 +27,7 @@ import {
   pointLabel,
   reversePlace,
   searchPlaces,
+  serviceError,
 } from "./map-services";
 import { readPref, writePref } from "../local-store";
 import { createLiveNodeSource } from "./map-nodes-live";
@@ -563,9 +567,48 @@ export const MapView = component$<MapViewProps>(
     const state = useContext(mapsContextId);
     const companion = useContext(mapsCompanionContextId);
     const support = useContext(mapsSupportContextId);
+    const { closeSnackbar$ } = useSnackbar();
+
+    // "Choose on map" ends here, not in the Directions panel (it unmounts with the compact sheet;
+    // Maps audit 2026-12-02): when the pick ends (a stop set, Cancel, Escape, another companion)
+    // the hint closes and the sheet the pick stepped aside comes back.
+    useTask$(({ track }) => {
+      const pick = track(() => state.pick);
+      if (!isBrowser || pick) return;
+      if (state.pickHint !== null) {
+        void closeSnackbar$(state.pickHint);
+        state.pickHint = null;
+      }
+      if (state.pickReopen) {
+        state.pickReopen = false;
+        // Closing the compact sheet cleared the open companion: Directions comes back with it.
+        companion.value = "directions";
+        support.value = true;
+      }
+    });
+    // Leaving Maps ends a pending pick (the state lives in the root layout).
+    useTask$(({ cleanup }) => {
+      cleanup(() => {
+        if (isBrowser) state.pick = null;
+      });
+    });
+    // Another companion opened: a pending pick would set a stop on some later click.
+    useTask$(({ track }) => {
+      const open = track(() => companion.value);
+      // `null` is the compact sheet stepping aside for the pick itself, not another panel.
+      if (isBrowser && open && open !== "directions" && state.pick) state.pick = null;
+    });
+    useOnDocument(
+      "keydown",
+      $((event: KeyboardEvent) => {
+        if (event.key === "Escape" && state.pick) state.pick = null;
+      }),
+    );
     // The MapLibre map, browser only (Qwik docs: a library instance made in a visible task is
     // `noSerialize`d; it would be `undefined` after a resume, and is never serialized).
     const mapRef = useSignal<NoSerialize<MapLibreMap>>();
+    // Set from the URL on load: the first route keeps a shared link's `?at=` camera.
+    const keepUrlCamera = useSignal(false);
 
     // The map needs the element and WebGL: browser only, once the element is on screen.
     // VISIBLE-TASK AUDIT 2026-11-25: KEEP — MapLibre needs the element and WebGL, browser only, gated on view (docs /core/tasks/ last resort)
@@ -590,6 +633,8 @@ export const MapView = component$<MapViewProps>(
         companion.value = "nodes";
         support.value = true;
       }
+      // A link with both stops AND `?at=`: keep its camera on the first route (Maps audit).
+      keepUrlCamera.value = !!(initial.camera && initial.from && initial.to);
       const saved = initial.camera ?? prefs.camera;
       // No `?at=` and no saved camera: this device's last known point, else the world.
       const device = loadThisDevice();
@@ -989,11 +1034,19 @@ export const MapView = component$<MapViewProps>(
       const controller = new AbortController();
       const timer = setTimeout(async () => {
         state.routeStatus = "loading";
+        // The old route's line and steps go while the new one loads (Maps audit 2026-12-02).
+        state.route = null;
         try {
           const route = await fetchRoute(from, to, mode, controller.signal);
           state.route = route;
           state.routeStatus = "idle";
           state.routeError = "";
+          // A shared link's `?at=` camera wins over the first route's fit (Maps audit
+          // 2026-12-02); later routes fit as before.
+          if (keepUrlCamera.value) {
+            keepUrlCamera.value = false;
+            return;
+          }
           const lngs = route.coordinates.map((p) => p[0]);
           const lats = route.coordinates.map((p) => p[1]);
           state.flyTo = {
@@ -1010,8 +1063,7 @@ export const MapView = component$<MapViewProps>(
           if (controller.signal.aborted) return;
           state.route = null;
           state.routeStatus = "error";
-          state.routeError =
-            error instanceof Error ? error.message : "Directions failed.";
+          state.routeError = serviceError(error, "Directions failed.");
         }
       }, 300);
       cleanup(() => {
@@ -1025,8 +1077,13 @@ export const MapView = component$<MapViewProps>(
       const ready = track(() => state.ready);
       const camera = track(() => state.camera);
       const query = track(() => state.query);
-      const from = track(() => state.from?.lngLat ?? null);
-      const to = track(() => state.to?.lngLat ?? null);
+      // Your location and device stops stay out of the link (owner, 2026-12-02).
+      const from = track(() =>
+        state.from && !state.from.private ? state.from.lngLat : null,
+      );
+      const to = track(() =>
+        state.to && !state.to.private ? state.to.lngLat : null,
+      );
       const mode = track(() => state.mode);
       const style = track(() => state.style);
       const overrides = track(() => state.overrides);

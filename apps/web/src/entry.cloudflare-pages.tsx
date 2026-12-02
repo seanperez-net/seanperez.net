@@ -47,7 +47,7 @@ const fetch: typeof qwikRouter = async (request, env, ctx) =>
 export { fetch };
 /**
  * Departure (QWIK-DEFAULTS.md 2026-11-25, "inbound mail"): the Email Worker handler for
- * sean@seanperez.net (`src/mail/inbound.server.ts`), on the same default export as `fetch`
+ * sean@seanperez.net (`@seanperez/server/mail/inbound.server`, `packages/server/src/mail/inbound.server.ts`), on the same default export as `fetch`
  * (`public/_worker.js`).
  */
 export { email } from "@seanperez/server/mail/inbound.server";

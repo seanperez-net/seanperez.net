@@ -104,6 +104,21 @@ export type NodeReport = {
 /** Kept as the map's name for a node (one name across the Maps files). */
 export type MapNode = NodeReport;
 
+/**
+ * A device as a directions stop: where it is NOW (2026-12-02), a fixed point (the route is not
+ * refetched as the device moves). An approximate position (this device placed from the network)
+ * says so in the label (Maps audit 2026-12-02). Plain data, so the panel and the device card
+ * share it.
+ */
+export const nodeStop = (node: MapNode) => ({
+  label: node.program.label.startsWith("Approximate")
+    ? `${node.name} (approximate)`
+    : node.name,
+  lngLat: node.lngLat,
+  // A device's position never goes into a shareable link (owner, 2026-12-02).
+  private: true,
+});
+
 /** A live report older than this counts as offline (when the report does not say). */
 export const STALE_MS = 2 * 60 * 1000;
 

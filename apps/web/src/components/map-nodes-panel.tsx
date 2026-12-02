@@ -3,12 +3,13 @@ import { Button, Card, List, Switch } from "@seanperez/ui";
 import {
   NODE_KINDS,
   formatAgo,
+  nodeStop,
   formatSpeed,
   statusLine,
   statusRows,
 } from "./map-nodes";
 import type { MapNode } from "./map-nodes";
-import { mapsContextId } from "./map-state";
+import { mapsCompanionContextId, mapsContextId } from "./map-state";
 import { THIS_DEVICE_NODE_ID } from "./this-device";
 
 /**
@@ -70,6 +71,11 @@ function details(n: MapNode, now: number): [string, string][] {
 
 export const NodesPanel = component$(() => {
   const state = useContext(mapsContextId);
+  const companion = useContext(mapsCompanionContextId);
+  const directionsTo = $((node: MapNode) => {
+    state.to = nodeStop(node);
+    companion.value = "directions";
+  });
 
   const show = $((id: string) => {
     state.selectedNode = id;
@@ -147,10 +153,17 @@ export const NodesPanel = component$(() => {
                 onClick$={() => (state.selectedNode = null)}
               />
               <Button
-                look="filled"
+                look="text"
                 label="Show on map"
-                leadingIcon="my_location"
                 onClick$={() => show(node.id)}
+              />
+              {/* As a place's card has (owner, 2026-12-02): the device becomes the
+                  destination and the Directions panel opens. */}
+              <Button
+                look="filled"
+                label="Directions"
+                leadingIcon="directions"
+                onClick$={() => directionsTo(node)}
               />
             </Card.Footer>
           </Card.Root>

@@ -20,8 +20,19 @@ import type { LngLat, MapCamera, TravelMode } from "./map-url";
 /** The map's own theme: `site` follows the site's light / dark; `light` / `dark` pin it. */
 export type MapStyle = "site" | "light" | "dark";
 
-/** A directions stop: a place from the search, or a point picked on the map. */
-export type MapStop = { label: string; lngLat: LngLat };
+/**
+ * A directions stop: a place from the search, a point picked on the map, or a DEVICE (owner,
+ * 2026-12-02: "it can pick the device as well"), where the device was when it was chosen.
+ */
+export type MapStop = {
+  label: string;
+  lngLat: LngLat;
+  /**
+   * Where the visitor (or one of their devices) is: kept OUT of the address bar, so a copied
+   * link never shares it (owner, 2026-12-02, Maps audit). Places and map picks stay in the URL.
+   */
+  private?: boolean;
+};
 
 export type MapsState = {
   /** The map's style choice (the Style panel). */
@@ -45,6 +56,13 @@ export type MapsState = {
   routeError: string;
   /** The next map click sets this stop (a "Choose on map" button), or null. */
   pick: "from" | "to" | null;
+  /**
+   * Below 840px a pick steps the side sheet aside (it makes the map inert) and shows a snackbar
+   * (Maps audit 2026-12-02). The sheet's content unmounts when it closes, so the map view, which
+   * stays mounted, ends the pick: it closes this snackbar and reopens the sheet if `pickReopen`.
+   */
+  pickHint: number | null;
+  pickReopen: boolean;
   /** The style editor's overrides, per group. */
   overrides: StyleOverrides;
   /** Each group's color in the base style now loaded (the color inputs' starting values). */
@@ -118,6 +136,8 @@ export function useMapsProvider(
       routeStatus: "idle",
       routeError: "",
       pick: null,
+      pickHint: null,
+      pickReopen: false,
       overrides: {},
       baseColors: {},
       camera: null,

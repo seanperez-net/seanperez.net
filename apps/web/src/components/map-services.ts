@@ -29,6 +29,44 @@ import type { LngLat, TravelMode } from "./map-url";
 /** A 429 (too many requests): the service asks us to slow down; said so, not retried. */
 export const BUSY = "The service is busy. Try again in a moment.";
 
+/** A request that never reached the service (offline, blocked): `fetch` rejects with a TypeError. */
+export const UNREACHABLE = "You're offline, or the service can't be reached.";
+
+/**
+ * Our words for a failed request (Maps audit 2026-12-02, all three reviewers): never the
+ * browser's own "Failed to fetch" / "Load failed".
+ */
+export const serviceError = (error: unknown, fallback: string) =>
+  error instanceof TypeError
+    ? UNREACHABLE
+    : error instanceof Error
+      ? error.message
+      : fallback;
+
+/**
+ * FOSSGIS's routers allow one request per second (routing.openstreetmap.de/about.html). The
+ * panel's 300 ms debounce alone let quick mode / stop changes send more (Maps audit 2026-12-02,
+ * all three reviewers): every router call waits for this gap, abortable.
+ */
+const ROUTER_GAP_MS = 1000;
+let lastRouterCall = 0;
+async function routerTurn(signal?: AbortSignal) {
+  const wait = lastRouterCall + ROUTER_GAP_MS - Date.now();
+  if (wait > 0)
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, wait);
+      signal?.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(timer);
+          reject(signal.reason);
+        },
+        { once: true },
+      );
+    });
+  lastRouterCall = Date.now();
+}
+
 export const PHOTON_URL = "https://photon.komoot.io";
 export const ROUTER_URL = "https://routing.openstreetmap.de";
 
@@ -324,6 +362,7 @@ export async function fetchRouteThrough(
   if (radius)
     url.searchParams.set("radiuses", stops.map(() => radius).join(";"));
   if (straight) url.searchParams.set("continue_straight", "true");
+  await routerTurn(signal);
   const response = await fetch(url, { signal });
   if (response.status === 429) throw new Error(BUSY);
   const data = (await response.json().catch(() => null)) as OsrmResponse | null;

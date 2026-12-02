@@ -1,7 +1,7 @@
 import { untrack, useContext, useSignal, useTask$ } from "@qwik.dev/core";
 import type { Signal } from "@qwik.dev/core";
 import { isBrowser } from "@qwik.dev/core/build";
-import { searchPlaces } from "./map-services";
+import { searchPlaces, serviceError } from "./map-services";
 import type { MapPlace, PhotonOptions } from "./map-services";
 import type { LngLat } from "./map-url";
 import { mapsContextId } from "./map-state";
@@ -32,7 +32,7 @@ function searchLater(
       done?.(results.value);
     } catch (error) {
       if (controller.signal.aborted) return;
-      status.value = error instanceof Error ? error.message : "Search failed.";
+      status.value = serviceError(error, "Search failed.");
     }
   }, PLACE_SEARCH_DELAY_MS);
   return () => {

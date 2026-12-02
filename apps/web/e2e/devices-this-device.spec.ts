@@ -128,3 +128,116 @@ test("a resize after load keeps the ?node= companion for the opener", async ({ p
   await open.click();
   await expect(page.getByRole("tab", { name: "Devices" })).toHaveAttribute("aria-selected", "true");
 });
+
+// 2026-12-02 (owner: "the map should also allow for directions to the devices ... it can pick
+// the device as well"): a device's card has Directions (the device becomes the destination,
+// the Directions panel opens), and the stop search lists devices before places.
+test.describe("directions to a device", () => {
+  test.use({ serviceWorkers: "block" });
+  test("device card Directions, and devices in the stop search", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the side panel is in the grid from 840px");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.route("**/api/here", (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        headers: { "Cache-Control": "no-store" },
+        body: JSON.stringify({
+          city: "Testville", region: null, country: "US", timezone: null, lngLat: [-80.25, 25.9],
+        }),
+      }),
+    );
+    // No real third-party call from the test (Maps audit 2026-12-02): the router is not needed,
+    // Photon answers with no places.
+    await page.route("**/routing.openstreetmap.de/**", (route) => route.abort());
+    await page.route("**/photon.komoot.io/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: '{"features":[]}' }),
+    );
+    await page.goto("/maps/?node=this-device");
+    const panel = page.locator("#layout-support");
+    await expect(panel.getByRole("button", { name: "Directions" })).toBeVisible({ timeout: 30_000 });
+    await panel.getByRole("button", { name: "Directions" }).click();
+    // From 840px the companions are rail buttons: the open panel's heading names it.
+    await expect(panel.getByRole("heading", { name: "Directions" })).toBeVisible();
+    const stops = panel.getByRole("list", { name: "Stops" });
+    // Placed from the network: the stop says it is approximate (Maps audit 2026-12-02).
+    await expect(stops.getByText("This device (approximate)")).toBeVisible();
+    // A device's position stays out of the shareable link (owner, 2026-12-02).
+    await page.waitForTimeout(600);
+    expect(page.url()).not.toMatch(/[?&]to=/);
+
+    // Clear it, then pick the device from the stop search: listed on focus, and by its kind.
+    await panel.getByRole("button", { name: "More options for destination" }).click();
+    await page.getByRole("menuitem", { name: "Clear destination" }).click();
+    const box = panel.getByRole("combobox", { name: /place or device/i });
+    await box.click();
+    const devices = panel.getByRole("group", { name: "Devices" });
+    await expect(devices.getByRole("option", { name: /This device/ })).toBeVisible();
+    // The list fits the room under the bar: never past the side panel's bottom.
+    const list = panel.locator("[role=listbox][aria-label=Stops]");
+    const [listBox, panelBox] = [await list.boundingBox(), await panel.boundingBox()];
+    expect(listBox!.y + listBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height);
+    await box.fill("comput");
+    await expect(devices.getByRole("option", { name: /This device/ })).toBeVisible();
+    // Photon found nothing, but a device matches: no "No places found." (Maps audit).
+    await page.waitForTimeout(600);
+    await expect(panel.getByRole("status").filter({ hasText: "No places found." })).toHaveCount(0);
+    await devices.getByRole("option", { name: /This device/ }).click();
+    // The empty Start takes it first.
+    await expect(stops.getByRole("listitem").first()).toContainText("This device");
+  });
+});
+
+// 2026-12-02 (Maps audit, all three reviewers): "Choose on map" never ended, and below 840px the
+// side sheet made the map inert, so a pick could not be made on a phone.
+test.describe("choose a stop on the map", () => {
+  test.use({ serviceWorkers: "block" });
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/photon.komoot.io/**", (route) =>
+      route.fulfill({ contentType: "application/json", body: '{"features":[]}' }),
+    );
+    await page.route("**/routing.openstreetmap.de/**", (route) => route.abort());
+  });
+
+  test("phone: the sheet steps aside, a tap sets the start, the sheet comes back", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the side panel is a sheet below 840px");
+    await page.goto("/maps/?at=25.9,-80.25,14z");
+    await page.waitForLoadState("networkidle");
+    const open = page.getByRole("button", { name: "Show side panel" });
+    await open.click();
+    await page.getByRole("tab", { name: "Directions" }).click();
+    const sheet = page.locator("#layout-support");
+    await sheet.getByRole("button", { name: "Choose start on the map" }).click();
+    const hint = page.locator("[data-snackbar]").filter({ hasText: "Tap the map to set the start" });
+    await expect(hint).toBeVisible();
+    await expect(open).toHaveAttribute("aria-expanded", "false");
+    const canvas = page.locator("main canvas").first();
+    const box = (await canvas.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 3);
+    await expect(open).toHaveAttribute("aria-expanded", "true");
+    await expect(sheet.getByRole("list", { name: "Stops" }).getByRole("listitem").first()).not.toContainText("Not set");
+    await expect(hint).toBeHidden();
+  });
+
+  test("Escape cancels a pick; leaving Directions cancels it too", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop: the panel sits beside the map");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/maps/?at=25.9,-80.25,14z");
+    await page.waitForLoadState("networkidle");
+    const rail = page.getByRole("button", { name: "Directions", exact: true });
+    await rail.click();
+    const panel = page.locator("#layout-support");
+    const pick = panel.getByRole("button", { name: "Choose start on the map" });
+    await pick.click();
+    await expect(panel.getByRole("button", { name: "Click the map to place it" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(pick).toBeVisible();
+    // A click on the map now sets nothing.
+    const canvas = page.locator("main canvas").first();
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(panel.getByRole("list", { name: "Stops" }).getByRole("listitem").first()).toContainText("Not set");
+  });
+});

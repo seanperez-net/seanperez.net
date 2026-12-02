@@ -3,6 +3,7 @@ import {
   Slot,
   component$,
   createContextId,
+  isBrowser,
   sync$,
   useContext,
   useContextProvider,
@@ -136,7 +137,12 @@ export const searchViewVariants = tv({
       // No option, no box (no empty 240dp card under the bar).
       "not-has-[[role=option]]:hidden",
       "absolute top-full z-50 mt-1 flex flex-col",
-      "max-h-[66vh] min-h-60 w-full max-w-180 overflow-hidden",
+      // 66vh at most, and never past the bottom of the pane or window it opens in
+      // (`--search-docked-room`, measured on open; owner 2026-12-02: in a side panel it ran past
+      // the panel, which then scrolled instead of the list).
+      // M3's 240dp minimum yields to the room too: CSS min-height beats max-height, so with
+      // less room the card still ran past the pane (Maps audit 2026-12-02, all three reviewers).
+      "max-h-[min(66vh,var(--search-docked-room,66vh))] min-h-[min(15rem,var(--search-docked-room,15rem))] w-full max-w-180 overflow-hidden",
       "rounded-xl bg-surface-container-high shadow-3",
     ],
     // The docked card's listbox: it scrolls, under the filters row.
@@ -749,6 +755,39 @@ const View = component$<SearchViewProps>(
 
     const keyNav$ = createKeyNav(ctx, viewId);
 
+    // The docked list's room: from under the bar to the bottom of the nearest scrolling ancestor
+    // (a pane, a side panel) or the window, less a 16px margin. Measured each time it opens, in a
+    // frame, after the card renders. NEW 2026-12-02, not in e-store.
+    const room = useSignal<number | null>(null);
+    useTask$(({ track, cleanup }) => {
+      const open = track(ctx.open);
+      if (!isBrowser || !open || ctx.surface.value !== "docked") return;
+      // Measured again on a resize or the on-screen keyboard (`visualViewport`) while open.
+      const measure = () => requestAnimationFrame(() => {
+        const rootEl = ctx.rootRef.value;
+        if (!rootEl) return;
+        let bottom = window.innerHeight;
+        for (let el = rootEl.parentElement; el; el = el.parentElement) {
+          const { overflowY } = getComputedStyle(el);
+          if (/(auto|scroll|hidden|clip)/.test(overflowY)) {
+            bottom = Math.min(bottom, el.getBoundingClientRect().bottom);
+            break;
+          }
+        }
+        room.value = Math.max(
+          0,
+          Math.round(bottom - rootEl.getBoundingClientRect().bottom - 4 - 16),
+        );
+      });
+      measure();
+      window.addEventListener("resize", measure);
+      window.visualViewport?.addEventListener("resize", measure);
+      cleanup(() => {
+        window.removeEventListener("resize", measure);
+        window.visualViewport?.removeEventListener("resize", measure);
+      });
+    });
+
     const handleInput$ = $((event: Event) => {
       ctx.query.value = (event.target as HTMLInputElement).value;
       ctx.activeId.value = "";
@@ -835,7 +874,14 @@ const View = component$<SearchViewProps>(
           ctx.surface.value === "docked" &&
           ctx.open.value &&
           (ctx.showOnEmpty || ctx.query.value.trim()) && (
-            <div class={styles.docked()}>
+            <div
+              class={styles.docked()}
+              style={
+                room.value !== null
+                  ? { "--search-docked-room": `${room.value}px` }
+                  : undefined
+              }
+            >
               <div class={styles.filters()} onMouseDown$={keepInputFocus}>
                 <Slot name="filters" />
               </div>

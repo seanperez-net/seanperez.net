@@ -4,19 +4,28 @@ import {
   Card,
   ColorPicker,
   Files,
+  Icon,
   IconButton,
   List,
+  Menu,
   Search,
   Switch,
   ToggleGroup,
+  useSnackbar,
 } from "@seanperez/ui";
 import type { IconName, LayoutCompanion } from "@seanperez/ui";
 import { LOCATE_TEXT, locateOnce } from "./locate";
+import { NODE_KINDS, nodeStop } from "./map-nodes";
+import type { MapNode } from "./map-nodes";
 import { NodesPanel } from "./map-nodes-panel";
-import { formatDistance, formatDuration } from "./map-services";
+import { formatDistance, formatDuration, serviceError } from "./map-services";
 import type { MapPlace } from "./map-services";
 import { resultLabel, showPlace, usePlaceSearch } from "./map-search";
-import { mapsCompanionContextId, mapsContextId } from "./map-state";
+import {
+  mapsCompanionContextId,
+  mapsContextId,
+  mapsSupportContextId,
+} from "./map-state";
 import type { MapStyle } from "./map-state";
 import {
   STYLE_GROUPS,
@@ -131,14 +140,54 @@ const SearchPanel = component$(() => {
           </Card.Footer>
         </Card.Root>
       )}
+      <ServicesNotice />
     </div>
   );
 });
 
+/**
+ * What leaves the browser in Maps (Maps audit 2026-12-02, all three reviewers): shown under
+ * Search and Directions alike, and it names what a stop sends.
+ */
+const ServicesNotice = component$(() => (
+  <p class="text-body-small text-on-surface-variant">
+    Search, routes and the map come from free public services: Photon by komoot
+    (what you type and the map's rough area), FOSSGIS's OSRM servers (your
+    stops' exact points, including your location or a device's position) and
+    OpenFreeMap (the map tiles you view). They are used under their fair-use
+    terms.
+  </p>
+));
+
 const DirectionsTab = component$(() => {
   const state = useContext(mapsContextId);
+  const support = useContext(mapsSupportContextId);
+  const { showSnackbar$, closeSnackbar$ } = useSnackbar();
   const { query, results, status } = usePlaceSearch();
   const locateStatus = useSignal("");
+
+  // "Choose on map" (Maps audit 2026-12-02, all three reviewers): below 840px the panel is a
+  // modal sheet that makes the map inert, so a pick closes it and says what to do in a snackbar
+  // (with Cancel). The map view ends the pick (`MapView`): this panel unmounts with the sheet.
+  const togglePick = $(async (which: "from" | "to", label: string) => {
+    if (state.pick === which) {
+      state.pick = null;
+      return;
+    }
+    state.pick = which;
+    if (!matchMedia("(max-width: 839.98px)").matches) return;
+    state.pickReopen = support.value;
+    support.value = false;
+    if (state.pickHint !== null) void closeSnackbar$(state.pickHint);
+    state.pickHint = await showSnackbar$({
+      message: `Tap the map to set the ${label.toLowerCase()}`,
+      action: "Cancel",
+      duration: 0,
+      onAction$: $(() => {
+        state.pick = null;
+      }),
+    });
+  });
 
   // Start from my location (owner, 2026-11-24: "use the geo location api"): one position, only
   // on this press (`locate.ts`). Named "Your location" (Google Maps' wording) without a reverse
@@ -147,7 +196,8 @@ const DirectionsTab = component$(() => {
     locateStatus.value = LOCATE_TEXT.locating;
     try {
       const lngLat = await locateOnce();
-      state.from = { label: "Your location", lngLat };
+      // Kept out of the address bar (owner, 2026-12-02): a copied link never shares it.
+      state.from = { label: "Your location", lngLat, private: true };
       locateStatus.value = "";
     } catch (error) {
       locateStatus.value =
@@ -155,12 +205,28 @@ const DirectionsTab = component$(() => {
     }
   });
 
-  // A search result fills the empty stop (start first), else replaces the destination.
+  // A search result or a device fills the empty stop (start first), else replaces the
+  // destination.
   const addStop = $((place: MapPlace) => {
     const stop = { label: place.name, lngLat: place.lngLat };
     if (!state.from) state.from = stop;
     else state.to = stop;
   });
+  const addDevice = $((node: MapNode) => {
+    const stop = nodeStop(node);
+    if (!state.from) state.from = stop;
+    else state.to = stop;
+  });
+  // The devices that match the stop search (name or kind), all of them before typing.
+  const devices = (q: string) => {
+    const needle = q.trim().toLowerCase();
+    return state.nodes.filter(
+      (n) =>
+        !needle ||
+        n.name.toLowerCase().includes(needle) ||
+        NODE_KINDS[n.kind].label.toLowerCase().includes(needle),
+    );
+  };
   const swap = $(() => {
     const from = state.from;
     state.from = state.to;
@@ -196,16 +262,10 @@ const DirectionsTab = component$(() => {
             overline={s.label}
             headline={state[s.which]?.label ?? "Not set"}
             startIcon={s.icon}
+            // One icon and a menu (owner, 2026-12-02, Maps audit: three icons cut the stop's
+            // name at 320px). M3 multi-action rows: the supplementary actions trail.
             end={
               <>
-                {/* Only while Start is empty: three buttons cut the stop's name ("Your l…"). */}
-                {s.which === "from" && !state.from && (
-                  <IconButton
-                    icon="my_location"
-                    label="Start from your location"
-                    onClick$={fromHere}
-                  />
-                )}
                 <IconButton
                   icon="pin_drop"
                   label={
@@ -213,16 +273,29 @@ const DirectionsTab = component$(() => {
                       ? "Click the map to place it"
                       : `Choose ${s.label.toLowerCase()} on the map`
                   }
-                  onClick$={() =>
-                    (state.pick = state.pick === s.which ? null : s.which)
-                  }
+                  onClick$={() => togglePick(s.which, s.label)}
                 />
-                <IconButton
-                  icon="close"
-                  label={`Clear ${s.label.toLowerCase()}`}
-                  disabled={!state[s.which]}
-                  onClick$={() => (state[s.which] = null)}
-                />
+                <Menu.Root>
+                  <Menu.Trigger
+                    look="icon"
+                    aria-label={`More options for ${s.label.toLowerCase()}`}
+                  >
+                    <Icon name="more_vert" />
+                  </Menu.Trigger>
+                  <Menu.Content align="end">
+                    {s.which === "from" && (
+                      <Menu.Item onClick$={fromHere}>
+                        Use your location
+                      </Menu.Item>
+                    )}
+                    <Menu.Item
+                      disabled={!state[s.which]}
+                      onClick$={() => (state[s.which] = null)}
+                    >
+                      {`Clear ${s.label.toLowerCase()}`}
+                    </Menu.Item>
+                  </Menu.Content>
+                </Menu.Root>
               </>
             }
           />
@@ -235,19 +308,48 @@ const DirectionsTab = component$(() => {
         disabled={!state.from && !state.to}
         onClick$={swap}
       />
-      <Search.Root layout="docked" bind:query={query} aria-label="Stops search">
-        <Search.Bar size="compact" placeholder="Search for a stop" />
-        <Search.View placeholder="Search for a stop" resultsLabel="Places">
-          {results.value.map((place) => (
-            <Search.Item
-              key={place.id}
-              label={resultLabel(place)}
-              icon="location_on"
-              onClick$={() => addStop(place)}
-            />
-          ))}
+      {/* Devices first (owner, 2026-12-02: a device can be a stop), listed on focus before
+          typing (`showOnEmpty`), then the places Photon finds. */}
+      <Search.Root
+        layout="docked"
+        bind:query={query}
+        showOnEmpty
+        aria-label="Stops search"
+      >
+        <Search.Bar size="compact" placeholder="Place or device" />
+        <Search.View
+          placeholder="Place or device"
+          resultsLabel="Stops"
+        >
+          {devices(query.value).length > 0 && (
+            <Search.Group label="Devices">
+              {devices(query.value).map((n) => (
+                <Search.Item
+                  key={`node-${n.id}`}
+                  label={n.name}
+                  supportingText={`${NODE_KINDS[n.kind].label} · ${n.program.label}`}
+                  icon={NODE_KINDS[n.kind].icon}
+                  onClick$={() => addDevice(n)}
+                />
+              ))}
+            </Search.Group>
+          )}
+          {results.value.length > 0 && (
+            <Search.Group label="Places">
+              {results.value.map((place) => (
+                <Search.Item
+                  key={place.id}
+                  label={resultLabel(place)}
+                  icon="location_on"
+                  onClick$={() => addStop(place)}
+                />
+              ))}
+            </Search.Group>
+          )}
         </Search.View>
       </Search.Root>
+      {/* One live line (Maps audit 2026-12-02): "No places found." only when no device matches
+          either, and a loaded route is announced, not a blank line. */}
       <p role="status" class="text-body-small text-on-surface-variant">
         {state.pick
           ? "Click the map to set the stop."
@@ -257,7 +359,13 @@ const DirectionsTab = component$(() => {
               ? "Finding a route…"
               : state.routeStatus === "error"
                 ? state.routeError
-                : status.value}
+                : status.value === "No places found." &&
+                    devices(query.value).length > 0
+                  ? ""
+                  : status.value ||
+                    (state.route
+                      ? `Route found: ${formatDuration(state.route.durationS)}, ${formatDistance(state.route.distanceM)}`
+                      : "")}
       </p>
       {state.route && (
         <Card.Root variant="filled">
@@ -288,11 +396,7 @@ const DirectionsTab = component$(() => {
           </Card.Content>
         </Card.Root>
       )}
-      <p class="text-body-small text-on-surface-variant">
-        Search and routes come from free public demo services, Photon by komoot
-        and FOSSGIS's OSRM servers, used under their fair-use terms. What you
-        type and the points you pick are sent to them.
-      </p>
+      <ServicesNotice />
     </div>
   );
 });
@@ -343,14 +447,23 @@ const StyleTab = component$(() => {
       (state.style === "site" &&
         document.documentElement.classList.contains("dark"));
     const name = dark ? "dark" : "positron";
-    const response = await fetch(
-      `https://tiles.openfreemap.org/styles/${name}`,
-    );
-    const style = (await response.json()) as StyleSpecification;
-    download(
-      `map-style-${name}.json`,
-      JSON.stringify(applyOverrides(style, state.overrides), null, 2),
-    );
+    // Offline or a failed response: a message, not an unhandled rejection (Maps audit
+    // 2026-12-02, all three reviewers).
+    try {
+      const response = await fetch(
+        `https://tiles.openfreemap.org/styles/${name}`,
+      );
+      if (!response.ok)
+        throw new Error(`The map style could not be loaded (${response.status}).`);
+      const style = (await response.json()) as StyleSpecification;
+      download(
+        `map-style-${name}.json`,
+        JSON.stringify(applyOverrides(style, state.overrides), null, 2),
+      );
+      importError.value = "";
+    } catch (error) {
+      importError.value = serviceError(error, "Export failed.");
+    }
   });
   const importOverrides = $(async (_: Event, input: HTMLInputElement) => {
     const file = input.files?.[0];

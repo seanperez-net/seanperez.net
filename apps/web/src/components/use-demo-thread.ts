@@ -103,9 +103,10 @@ export function useStoredMessages() {
   const stored = useSignal<StoredMessages>({ threads: {}, hidden: {} });
   // Browser only, after the view exists (it may be client-rendered, the window, so `qinit` has
   // passed): no `useTask$` / `useOn` equivalent.
-  // VISIBLE-TASK AUDIT 2026-11-25: STRATEGY — set 'document-ready': headless callers (ThreadWindow, RecentInteractions) already fall back to it with a dev warning; stays a task for the BroadcastChannel cleanup (core.mjs addUseOnEvents, useRegisterTaskEvents)
+  // VISIBLE-TASK AUDIT 2026-11-25: STRATEGY — DONE 2026-12-02, 'document-ready': headless callers (ThreadWindow, RecentInteractions) fell back to it with a dev warning, and the Messages list pane, hidden on compact screens, never became "visible"; stays a task for the BroadcastChannel cleanup (core.mjs addUseOnEvents, useRegisterTaskEvents; `OnVisibleTaskOptions.strategy`, core-internal.d.ts rc.5)
   // eslint-disable-next-line qwik/no-use-visible-task
-  useVisibleTask$(({ cleanup }) => {
+  useVisibleTask$(
+    ({ cleanup }) => {
     const read = async () => {
       const doc = await loadMessagesDoc();
       stored.value = { threads: doc.threads, hidden: doc.hidden ?? {} };
@@ -118,7 +119,9 @@ export function useStoredMessages() {
       stop();
     });
     void read();
-  });
+    },
+    { strategy: "document-ready" },
+  );
   return stored;
 }
 
