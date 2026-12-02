@@ -86,6 +86,9 @@ importers:
 
   apps/jetson:
     dependencies:
+      '@seanperez/chat':
+        specifier: workspace:*
+        version: link:../../packages/chat
       maplibre-gl:
         specifier: ^6.19.0
         version: 6.19.0
