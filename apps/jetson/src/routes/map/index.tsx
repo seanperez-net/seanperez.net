@@ -1,3 +1,4 @@
+import { Workspace } from "../../components/workspace";
 import { component$, useComputed$ } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { EmptyState, Layout } from "@seanperez/ui";
@@ -39,18 +40,21 @@ export default component$(() => {
         subtitle={subtitle.value}
         fullscreen
       />
-      {feed.value.kind === "offline" || feed.value.kind === "not_configured" ? (
-        <div class="grid place-items-center">
-          <EmptyState
-            icon="location_off"
-            headline="Rover offline"
-            description="No data from the Jetson. The Rover panel says why."
-            live
-          />
-        </div>
-      ) : (
-        <RoverMap data={data} target={target} pickable={pickable} />
-      )}
+      <Workspace>
+        {feed.value.kind === "offline" ||
+        feed.value.kind === "not_configured" ? (
+          <div class="grid size-full place-items-center">
+            <EmptyState
+              icon="location_off"
+              headline="Rover offline"
+              description="No data from the Jetson. The Rover panel says why."
+              live
+            />
+          </div>
+        ) : (
+          <RoverMap data={data} target={target} pickable={pickable} />
+        )}
+      </Workspace>
     </Layout.Pane>
   );
 });

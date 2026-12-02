@@ -1,23 +1,26 @@
-import { $, component$, useComputed$, type Signal } from "@qwik.dev/core";
+import { $, component$, useComputed$ } from "@qwik.dev/core";
 import {
   MessageComposer,
   MessageList,
   type ChatMessage,
   type ChatPerson,
 } from "@seanperez/chat";
+import { usePanel } from "../rover/panel-context";
 import { metres, useRover, type RoverState } from "../rover/rover-context";
 
 /**
- * The Chat companion (2026-12-02): one conversation with the rover, built from
- * `@seanperez/chat`. The robot's own messages (MAVLink STATUSTEXT, from the bridge) arrive in the
- * thread as messages from the Rover; the owner asks questions and gets answers from the LIVE
- * state (status, where, battery, GPS).
+ * The Chat companion (2026-12-02): one conversation with the rover in the supporting pane (VS
+ * Code keeps chat in its secondary side bar; the bottom panel has Messages and Terminal), built
+ * from `@seanperez/chat`. The owner asks questions and gets answers from the LIVE state (status,
+ * where, battery, GPS). The robot's own messages are the bottom panel's Messages tab.
  *
  * READ-ONLY BY DESIGN: chat never moves the rover. A typed "stop" must not depend on a parser
  * guessing right, so commands stay buttons (Hold is one tap in the Rover panel; Drive has the
  * dead-man) and the answer says so. The seam for an assistant later (Claude on the Jetson,
  * answering from telemetry and logs) is `answer()`: the same `onSend$`, a streamed reply.
- * The owner's lines live in the layout's signal (`notes`), for this tab only: nothing is stored.
+ * The lines live in the panel context (`rover/panel-context.ts`), so they survive page changes,
+ * for this browser tab only: nothing is stored. The supporting pane scrolls as a whole, so the
+ * composer is sticky at its bottom, on the pane's own fill (`--field-bg`, set by the library).
  */
 
 export const ROVER_PERSON: ChatPerson = {
@@ -67,64 +70,55 @@ function answer(text: string, s: RoverState | null): string {
   return "Ask me: status, where are you, battery, GPS. My own alerts show up here too.";
 }
 
-export const ChatPanel = component$<{ notes: Signal<ChatMessage[]> }>(
-  ({ notes }) => {
-    const { feed } = useRover();
-    // The robot's messages and this tab's lines, in time order (read in a computed, rule Q12).
-    const messages = useComputed$<ChatMessage[]>(() => {
-      const robot: ChatMessage[] =
-        feed.value.kind === "ok"
-          ? feed.value.state.messages.map((m) => ({
-              id: `r-${m.t}-${m.text}`,
-              author: ROVER_PERSON,
-              body: m.text,
-              createdAt: new Date(m.t * 1000).toISOString(),
-              mine: false,
-            }))
-          : [];
-      return [...robot, ...notes.value].sort((a, b) =>
-        a.createdAt.localeCompare(b.createdAt),
-      );
-    });
+export const ChatPanel = component$(() => {
+  const { feed } = useRover();
+  const panel = usePanel();
+  // The conversation only: the robot's own messages are the bottom panel's Messages tab.
+  const messages = useComputed$<ChatMessage[]>(() => panel.chat);
 
-    const send$ = $((text: string) => {
-      const body = text.trim();
-      if (!body) return false;
-      const now = Date.now();
-      const state = feed.value.kind === "ok" ? feed.value.state : null;
-      notes.value = [
-        ...notes.value,
-        {
-          id: `o-${now}`,
-          author: OWNER,
-          body,
-          createdAt: new Date(now).toISOString(),
-          mine: true,
-        },
-        {
-          id: `a-${now}`,
-          author: ROVER_PERSON,
-          body: answer(body, state),
-          createdAt: new Date(now + 1).toISOString(),
-          mine: false,
-        },
-      ];
-    });
+  const send$ = $((text: string) => {
+    const body = text.trim();
+    if (!body) return false;
+    const now = Date.now();
+    const state = feed.value.kind === "ok" ? feed.value.state : null;
+    panel.chat = [
+      ...panel.chat,
+      {
+        id: `o-${now}`,
+        author: OWNER,
+        body,
+        createdAt: new Date(now).toISOString(),
+        mine: true,
+      },
+      {
+        id: `a-${now}`,
+        author: ROVER_PERSON,
+        body: answer(body, state),
+        createdAt: new Date(now + 1).toISOString(),
+        mine: false,
+      },
+    ];
+  });
 
-    return (
-      <div class="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-3">
-        <MessageList
-          class="min-h-0 overflow-y-auto"
-          messages={messages.value}
-          label="Chat with the rover"
-          density="compact"
-        />
+  return (
+    <div class="grid content-start gap-3">
+      {messages.value.length === 0 && (
+        <p class="text-body-medium text-on-surface-variant m-0">
+          Ask how the rover is doing: status, where it is, battery, GPS.
+        </p>
+      )}
+      <MessageList
+        messages={messages.value}
+        label="Chat with the rover"
+        density="compact"
+      />
+      <div class="sticky bottom-0 bg-(--field-bg) py-2">
         <MessageComposer
           onSend$={send$}
           placeholder="Ask the rover (status, where, battery)"
           hint="Answers only: commands are the buttons."
         />
       </div>
-    );
-  },
-);
+    </div>
+  );
+});

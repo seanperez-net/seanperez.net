@@ -18,12 +18,12 @@ import {
   type LayoutCompanion,
   type LayoutRailItem,
 } from "@seanperez/ui";
-import type { ChatMessage } from "@seanperez/chat";
 import { ChatPanel } from "../components/chat-panel";
 import { CameraPanel, MapPanel } from "../components/companion-panels";
 import { RoverPanel } from "../components/rover-panel";
 import { accessUser } from "../rover/access-user.server";
 import { loadCameras } from "../rover/cameras.server";
+import { usePanelProvider } from "../rover/panel-context";
 import { useRoverProvider } from "../rover/rover-context";
 
 /**
@@ -68,15 +68,15 @@ const ROVER_PANEL = {
   label: "Rover",
   icon: "smart_toy",
 } satisfies LayoutCompanion;
-const MAP_PANEL = {
-  id: "map",
-  label: "Map",
-  icon: "explore",
-} satisfies LayoutCompanion;
 const CHAT_PANEL = {
   id: "chat",
   label: "Chat",
   icon: "chat",
+} satisfies LayoutCompanion;
+const MAP_PANEL = {
+  id: "map",
+  label: "Map",
+  icon: "explore",
 } satisfies LayoutCompanion;
 const CAMERA_PANEL = {
   id: "camera",
@@ -86,6 +86,8 @@ const CAMERA_PANEL = {
 
 export default component$(() => {
   useRoverProvider();
+  // The workspace's bottom panel (size, tab, chat), kept across pages (`components/workspace.tsx`).
+  usePanelProvider();
   const user = useAccessUser();
   const loc = useLocation();
   // The rail destination the page is in (a camera's page sits under Cameras), read in a
@@ -100,8 +102,6 @@ export default component$(() => {
   const supportExpanded = useSignal(true);
   const activeCompanion = useSignal<string>(ROVER_PANEL.id);
   const roverCam = useRoverCamera();
-  // The Chat panel's lines for this tab (kept here so switching panels does not lose them).
-  const chatNotes = useSignal<ChatMessage[]>([]);
   // Each route gets the panels it does not already show (as apps/web's companions by route).
   const companions = useComputed$<LayoutCompanion[]>(() => {
     const path = loc.url.pathname;
@@ -158,9 +158,7 @@ export default component$(() => {
           {/* The pane's ONE body element (layout.md). */}
           <div>
             {activeCompanion.value === ROVER_PANEL.id && <RoverPanel />}
-            {activeCompanion.value === CHAT_PANEL.id && (
-              <ChatPanel notes={chatNotes} />
-            )}
+            {activeCompanion.value === CHAT_PANEL.id && <ChatPanel />}
             {activeCompanion.value === MAP_PANEL.id && <MapPanel />}
             {activeCompanion.value === CAMERA_PANEL.id && roverCam.value && (
               <CameraPanel

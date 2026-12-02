@@ -1,3 +1,4 @@
+import { Workspace } from "../../../components/workspace";
 import { component$, useComputed$ } from "@qwik.dev/core";
 import { useLocation, type DocumentHead } from "@qwik.dev/router";
 import { EmptyState, Layout } from "@seanperez/ui";
@@ -24,23 +25,25 @@ export default component$(() => {
         backLabel="All cameras"
         fullscreen
       />
-      {cam.value ? (
-        <CameraView name={cam.value.name} label={cam.value.label} fill />
-      ) : (
-        <div class="grid place-items-center">
-          <EmptyState
-            icon="videocam"
-            headline={
-              cameras.value === null ? "Jetson offline" : "No such camera"
-            }
-            description={
-              cameras.value === null
-                ? "Reload to try again."
-                : "It is not in devices.yaml on the Jetson."
-            }
-          />
-        </div>
-      )}
+      <Workspace>
+        {cam.value ? (
+          <CameraView name={cam.value.name} label={cam.value.label} fill />
+        ) : (
+          <div class="grid size-full place-items-center">
+            <EmptyState
+              icon="videocam"
+              headline={
+                cameras.value === null ? "Jetson offline" : "No such camera"
+              }
+              description={
+                cameras.value === null
+                  ? "Reload to try again."
+                  : "It is not in devices.yaml on the Jetson."
+              }
+            />
+          </div>
+        )}
+      </Workspace>
     </Layout.Pane>
   );
 });

@@ -1,3 +1,4 @@
+import { Workspace } from "../../components/workspace";
 import { component$, useComputed$ } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { Layout } from "@seanperez/ui";
@@ -44,21 +45,22 @@ export default component$(() => {
         subtitle={subtitle.value}
         fullscreen
       />
-      <div class="relative bg-black">
-        {cam.value ? (
-          <CameraView name={cam.value.name} label={cam.value.label} fill />
-        ) : (
-          <p class="text-body-medium absolute inset-0 m-0 grid place-items-center text-white">
-            No camera on the rover in devices.yaml.
-          </p>
-        )}
-        {/* Above the phone's bottom tap dead zone (Safari's toolbar, the home indicator):
-            `--safe-tap-bottom`, packages/ui global.css. Matters in full screen, where the video
-            reaches the screen's bottom edge. */}
-        <div class="absolute inset-x-3 bottom-[max(--spacing(3),var(--safe-tap-bottom))]">
-          <DrivePad blocked={blocked} maxSpeed={maxSpeed} />
+      <Workspace>
+        <div class="relative size-full bg-black">
+          {cam.value ? (
+            <CameraView name={cam.value.name} label={cam.value.label} fill />
+          ) : (
+            <p class="text-body-medium absolute inset-0 m-0 grid place-items-center text-white">
+              No camera on the rover in devices.yaml.
+            </p>
+          )}
+          {/* The pad sits above the workspace panel's tab row, which clears the phone's bottom tap
+              dead zone itself (`--safe-tap-bottom`, components/workspace.tsx). */}
+          <div class="absolute inset-x-3 bottom-3">
+            <DrivePad blocked={blocked} maxSpeed={maxSpeed} />
+          </div>
         </div>
-      </div>
+      </Workspace>
     </Layout.Pane>
   );
 });
