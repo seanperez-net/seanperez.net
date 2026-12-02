@@ -34,9 +34,27 @@ test("landscape phone: the rail scrolls and the side panel is a sheet", async ({
       body: body ? body.scrollHeight > body.clientHeight : false,
     };
   });
-  expect(sizes).toEqual({ rail: false, body: true });
+  // Since 2026-12-01 the rail holds no FAB, so at 390px every destination fits.
+  expect(sizes).toEqual({ rail: false, body: false });
   const toggle = rail.getByRole("button", { name: "Swap light and dark" });
   await expect(toggle).toBeInViewport({ ratio: 1 });
+  // A shorter landscape phone (iPhone 17 Pro, 352px): the destinations scroll, the rail does not.
+  await page.setViewportSize({ width: 844, height: 352 });
+  await expect
+    .poll(() =>
+      rail.evaluate((el) => {
+        const body = [...el.querySelectorAll<HTMLElement>("div")].find(
+          (div) => getComputedStyle(div).overflowY === "auto",
+        );
+        return {
+          rail: el.scrollHeight > el.clientHeight,
+          body: body ? body.scrollHeight > body.clientHeight : false,
+        };
+      }),
+    )
+    .toEqual({ rail: false, body: true });
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 844, height: 390 });
 
   // The primary pane keeps its room (it was ~90px beside the docked drawer and the side panel).
   const main = await page.locator("main").boundingBox();

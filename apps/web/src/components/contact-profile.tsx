@@ -139,7 +139,7 @@ export const ContactProfile = component$<ContactProfileProps>(
           id="contact-profile"
           source={`From ${profile.name}'s profile. It can't be edited here.`}
         >
-          <OwnerProfileSections profile={profile} presence={presence} />
+          <OwnerProfileSections profile={profile} />
         </ProfileCard>
       </ContactPerson>
     );

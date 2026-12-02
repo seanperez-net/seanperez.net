@@ -61,6 +61,7 @@ import {
   CONTACT_LABELS,
   IMPORTED_LABEL_ID,
   contactsListHref,
+  PRESENCE_WORDS,
 } from "../content/contacts";
 import { ContactEditForm } from "./contact-editor";
 import {
@@ -599,6 +600,9 @@ export const ContactPerson = component$<ContactPersonProps>(
               {note && (
                 <p class="text-body-medium text-on-surface-variant">{note}</p>
               )}
+              {/* Availability is the avatar's ring (owner 2026-12-01); its word for screen
+                  readers, as the avatar is decorative. */}
+              {presence && <p class="sr-only">{PRESENCE_WORDS[presence]}</p>}
             </div>
             {/* The badge's file picker (no component picks a file without a dropzone). */}
             <input
@@ -721,15 +725,19 @@ export const ContactPerson = component$<ContactPersonProps>(
               busy={saving}
             />
           ) : (
-            // Google's card widths (measured 2026-11-25, `.claude/notes/e-store-contacts-update-
-            // 2026-11-25.md`): full width in a narrow pane; from 576px of pane the cards stack
-            // at 520 (Google's 1000px window); from 896 (= 520 + 16 + 360) two columns, 520 and
-            // 360. Container queries: the supporting pane narrows the article, not the window.
-            <div class="grid content-start gap-4 @xl:grid-cols-[520px] @4xl:grid-cols-[520px_360px]">
+            // One column in a narrow pane; from 768px of pane (`@3xl`) two: the first takes the
+            // room, the second up to 360 (Google's measured width, 2026-11-25). Owner 2026-12-01:
+            // "auto the panes depending on the size" (were fixed 520 / 360 tracks). Container
+            // queries: the supporting pane narrows the article, not the window.
+            <div class="grid content-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
               <div class="grid min-w-0 content-start gap-4">
                 {/* The PROFILE first (owner, 2026-11-25: "the profile should always be on the
                     top"), above the visitor's own Contact details. */}
                 <Slot />
+              </div>
+              {/* The second column: Contact details (owner 2026-12-01: "the email and contacts can
+                  be there also"), recent interactions, History. One column: after the Profile. */}
+              <div class="grid min-w-0 content-start gap-4">
                 {(record.emails.length > 0 ||
                   record.phones.length > 0 ||
                   !!record.notes ||
@@ -798,9 +806,6 @@ export const ContactPerson = component$<ContactPersonProps>(
                     </List.Root>
                   </SectionCard>
                 )}
-              </div>
-              {/* Google's second column: recent interactions, History. */}
-              <div class="grid min-w-0 content-start gap-4">
                 <Slot name="aside" />
                 {accountId && (
                   <RecentInteractions accountId={accountId} rowKey={rowKey} />

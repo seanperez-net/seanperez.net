@@ -133,10 +133,7 @@ export const LocalContactProfile = component$<{
           id="contact-profile"
           source={`From ${linked.profile.name}'s profile. It can't be edited here.`}
         >
-          <OwnerProfileSections
-            profile={linked.profile}
-            presence={linked.presence}
-          />
+          <OwnerProfileSections profile={linked.profile} />
         </ProfileCard>
       )}
     </ContactPerson>

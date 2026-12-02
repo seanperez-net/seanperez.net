@@ -38,6 +38,15 @@ export type LayoutDrawerItem = {
    */
   action?: { href: string; label: string; icon: IconName };
   icon?: IconName;
+  /**
+   * A top-level section's CREATE action (NEW 2026-12-01, owner, after a RULE 3 panel; not in
+   * e-store): an extended FAB under the section's title in the floating / docked card, as the
+   * web apps' "Compose" (Gmail), "Create contact" (Contacts) and "New chat" (Chat) at the top of
+   * their sidebar (Google Help, read 2026-12-01). Never on the rail: a FAB on some destinations
+   * only moved every destination. With `href` a link; without, a button that calls
+   * `Layout.Drawer onCreate$` with the section's `href`. Below 600px the app's own pane FAB.
+   */
+  create?: { label: string; icon: IconName; href?: string };
   /** A link to another site: it gets `rel="external"`. */
   external?: boolean;
   /** When the row's `Link` prefetches the destination's bundles. Default: the router's (`"visible"`). */

@@ -1,7 +1,5 @@
 import { Slot, component$ } from "@qwik.dev/core";
-import { AvatarPresenceGlyph, Card, List } from "@seanperez/ui";
-import type { AvatarPresence } from "@seanperez/ui";
-import { PRESENCE_WORDS } from "../content/contacts";
+import { Card, List } from "@seanperez/ui";
 import { PROFILE_CONTENT } from "../content/profile-content";
 import {
   linkDetail,
@@ -155,33 +153,21 @@ export const SectionGroups = component$<{ sections: PublicProfileSection[] }>(
  */
 export const OwnerProfileSections = component$<{
   profile: Profile;
-  presence?: AvatarPresence;
-}>(({ profile, presence }) => (
+}>(({ profile }) => (
   <>
-    {(presence || profile.location) && (
-      <List.Root
-        padding="none"
-        density="compact"
-        aria-label="Status and location"
-      >
-        {presence && (
-          <List.Item
-            start={<AvatarPresenceGlyph presence={presence} />}
-            headline={PRESENCE_WORDS[presence]}
-            supportingText="Availability"
-          />
-        )}
-        {profile.location && (
-          <List.Item
-            // The Maps app searches the place (`?q=`, `map-url.ts`): an in-site link.
-            href={`/maps/?q=${encodeURIComponent(profile.location)}`}
-            // Not on sight: the Maps route carries MapLibre (perf audit, 2026-11-24).
-            prefetchBundles="intent"
-            startIcon="location_on"
-            headline={profile.location}
-            supportingText="Show on map"
-          />
-        )}
+    {/* Availability is the avatar's ring on the person page (owner 2026-12-01: "the
+        availablity can just be on the avatar"), no longer a row here. */}
+    {profile.location && (
+      <List.Root padding="none" density="compact" aria-label="Location">
+        <List.Item
+          // The Maps app searches the place (`?q=`, `map-url.ts`): an in-site link.
+          href={`/maps/?q=${encodeURIComponent(profile.location)}`}
+          // Not on sight: the Maps route carries MapLibre (perf audit, 2026-11-24).
+          prefetchBundles="intent"
+          startIcon="location_on"
+          headline={profile.location}
+          supportingText="Show on map"
+        />
       </List.Root>
     )}
     {profile.bio && (

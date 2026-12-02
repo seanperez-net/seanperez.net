@@ -88,7 +88,10 @@ min-w-0 overflow-hidden`; its comment: a tinted docked slab was rejected by the 
   too (classes undo the popover box), so the show / hide task never waits on the attribute;
   `onMouseLeave$`, `onFocusOut$`, `onClick$`, `document:onKeyDown$` given to `Layout.Rail` /
   `Layout.Drawer` run beside ours (arrays) instead of being replaced; `drawerType` follows its
-  prop; following a link in the floating card closes it; no `aria-label` on the `<aside>`s (their
+  prop; following a link in the floating card closes it, and its rows stay MOUNTED after it closes
+  (2026-12-01: unmounting them on that click detached the link before the router's queued `Link`
+  handler ran, which Qwik then skips, so the link did nothing in Chrome; e2e
+  `m3-headers-drawer.spec.ts` "floating drawer card", project `chromium`); no `aria-label` on the `<aside>`s (their
   `<nav>` is the named landmark); the app bar menu button sets `aria-controls` only when a modal
   drawer exists. Left as is: keyboard reach of the floating card is DOM order (after the rail's
   footer); the disabled rail button shows no tooltip (native `disabled` gets no pointer events). Opening the compact sheet focuses a control the open panel marks `data-autofocus` (a form's first field), else the selected tab, else the close button (2026-11-24, NEW). The icon-only companion rail buttons, its hide / show tab and the compact sheet opener use the M3 plain tooltip (`data-tooltip`, the `TooltipProvider` in Root), not a native `title` (2026-11-24); the compact sheet's tabs show their labels, so they have none.
@@ -330,6 +333,19 @@ scrollbars". Until then the section's name was the first row of the scrolling li
   clipped at its edge, thumb starting at it; floating Contacts card hovered from Home; docked
   Messages in a 1000px iframe; compact modal in a 390px iframe (bar 0-64, list from 64, track
   margin 0). Light theme not checked (no colour changed).
+
+## The drawer's create action (2026-12-01, NEW, not in e-store)
+
+The site no longer puts a FAB on the rail (owner, after a RULE 3 panel): a FAB on only some
+destinations moved every rail destination by about 80px between apps, and a landscape phone's
+rail has no room for one. A top-level `LayoutDrawerItem` takes `create: { label, icon, href? }`:
+an extended `FAB` under the section's title in the floating / docked card, outside the scroller
+(Google's web apps put "Compose" / "Create contact" / "New chat" at the top of their sidebar).
+With `href` it is a link; without, it calls `Layout.Drawer onCreate$(sectionHref)`. The list
+pane's FAB (`Layout.ListDetail fab`) now sits in the list pane's own lower end corner and shows
+below 600px and, from 600px, whenever the drawer is NOT docked (`layout.css` "Pane FAB": closed,
+floating, or forced to float, `data-nav-effective`). Never both on screen. `Layout.Rail fab`
+still exists in the library; the site does not use it.
 
 ## The rail's FAB (2026-11-24, ported from e-store)
 
@@ -963,3 +979,13 @@ M3 app bar tokens (material-web v0_192 `top-app-bar-small`): `container-color` `
 scroll-driven animation over the pane's first 4px, `pane-header-bleed`). Checked in Chrome on
 `/contacts/sean-perez/`: rest rgb(17,19,24) = surface, scrolled rgb(29,32,36) = the app bar's
 surface-container, back to surface at the top.
+
+2026-12-01 (owner: "its not the full width"): the header ends at the pane's scrollbar, so the pane
+paints the same colour as a header-tall band behind it (`--pane-header-band`, a registered
+`<color>` animated on the pane's own `scroll(self)` timeline; a scroll container's background
+stays put). e-store's pane header does not change colour at all (`pane-header.tsx`: flat
+`bg-surface`); ours follows M3's `on-scroll-container-color`.
+
+Also 2026-12-01: `--layout-pane-rulers-body` is registered `inherits: false`. A list-detail's bleed
+`<main>` sets it to `minmax(0, 1fr)` and its panes inherited it, so a tall detail overflowed its
+body row and lost the bottom inset.

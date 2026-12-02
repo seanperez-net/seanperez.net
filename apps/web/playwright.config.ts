@@ -40,6 +40,16 @@ export default defineConfig({
       },
     },
     { name: "iphone", use: { ...devices["iPhone 17 Pro"] } },
+    // Chrome-only races (2026-12-01): only tests tagged `@chromium` (the floating drawer card's
+    // link click, which WebKit does not reproduce). Chrome stays checked by hand otherwise.
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 },
+      },
+      grep: /@chromium/,
+    },
   ],
   webServer: [
     {

@@ -19,7 +19,7 @@ import type {
   LayoutDrawerItem,
 } from "@seanperez/ui";
 import { useMyAppsProvider } from "../apps/use-my-apps";
-import { AppActionFab, appActionFor } from "../components/app-action";
+import { AppDrawer, drawerCreate } from "../components/app-action";
 import { ContactMeMenu } from "../components/contact-me-menu";
 import {
   CONTACT_COMPANION_ID,
@@ -288,15 +288,20 @@ export default component$(() => {
       ),
     };
     return (layout.railItems ?? []).map((item) =>
-      groups[item.href] ? { ...item, items: groups[item.href] } : item,
+      groups[item.href]
+        ? {
+            ...item,
+            items: groups[item.href],
+            // From 600px the app's create action tops its drawer (`app-action.tsx`).
+            create: drawerCreate(item.href),
+          }
+        : item,
     );
   });
   // Docked from the first load (Google Chat's nav is always beside the conversation); the rail's
   // menu button undocks it into e-store's floating card. Only Messages has a section, so this
   // choice only shows there; elsewhere the button is disabled and hover floats the card.
   const drawerDocked = useSignal(true);
-  // The route's key action (`components/app-action.tsx`): the rail's FAB from 600px.
-  const action = useComputed$(() => appActionFor(loc.url.pathname));
   const companions = useComputed$<LayoutCompanion[]>(() => [
     ...(loc.url.pathname.startsWith("/maps") ? MAPS_COMPANIONS : []),
     // A conversation's details (2026-11-24, Google Chat's members panel): on `/messages/<id>/`.
@@ -386,14 +391,12 @@ export default component$(() => {
         bind:supportExpanded={supportExpanded}
         bind:activeCompanion={activeCompanion}
       >
-        <Layout.Rail
-          fab={
-            action.value ? <AppActionFab action={action.value} /> : undefined
-          }
-        />
+        {/* No FAB on the rail (owner 2026-12-01): the create action tops the app's drawer from
+          600px (`drawerCreate`) and is the list pane's FAB otherwise, so the rail never moves. */}
+        <Layout.Rail />
         {/* From 600px the floating / docked drawer on routes with drawer items (Messages); below
           600px the modal drawer with every destination. */}
-        <Layout.Drawer />
+        <AppDrawer />
         <Layout.AppBar>
           {/* The site-wide search on every route, Maps too (owner, 2026-11-24): the app bar's
             `pane` column. Maps keeps its own place search in its Search companion. */}

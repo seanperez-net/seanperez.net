@@ -168,6 +168,25 @@ test("Messages drawer: subheads, not dropdowns", { tag: "@dev" }, async ({ page,
   ).toBeVisible();
 });
 
+// 2026-12-01 (owner: the hover card "doesnt open the links"; RULE 3 panel): the card's click
+// close unmounted its rows before the router's queued Link handler ran, and Qwik skips a handler
+// whose element is gone, so a click on a card link did nothing. The rows now stay mounted.
+test("floating drawer card: a click on its link navigates", { tag: "@chromium" }, async ({ page, isMobile }) => {
+  test.skip(isMobile, "the floating card is from 600px, with a pointer");
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/messages/sean-perez/");
+  const rail = page.locator("#layout-rail");
+  // Undock: the card then floats on hover.
+  await rail.locator("button[aria-expanded='true']").first().click();
+  await rail.getByRole("link", { name: "Messages" }).hover();
+  const drawer = page.locator("#layout-drawer");
+  const home = drawer.getByRole("group", { name: "Shortcuts" }).getByRole("link", { name: "Home" });
+  await expect(home).toBeVisible();
+  await home.hover();
+  await home.click();
+  await expect(page).toHaveURL(/\/messages\/$/);
+});
+
 test("phone browser tab: buttons stay 56px clear of the bottom edge, text may sit lower", async ({
   page,
   isMobile,
@@ -195,4 +214,58 @@ test("phone browser tab: buttons stay 56px clear of the bottom edge, text may si
   expect(await gap(info)).toBeGreaterThanOrEqual(56);
   const credits = page.locator(".maplibregl-ctrl-attrib");
   expect(await gap(credits)).toBeLessThan(await gap(info));
+});
+
+// Owner 2026-12-01 (after a RULE 3 panel): no FAB on the rail; from 600px the app's create action
+// tops its drawer while docked, and the list pane's FAB takes over when the drawer is not docked.
+// Never both on screen.
+test("create action: in the docked drawer, the pane's FAB when undocked, never on the rail", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the docked drawer is from 600px");
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/contacts/");
+  const drawerCreate = page.locator("#layout-drawer").getByRole("link", { name: "Create contact" });
+  const paneCreate = page.locator("main").getByRole("link", { name: "Create contact" });
+  await expect(drawerCreate).toBeVisible();
+  await expect(paneCreate).toBeHidden();
+  await expect(page.locator("#layout-rail").getByRole("link", { name: "Create contact" })).toHaveCount(0);
+  // Every destination keeps its place: the rail holds no create action on any app.
+  const top = async () => (await page.locator("#layout-rail").getByRole("link", { name: "Home" }).boundingBox())!.y;
+  const contactsTop = await top();
+  await page.goto("/maps/");
+  expect(await top()).toBe(contactsTop);
+  await page.goto("/contacts/");
+  await page.locator("#layout-rail button[aria-expanded='true']").click();
+  await expect(paneCreate).toBeVisible();
+  await expect(drawerCreate).toBeHidden();
+  await paneCreate.click();
+  await expect(page).toHaveURL(/\/contacts\/new\/$/);
+});
+
+// Owner 2026-12-01: a list-detail's detail pane keeps its bottom inset under tall content (the
+// bleed `<main>`'s body row leaked into it), and the scrolled header colour runs the full width.
+test("detail pane: bottom inset under tall content; scrolled header band behind the scrollbar", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "two panes from 600px");
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/contacts/sean-perez/");
+  const article = page.locator("main article").first();
+  await expect(article).toBeVisible();
+  const m = await article.evaluate(async (a) => {
+    let sc = a.parentElement!;
+    while (getComputedStyle(sc).overflowY !== "auto") sc = sc.parentElement!;
+    sc.scrollTop = sc.scrollHeight;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return {
+      gap: sc.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom,
+      band: getComputedStyle(sc).getPropertyValue("--pane-header-band").trim(),
+      header: getComputedStyle(sc.querySelector(".pane-header-bleed")!).backgroundColor,
+    };
+  });
+  expect(m.gap).toBeGreaterThanOrEqual(16);
+  expect(m.band).toBe(m.header);
 });

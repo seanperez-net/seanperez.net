@@ -21,6 +21,7 @@ import { freshJsx } from "../../utils/jsx-prop";
 import { Icon } from "../icon";
 import type { IconName } from "../icon";
 import { FullscreenButton } from "../fullscreen-button";
+import { FAB } from "../fab";
 import { IconButton } from "../icon-button";
 import { Modal } from "../modal";
 import { NavigationRail } from "../navigation-rail";
@@ -305,6 +306,9 @@ export const layoutVariants = tv({
       "text-on-surface-variant",
     ],
     drawerHeaderTitle: ["min-w-0", "truncate"],
+    // The section's create action (`LayoutDrawerItem.create`) under its title, on the rows'
+    // inset (Google's web apps put it at the top of their sidebar). Fixed, as the header.
+    drawerCreate: ["px-(--layout-drawer-inset)", "pb-3"],
     // The modal navigation drawer (below 600px only): a `Modal` on the start edge. Its bar's
     // inset puts the close button exactly where the app bar's menu button that opened it is.
     drawerModal: [
@@ -418,6 +422,9 @@ export const layoutVariants = tv({
       "bg-surface",
       "rounded-(--layout-pane-radius)",
       "@max-[43rem]/list-detail:group-data-[view=detail]/ld:hidden",
+      // Shares its cell with the pane FAB (`listDetailFab`).
+      "col-start-1",
+      "row-start-1",
     ],
     detailPane: [
       "layout-pane-rulers",
@@ -433,12 +440,19 @@ export const layoutVariants = tv({
     // 16px from the end and bottom edges (M3 FAB on compact; until 2026-11-29 it sat 72px up, over
     // the side-sheet tab that is now an app bar action), above the home indicator when the pane
     // meets the screen's bottom edge (`--layout-pane-safe-bottom`). Below 600px, list view only.
+    // 2026-12-01: in the LIST PANE's own cell (its lower end corner), not the whole element's, so
+    // with two panes it never sits on the detail pane (its composer). Shown wherever the list
+    // is; from 600px only while the drawer is not docked (`layout.css` "Pane FAB"): the docked
+    // drawer holds the section's create action (`LayoutDrawerItem.create`).
     listDetailFab: [
-      "absolute",
-      "inset-e-4",
-      "bottom-[calc(--spacing(4)+var(--layout-pane-safe-bottom,0px))]",
-      "sm:hidden",
-      "group-data-[view=detail]/ld:hidden",
+      "col-start-1",
+      "row-start-1",
+      "self-end",
+      "justify-self-end",
+      "z-1",
+      "me-4",
+      "mb-[calc(--spacing(4)+var(--layout-pane-safe-bottom,0px))]",
+      "@max-[43rem]/list-detail:group-data-[view=detail]/ld:hidden",
     ],
     paneHeader: ["pane-header-bleed", "bg-surface"],
     paneHeaderRow: [
@@ -1636,6 +1650,11 @@ export type LayoutDrawerProps = Omit<PropsOf<"aside">, "popover"> & {
   closeIcon?: IconName;
   /** The standard drawer's name, and the floating one's when no section is on show. */
   panelLabel?: string;
+  /**
+   * A section's `create` action without an `href` was pressed: the section's `href`. NEW
+   * 2026-12-01 (`LayoutDrawerItem.create`).
+   */
+  onCreate$?: QRL<(sectionHref: string) => void>;
 };
 
 /**
@@ -1657,6 +1676,7 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
     closeLabel = "Close menu",
     closeIcon = "menu_open",
     panelLabel = "Navigation menu",
+    onCreate$,
     class: className,
     onMouseLeave$,
     onFocusOut$,
@@ -1716,9 +1736,23 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
             (item) => hasChildren(item) && item.href === hoveredRailHref.value,
           ),
     );
-    // What the floating card shows: the docked section, else the peeked one.
+    // The last section the card floated, kept after it closes (2026-12-01, RULE 3 panel): the
+    // card's rows stay MOUNTED while it is hidden. Unmounting them closed a card whose link was
+    // just clicked before the router's `Link` had navigated: its click handler is queued (always
+    // async), Qwik skips a handler whose element is no longer connected (`core.mjs`
+    // `runEventHandlerQRL`), and `preventDefault` had already stopped the browser's own
+    // navigation, so nothing happened. A hidden popover is `display: none`: nothing shows or
+    // takes focus.
+    const lastPeek = useSignal<LayoutDrawerItem>();
+    useTask$(({ track }) => {
+      const section = track(() => peekSection.value);
+      if (section) lastPeek.value = section;
+    });
+    // What the floating card shows: the docked section, else the peeked one, else the last one.
     const shownSection = useComputed$(() =>
-      inTrack.value ? trackSection.value : peekSection.value,
+      inTrack.value
+        ? trackSection.value
+        : (peekSection.value ?? lastPeek.value),
     );
     const modalTitle = useComputed$(
       () => header ?? layout.config.value.drawerTitle ?? "Menu",
@@ -1907,6 +1941,29 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
                       {shownSection.value.label}
                     </span>
                   </div>
+                  {shownSection.value.create && (
+                    <div
+                      class={styles.drawerCreate()}
+                      data-qds-drawer-create=""
+                    >
+                      {shownSection.value.create.href ? (
+                        <FAB
+                          type="link"
+                          href={shownSection.value.create.href}
+                          icon={shownSection.value.create.icon}
+                          label={shownSection.value.create.label}
+                        />
+                      ) : (
+                        <FAB
+                          icon={shownSection.value.create.icon}
+                          label={shownSection.value.create.label}
+                          onClick$={() =>
+                            onCreate$?.(shownSection.value?.href ?? "")
+                          }
+                        />
+                      )}
+                    </div>
+                  )}
                   <div
                     class={[styles.drawerBody(), styles.drawerCardBody()]}
                     data-roving="vertical"

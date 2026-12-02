@@ -1,6 +1,6 @@
 import { $, component$ } from "@qwik.dev/core";
-import { FAB, useSnackbar } from "@seanperez/ui";
-import type { IconName } from "@seanperez/ui";
+import { FAB, Layout, useSnackbar } from "@seanperez/ui";
+import type { IconName, LayoutDrawerItem } from "@seanperez/ui";
 import { MESSAGES_NEW_CHAT_NOTICE } from "../content/conversations";
 import { DEMO } from "../demo/demo";
 import { WIP } from "../demo/wip";
@@ -87,6 +87,35 @@ export const AppActionFab = component$<{ action: AppAction }>(({ action }) => {
       aria-label={action.label}
       data-tooltip={action.label}
       onClick$={$(() => showSnackbar$({ message: notice }))}
+    />
+  );
+});
+
+/**
+ * From 600px the app's action is the extended FAB at the top of its drawer section (owner
+ * 2026-12-01, after a RULE 3 panel: Google's web apps put "Compose" / "Create contact" / "New
+ * chat" at the top of their sidebar; a rail FAB on only some apps moved every destination and
+ * overflowed landscape rails). The section's `create`, from the same `appActionFor`.
+ */
+export const drawerCreate = (sectionHref: string): LayoutDrawerItem["create"] => {
+  const action = appActionFor(sectionHref);
+  return action
+    ? { label: action.label, icon: action.icon, href: action.href }
+    : undefined;
+};
+
+/**
+ * `Layout.Drawer`, with the demo snackbar for a create action that has no page yet (New chat).
+ * A component of its own so it is inside the site's `Snackbar.Root` (`routes/layout.tsx`).
+ */
+export const AppDrawer = component$(() => {
+  const { showSnackbar$ } = useSnackbar();
+  return (
+    <Layout.Drawer
+      onCreate$={$((sectionHref: string) => {
+        const notice = appActionFor(sectionHref)?.notice;
+        if (notice) showSnackbar$({ message: notice });
+      })}
     />
   );
 });

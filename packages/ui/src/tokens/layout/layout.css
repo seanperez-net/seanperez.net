@@ -682,6 +682,14 @@
  * overlays. Changed from e-store: the bottom inset is 0 too (e-store's pane has no bottom
  * padding of its own; ours does, which left a strip under the map). Unlayered, so these beat
  * the `layout-pane-rulers` utility and the pane's `overflow-y-auto`. */
+/* Not inherited (2026-12-01): a list-detail's bleed `<main>` sets it, and its two panes (also
+ * `layout-pane-rulers`) inherited it, so a tall detail overflowed its body row and lost its
+ * bottom inset (the last card sat on the pane's edge; owner: "the bubble doesnt sit on the
+ * bottom like that"). Each ruler grid now reads only its own value. */
+@property --layout-pane-rulers-body {
+  syntax: "*";
+  inherits: false;
+}
 .layout-pane-rulers[data-qds-pane-bleed] {
   --layout-pane-rulers-body: minmax(0, 1fr);
   position: relative;
@@ -720,6 +728,29 @@
   --scrollbar-track-margin-start: var(--layout-pane-header);
 }
 
+/* The scrolled header colour runs the pane's FULL width (2026-12-01, owner: "its not the full
+ * width"): the header ends at the scrollbar, so the pane paints the same colour as a header-tall
+ * band behind its own scrollbar, on the same scroll position. A scroll container's own background
+ * does not scroll with its content, so the band stays at the top. */
+@property --pane-header-band {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@supports (animation-timeline: scroll()) {
+  .scrollbar-pane:has(> .pane-header-bleed) {
+    background-image: linear-gradient(
+      var(--pane-header-band),
+      var(--pane-header-band)
+    );
+    background-repeat: no-repeat;
+    background-size: 100% var(--layout-pane-header);
+    animation: pane-header-band-on-scroll linear both;
+    animation-timeline: scroll(self block);
+    animation-range: 0 4px;
+  }
+}
+
 /* ── List-detail (`Layout.ListDetail`, NEW 2026-11-24) ────────────────────────────────────────
  * M3 list-detail is TWO panes with the 24dp spacer between them. As the ONE root of the primary
  * pane (`Layout.Pane bleed`), the `<main>` paints no surface: the list and the detail panes are
@@ -749,9 +780,21 @@
 }
 [data-qds-list-detail][data-panes="one"][data-view="detail"]
   [data-qds-list-pane],
+[data-qds-list-detail][data-panes="one"][data-view="detail"]
+  [data-qds-list-detail-fab],
 [data-qds-list-detail][data-panes="one"][data-view="list"]
   [data-qds-detail-pane] {
   display: none;
+}
+
+/* Pane FAB (2026-12-01, owner after a RULE 3 panel): an app's create action is the list pane's
+ * FAB below 600px; from 600px it is at the top of the drawer (`LayoutDrawerItem.create`), so the
+ * pane's FAB shows only while the drawer is NOT docked (closed, floating, or forced to float for
+ * lack of room: `data-nav-effective`). Never both on screen. */
+@media (width >= 600px) {
+  .layout-scaffold[data-nav]:not([data-nav-effective]) [data-qds-list-detail-fab] {
+    display: none;
+  }
 }
 
 /*
@@ -829,5 +872,10 @@
 @keyframes pane-header-on-scroll {
   to {
     background-color: var(--color-surface-container);
+  }
+}
+@keyframes pane-header-band-on-scroll {
+  to {
+    --pane-header-band: var(--color-surface-container);
   }
 }
