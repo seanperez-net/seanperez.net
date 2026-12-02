@@ -42,6 +42,7 @@ export const useAccessUser = routeLoader$(async (ev) => {
 const RAIL_ITEMS: LayoutRailItem[] = [
   { href: "/map/", label: "Map", icon: "explore" },
   { href: "/cameras/", label: "Cameras", icon: "videocam" },
+  { href: "/drive/", label: "Drive", icon: "directions_car" },
 ];
 
 const ROVER_PANEL = {

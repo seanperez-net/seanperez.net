@@ -33,6 +33,10 @@ export interface RoverState {
   geofence_m: number;
   age_s: number | null;
   commands: boolean;
+  /** Manual driving is on (a driver's frames are arriving at the bridge). */
+  driving: boolean;
+  /** The bridge's drive speed cap, m/s (v = 1 is this). */
+  drive_max_ms: number;
   messages: { t: number; text: string }[];
   /** [lon, lat, speed], one point per 0.3 m moved. */
   track: [number, number, number][];
