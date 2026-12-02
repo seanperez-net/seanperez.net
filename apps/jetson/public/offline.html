@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex" />
+    <title>Offline · Jetson</title>
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: Roboto, system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: light-dark(#f9f9ff, #111318);
+        color: light-dark(#191c20, #e2e2e9);
+      }
+      main {
+        max-width: 28rem;
+        padding: 1.5rem;
+        text-align: center;
+      }
+      img {
+        width: 72px;
+        height: 72px;
+      }
+      h1 {
+        font-size: 1.5rem;
+        font-weight: 400;
+        margin: 1rem 0 0.5rem;
+      }
+      p {
+        margin: 0 0 1.5rem;
+        line-height: 1.5;
+        color: light-dark(#44474e, #c4c6d0);
+      }
+      a {
+        display: inline-block;
+        padding: 0.625rem 1.5rem;
+        border-radius: 999px;
+        background: light-dark(#415f91, #aac7ff);
+        color: light-dark(#fff, #0a305f);
+        text-decoration: none;
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Served by the service worker when a page cannot load (routes/service-worker.ts). Static:
+         no rover data is ever stored on the device. -->
+    <main>
+      <img src="/icons/icon.svg" alt="" />
+      <h1>No connection</h1>
+      <p>
+        This device cannot reach jetson.seanperez.net. The rover keeps running
+        its own mission and safety rules (it never depends on this page). The
+        page comes back when the network does.
+      </p>
+      <a href="/map/">Try again</a>
+    </main>
+    <script>
+      // Back to the map as soon as the device is online again.
+      addEventListener("online", () => location.replace("/map/"));
+    </script>
+  </body>
+</html>

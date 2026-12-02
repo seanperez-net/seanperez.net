@@ -1,9 +1,56 @@
 {
   "$schema": "https://json.schemastore.org/web-manifest-combined.json",
-  "name": "seanperez.net jetson",
+  "id": "/",
+  "name": "Jetson: rover and cameras",
   "short_name": "Jetson",
-  "start_url": ".",
+  "description": "The owner's private pages for the Jetson at home: the rover, its map and the cameras.",
+  "start_url": "/map/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#fff",
-  "description": "The owner's pages for the Jetson at home: the rover."
+  "orientation": "any",
+  "background_color": "#f9f9ff",
+  "theme_color": "#415f91",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Map",
+      "url": "/map/",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Cameras",
+      "url": "/cameras/",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Drive",
+      "url": "/drive/",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
 }
