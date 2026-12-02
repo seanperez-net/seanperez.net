@@ -2,14 +2,13 @@ import { component$, useComputed$ } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { EmptyState, Layout } from "@seanperez/ui";
 import { RoverMap } from "../../components/rover-map";
-import { useRover } from "../../rover/rover-context";
+import { metres, useRover } from "../../rover/rover-context";
 
 /**
- * The map (2026-12-02, was `/rover/`), built like apps/web's Maps: the map fills the primary pane (`bleed`);
- * status, the safe commands and the robot's messages are the Rover panel in the supporting pane
- * (`routes/layout.tsx`, `components/rover-panel.tsx`). Its title is in the page's heading for
- * screen readers; the pane has no visible header (as Maps). Spec: repo `rover`,
- * `docs/specs/cloud-dashboard.md`.
+ * The map (2026-12-02): a bleed pane (layout.md "bleed") with its `Layout.PaneHeader` in the
+ * title row of the pane's ruler grid and ONE body, the map, filling the body row edge to edge.
+ * The header's full screen takes the scaffold (the Rover panel stays beside it). Status, the safe
+ * commands and messages are the Rover companion (`routes/layout.tsx`).
  */
 export default component$(() => {
   const { feed, target } = useRover();
@@ -21,13 +20,27 @@ export default component$(() => {
   const pickable = useComputed$(
     () => !!data.value?.commands && !!data.value.armed,
   );
+  // From the robot's own data: its mode and how far it is from the home IT reports.
+  const subtitle = useComputed$(() => {
+    const s = data.value;
+    if (feed.value.kind === "loading") return "Connecting…";
+    if (!s) return "Rover offline";
+    const far =
+      s.home && s.lat != null && s.lon != null
+        ? ` · ${metres([s.home.lon, s.home.lat], [s.lon, s.lat]).toFixed(0)} m from home`
+        : "";
+    return `Rover ${s.mode ?? "–"}${far}`;
+  });
   return (
     <Layout.Pane role="primary" bleed aria-labelledby="map-title">
-      <h2 id="map-title" class="sr-only">
-        Map
-      </h2>
+      <Layout.PaneHeader
+        title="Map"
+        titleId="map-title"
+        subtitle={subtitle.value}
+        fullscreen
+      />
       {feed.value.kind === "offline" || feed.value.kind === "not_configured" ? (
-        <div class="grid h-full place-items-center">
+        <div class="grid place-items-center">
           <EmptyState
             icon="location_off"
             headline="Rover offline"

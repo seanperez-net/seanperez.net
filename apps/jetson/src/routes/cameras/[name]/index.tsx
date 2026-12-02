@@ -5,9 +5,9 @@ import { CameraView } from "../../../components/camera-view";
 import { useCameras } from "../layout";
 
 /**
- * One camera, as large as the pane allows (2026-12-02). The header's `fullscreen` puts the whole
- * pane (header + video) in full screen where the browser allows it (`Layout.PaneHeader`; not on
- * iPhone, where the pane already fills the width). Back goes to the list.
+ * One camera (2026-12-02): a bleed pane, its `Layout.PaneHeader` (back to the list, full screen
+ * of the scaffold where the browser allows it; not on iPhone) and ONE body, the video, filling
+ * the body row edge to edge.
  */
 export default component$(() => {
   const loc = useLocation();
@@ -16,7 +16,7 @@ export default component$(() => {
     () => cameras.value?.find((c) => c.name === loc.params.name) ?? null,
   );
   return (
-    <Layout.Pane role="primary" aria-labelledby="camera-title">
+    <Layout.Pane role="primary" bleed aria-labelledby="camera-title">
       <Layout.PaneHeader
         title={cam.value?.label ?? "Camera"}
         titleId="camera-title"
@@ -25,21 +25,21 @@ export default component$(() => {
         fullscreen
       />
       {cam.value ? (
-        <div class="min-h-0 flex-1">
-          <CameraView name={cam.value.name} label={cam.value.label} fill />
-        </div>
+        <CameraView name={cam.value.name} label={cam.value.label} fill />
       ) : (
-        <EmptyState
-          icon="videocam"
-          headline={
-            cameras.value === null ? "Jetson offline" : "No such camera"
-          }
-          description={
-            cameras.value === null
-              ? "Reload to try again."
-              : "It is not in devices.yaml on the Jetson."
-          }
-        />
+        <div class="grid place-items-center">
+          <EmptyState
+            icon="videocam"
+            headline={
+              cameras.value === null ? "Jetson offline" : "No such camera"
+            }
+            description={
+              cameras.value === null
+                ? "Reload to try again."
+                : "It is not in devices.yaml on the Jetson."
+            }
+          />
+        </div>
       )}
     </Layout.Pane>
   );

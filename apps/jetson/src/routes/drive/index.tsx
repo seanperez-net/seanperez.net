@@ -1,7 +1,7 @@
 import { component$, useComputed$ } from "@qwik.dev/core";
 import { routeLoader$, type DocumentHead } from "@qwik.dev/router";
 import { requireAdmin } from "@seanperez/server/feed/access.server";
-import { FullscreenButton, Layout } from "@seanperez/ui";
+import { Layout } from "@seanperez/ui";
 import { CameraView } from "../../components/camera-view";
 import { DrivePad } from "../../components/drive-pad";
 import { loadCameras } from "../../rover/cameras.server";
@@ -15,13 +15,11 @@ export const useRoverCamera = routeLoader$(async (ev) => {
   return cams?.find((c) => c.vehicle === "rover") ?? null;
 });
 
-const STAGE_ID = "drive-stage";
-
 /**
- * Drive (2026-12-02): the rover's camera filling the pane, with the drive controls over it
- * (`components/drive-pad.tsx`) and a full-screen button for the whole stage (phone in landscape,
- * or a laptop). The override for when the rover's own mission is not what is wanted; the Rover
- * panel's Hold / Return home stay beside it.
+ * Drive (2026-12-02): a bleed pane, its `Layout.PaneHeader` (mode / speed / armed as the
+ * subtitle, full screen of the scaffold) and ONE body: the rover's camera with the drive controls
+ * over it (`components/drive-pad.tsx`). The override for when the rover's own mission is not what
+ * is wanted; the Rover panel's Hold / Return home stay beside it, in full screen too.
  */
 export default component$(() => {
   const cam = useRoverCamera();
@@ -40,12 +38,22 @@ export default component$(() => {
     return null;
   });
   const maxSpeed = useComputed$(() => state.value?.drive_max_ms ?? 1);
+  const subtitle = useComputed$(() =>
+    state.value
+      ? `${state.value.mode ?? "–"} · ${(state.value.speed ?? 0).toFixed(1)} m/s · ${state.value.armed ? "Armed" : "Disarmed"}`
+      : feed.value.kind === "loading"
+        ? "Connecting…"
+        : "Rover offline",
+  );
   return (
     <Layout.Pane role="primary" bleed aria-labelledby="drive-title">
-      <h2 id="drive-title" class="sr-only">
-        Drive
-      </h2>
-      <div id={STAGE_ID} class="relative size-full bg-black">
+      <Layout.PaneHeader
+        title="Drive"
+        titleId="drive-title"
+        subtitle={subtitle.value}
+        fullscreen
+      />
+      <div class="relative bg-black">
         {cam.value ? (
           <CameraView name={cam.value.name} label={cam.value.label} fill />
         ) : (
@@ -53,14 +61,6 @@ export default component$(() => {
             No camera on the rover in devices.yaml.
           </p>
         )}
-        <div class="text-label-large bg-surface-container-highest/90 text-on-surface absolute top-2 right-14 flex gap-3 rounded-sm px-3 py-1">
-          <span>{state.value?.mode ?? "–"}</span>
-          <span>{(state.value?.speed ?? 0).toFixed(1)} m/s</span>
-          <span>{state.value?.armed ? "Armed" : "Disarmed"}</span>
-        </div>
-        <div class="absolute top-1 right-1">
-          <FullscreenButton targetId={STAGE_ID} look="standard" />
-        </div>
         <div class="absolute inset-x-3 bottom-3">
           <DrivePad blocked={blocked} maxSpeed={maxSpeed} />
         </div>

@@ -273,15 +273,16 @@ export const RoverMap = component$<{
     if (map.getSource("rover-robot")) sync(map, d, t);
   });
 
+  // Two elements: MapLibre owns `mount` (it adds its own classes and children, so Qwik must never
+  // re-render that element: a reactive `class` there wiped `maplibregl-map` and the canvas lost
+  // its positioned parent); the wrapper carries what changes (the crosshair while picking).
   return (
     <div
-      ref={mount}
-      class={[
-        "bg-surface-container size-full",
-        pickable.value ? "cursor-crosshair" : "",
-      ]}
+      class={["size-full", pickable.value ? "cursor-crosshair" : ""]}
       role="region"
       aria-label="Rover map: the robot, its trail, home and the geofence"
-    />
+    >
+      <div ref={mount} class="bg-surface-container size-full" />
+    </div>
   );
 });
