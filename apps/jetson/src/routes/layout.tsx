@@ -61,6 +61,7 @@ const RAIL_ITEMS: LayoutRailItem[] = [
   { href: "/map/", label: "Map", icon: "explore" },
   { href: "/cameras/", label: "Cameras", icon: "videocam" },
   { href: "/drive/", label: "Drive", icon: "directions_car" },
+  { href: "/system/", label: "System", icon: "computer" },
 ];
 
 const ROVER_PANEL = {
