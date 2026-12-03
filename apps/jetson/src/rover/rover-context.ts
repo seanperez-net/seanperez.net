@@ -9,15 +9,21 @@ import {
   type Signal,
 } from "@qwik.dev/core";
 import { isBrowser } from "@qwik.dev/core/build";
+import type { NodesMessage } from "./nodes";
 
 /**
- * The rover's live state, ONE poller for the app (2026-12-02): the root layout provides it, the
- * map (primary pane) and the Rover panel (supporting pane) read it. Polls `/rover/state/` (this
- * Worker -> tunnel -> the Jetson's bridge.py) every second while the tab is visible.
+ * The devices' live state, ONE poller for the app (2026-12-02; many devices 2026-12-03): the root
+ * layout provides it; the map and the Devices panel read it. Every second while the tab is visible:
+ * `/rover/nodes/` (every device, `rover/nodes.ts`) and `/rover/state/?vehicle=` (the FOLLOWED
+ * vehicle's full state: track, home, messages). This Worker -> tunnel -> the Jetson's bridge.py.
  */
 
 /** bridge.py's `/api/state`, plus `commands` (this Worker can send them). */
 export interface RoverState {
+  /** The vehicle's node id (devices.yaml name), label and MAVLink system id. */
+  id: string;
+  label: string;
+  sysid: number;
   connected: boolean;
   armed: boolean | null;
   mode: string | null;
@@ -51,6 +57,12 @@ export interface RoverContext {
   feed: Signal<RoverFeed>;
   /** The point picked on the map for "Go to" ([lon, lat]), or null. */
   target: Signal<[number, number] | null>;
+  /** Every device (null until the first answer). */
+  nodes: Signal<NodesMessage | null>;
+  /** The device picked on the map or in the Devices panel (any kind); null = the first vehicle. */
+  selected: Signal<string | null>;
+  /** The vehicle `feed` follows and commands / Drive act on; null = the bridge's first vehicle. */
+  vehicle: Signal<string | null>;
 }
 
 const roverContextId = createContextId<RoverContext>("jetson-rover");
@@ -68,11 +80,31 @@ export function metres(a: [number, number], b: [number, number]) {
 export function useRoverProvider() {
   const feed = useSignal<RoverFeed>({ kind: "loading" });
   const target = useSignal<[number, number] | null>(null);
-  useContextProvider(roverContextId, { feed, target });
+  const nodes = useSignal<NodesMessage | null>(null);
+  const selected = useSignal<string | null>(null);
+  const vehicle = useSignal<string | null>(null);
+  useContextProvider(roverContextId, {
+    feed,
+    target,
+    nodes,
+    selected,
+    vehicle,
+  });
+
+  const pollNodes = $(async () => {
+    const res = await fetch("/rover/nodes/", { cache: "no-store" }).catch(
+      () => null,
+    );
+    if (res?.ok) nodes.value = (await res.json()) as NodesMessage;
+  });
 
   const poll = $(async () => {
     try {
-      const res = await fetch("/rover/state/", { cache: "no-store" });
+      void pollNodes();
+      const q = vehicle.value
+        ? `?vehicle=${encodeURIComponent(vehicle.value)}`
+        : "";
+      const res = await fetch(`/rover/state/${q}`, { cache: "no-store" });
       if (res.ok) {
         feed.value = { kind: "ok", state: (await res.json()) as RoverState };
         return;

@@ -1,6 +1,7 @@
 import type { RequestHandler } from "@qwik.dev/router";
 import { requireAdmin } from "@seanperez/server/feed/access.server";
 import * as v from "valibot";
+import { NODE_ID } from "../../../rover/nodes";
 import { bridgeRequest } from "../../../rover/bridge.server";
 
 /**
@@ -19,6 +20,8 @@ const frameSchema = v.strictObject({
   v: v.pipe(v.number(), v.minValue(-1), v.maxValue(1)),
   w: v.pipe(v.number(), v.minValue(-1), v.maxValue(1)),
   seq: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  /** Which vehicle (a node id); none: the bridge's first vehicle. */
+  vehicle: v.optional(v.pipe(v.string(), v.regex(NODE_ID))),
 });
 
 export const onPost: RequestHandler = async (ev) => {

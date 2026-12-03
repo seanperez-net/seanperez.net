@@ -1,6 +1,7 @@
 import type { RequestHandler } from "@qwik.dev/router";
 import { requireAdmin } from "@seanperez/server/feed/access.server";
 import { bridgeRequest } from "../../../rover/bridge.server";
+import { NODE_ID } from "../../../rover/nodes";
 
 /**
  * The rover's live state (2026-12-02), JSON for `../index.tsx`, which polls it. Read-only: it
@@ -22,7 +23,13 @@ export const onGet: RequestHandler = async (ev) => {
     return;
   }
   try {
-    const res = await fetch(`${bridge.url}/api/state`, {
+    // One vehicle (`?vehicle=<node id>`); none: the bridge's first vehicle.
+    const vehicle = ev.url.searchParams.get("vehicle");
+    const query =
+      vehicle && NODE_ID.test(vehicle)
+        ? `?vehicle=${encodeURIComponent(vehicle)}`
+        : "";
+    const res = await fetch(`${bridge.url}/api/state${query}`, {
       headers: bridge.headers,
       signal: AbortSignal.timeout(3000),
     });

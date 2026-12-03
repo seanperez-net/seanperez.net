@@ -1,6 +1,7 @@
 import type { RequestHandler } from "@qwik.dev/router";
 import { requireAdmin } from "@seanperez/server/feed/access.server";
 import * as v from "valibot";
+import { NODE_ID } from "../../../rover/nodes";
 import { bridgeRequest } from "../../../rover/bridge.server";
 
 /**
@@ -12,11 +13,15 @@ import { bridgeRequest } from "../../../rover/bridge.server";
  * Gated by the root layout (Access) and again here. Same-origin only: a cross-site page could
  * not send this JSON anyway (CORS preflight), and the Origin check makes that explicit.
  */
+/** Which vehicle (a node id from `/rover/nodes/`); none: the bridge's first vehicle. */
+const vehicleId = v.optional(v.pipe(v.string(), v.regex(NODE_ID)));
+
 const commandSchema = v.variant("cmd", [
-  v.strictObject({ cmd: v.literal("hold") }),
-  v.strictObject({ cmd: v.literal("rtl") }),
+  v.strictObject({ cmd: v.literal("hold"), vehicle: vehicleId }),
+  v.strictObject({ cmd: v.literal("rtl"), vehicle: vehicleId }),
   v.strictObject({
     cmd: v.literal("goto"),
+    vehicle: vehicleId,
     lat: v.pipe(v.number(), v.minValue(-90), v.maxValue(90)),
     lon: v.pipe(v.number(), v.minValue(-180), v.maxValue(180)),
   }),

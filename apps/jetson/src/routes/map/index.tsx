@@ -29,7 +29,7 @@ export default component$(() => {
       s.home && s.lat != null && s.lon != null
         ? ` · ${metres([s.home.lon, s.home.lat], [s.lon, s.lat]).toFixed(0)} m from home`
         : "";
-    return `Rover ${s.mode ?? "–"}${far}`;
+    return `${s.label} ${s.mode ?? "–"}${far}`;
   });
   return (
     <Layout.Pane role="primary" bleed aria-labelledby="map-title">
@@ -51,7 +51,7 @@ export default component$(() => {
             />
           </div>
         ) : (
-          <RoverMap data={data} target={target} pickable={pickable} />
+          <RoverMap data={data} target={target} pickable={pickable} devices />
         )}
       </div>
     </Layout.Pane>

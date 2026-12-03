@@ -22,7 +22,7 @@ export const MapPanel = component$(() => {
   return (
     <div class="grid gap-3">
       <div class="aspect-square w-full overflow-hidden rounded-md">
-        <RoverMap data={data} target={target} pickable={pickable} />
+        <RoverMap data={data} target={target} pickable={pickable} devices />
       </div>
       <Button
         type="link"

@@ -47,14 +47,15 @@ export const RoverPanel = component$(() => {
       const res = await fetch("/rover/command/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        // The vehicle this panel shows (the followed one), never "whichever is first".
+        body: JSON.stringify({ ...body, vehicle: state.value?.id }),
       });
       const out = (await res.json().catch(() => ({
         ok: false,
         detail: `Error ${res.status}`,
       }))) as { ok: boolean; detail: string };
       await showSnackbar$({
-        message: out.ok ? `Rover: ${out.detail}` : out.detail,
+        message: `${state.value?.label ?? "Rover"}: ${out.detail}`,
       });
       if (out.ok && body.cmd === "goto") target.value = null;
     } catch {

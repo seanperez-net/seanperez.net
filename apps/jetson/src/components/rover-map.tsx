@@ -1,5 +1,6 @@
 import {
   component$,
+  useComputed$,
   noSerialize,
   useSignal,
   useTask$,
@@ -9,6 +10,8 @@ import {
   type Signal,
 } from "@qwik.dev/core";
 import { isBrowser } from "@qwik.dev/core/build";
+import type { NodesMessage } from "../rover/nodes";
+import { useRover } from "../rover/rover-context";
 import type { GeoJSONSource } from "maplibre-gl";
 import { Map as MapLibreMap, ScaleControl, setWorkerUrl } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -120,6 +123,156 @@ function sync(
   set("rover-robot", points([robot]));
 }
 
+/** A camera's view: a 60° wedge `len` metres long from `at`, facing `deg` (0 = north, clockwise). */
+function wedge(at: Lnglat, deg: number, len = 12): Lnglat[] {
+  const [lon, lat] = at;
+  const k = Math.cos((lat * Math.PI) / 180);
+  const pt = (a: number): Lnglat => {
+    const r = (a * Math.PI) / 180;
+    const d = (len / 6371000) * (180 / Math.PI);
+    return [lon + (d * Math.sin(r)) / k, lat + d * Math.cos(r)];
+  };
+  const ring: Lnglat[] = [at];
+  for (let a = deg - 30; a <= deg + 30; a += 10) ring.push(pt(a));
+  ring.push(at);
+  return ring;
+}
+
+/**
+ * Every OTHER device (docs/devices-as-nodes.md): dots by kind with names, cameras as view cones (a
+ * camera riding on a vehicle is only its cone: the vehicle's dot is already there), other vehicles'
+ * trails. The followed vehicle is the big `rover-robot` dot with its own track.
+ */
+function syncNodes(
+  map: MapLibreMap,
+  msg: NodesMessage | null,
+  followed: string | null,
+  selected: string | null,
+) {
+  const set = (id: string, value: GeoJsonData) =>
+    (map.getSource(id) as GeoJSONSource | undefined)?.setData(value);
+  const list = msg?.nodes ?? [];
+  const vehicles = new Set(
+    list.filter((n) => n.status.type === "vehicle").map((n) => n.id),
+  );
+  set("nodes", {
+    type: "FeatureCollection",
+    features: list
+      .filter(
+        (n) =>
+          n.lngLat &&
+          n.id !== followed &&
+          !(n.kind === "camera" && n.parent && vehicles.has(n.parent)),
+      )
+      .map((n) => ({
+        type: "Feature",
+        properties: {
+          id: n.id,
+          name: n.name,
+          kind: n.kind,
+          online: n.online,
+          selected: n.id === selected,
+        },
+        geometry: { type: "Point", coordinates: n.lngLat! },
+      })),
+  });
+  set("nodes-cones", {
+    type: "FeatureCollection",
+    features: list
+      .filter((n) => n.kind === "camera" && n.lngLat && n.heading != null)
+      .map((n) => ({
+        type: "Feature",
+        properties: { id: n.id, selected: n.id === selected },
+        geometry: {
+          type: "Polygon",
+          coordinates: [wedge(n.lngLat!, n.heading!)],
+        },
+      })),
+  });
+  set("nodes-trails", {
+    type: "FeatureCollection",
+    features: Object.entries(msg?.trails ?? {})
+      .filter(([id, t]) => id !== followed && t.length > 1)
+      .map(([id, t]) => ({
+        type: "Feature",
+        properties: { id },
+        geometry: { type: "LineString", coordinates: t },
+      })),
+  });
+}
+
+/** Layers for every other device, under the followed vehicle's own layers. */
+function addNodeLayers(map: MapLibreMap) {
+  for (const id of ["nodes", "nodes-cones", "nodes-trails"]) {
+    if (!map.getSource(id))
+      map.addSource(id, { type: "geojson", data: points([]) });
+  }
+  const primary = token("--color-primary");
+  const secondary = token("--color-secondary");
+  const tertiary = token("--color-tertiary");
+  const outline = token("--color-outline");
+  const surface = token("--color-surface");
+  const onSurface = token("--color-on-surface");
+  map.addLayer({
+    id: "nodes-trails",
+    type: "line",
+    source: "nodes-trails",
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": secondary, "line-width": 2, "line-opacity": 0.6 },
+  });
+  map.addLayer({
+    id: "nodes-cones",
+    type: "fill",
+    source: "nodes-cones",
+    paint: {
+      "fill-color": tertiary,
+      "fill-opacity": ["case", ["get", "selected"], 0.35, 0.18],
+      "fill-outline-color": tertiary,
+    },
+  });
+  map.addLayer({
+    id: "nodes-dot",
+    type: "circle",
+    source: "nodes",
+    paint: {
+      "circle-radius": ["case", ["get", "selected"], 8, 6],
+      "circle-color": [
+        "case",
+        ["!", ["get", "online"]],
+        outline,
+        [
+          "match",
+          ["get", "kind"],
+          ["rover", "drone", "boat"],
+          secondary,
+          "camera",
+          tertiary,
+          outline,
+        ],
+      ],
+      "circle-stroke-color": ["case", ["get", "selected"], primary, surface],
+      "circle-stroke-width": ["case", ["get", "selected"], 3, 2],
+    },
+  });
+  map.addLayer({
+    id: "nodes-label",
+    type: "symbol",
+    source: "nodes",
+    layout: {
+      "text-field": ["get", "name"],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 12,
+      "text-offset": [0, 1.3],
+      "text-anchor": "top",
+    },
+    paint: {
+      "text-color": onSurface,
+      "text-halo-color": surface,
+      "text-halo-width": 1.5,
+    },
+  });
+}
+
 /** Our sources and layers, added after every style load (a light / dark switch reloads it). */
 function addLayers(map: MapLibreMap) {
   const empty = points([]);
@@ -200,7 +353,13 @@ export const RoverMap = component$<{
   data: ReadonlySignal<RoverMapData | null>;
   target: Signal<Lnglat | null>;
   pickable: ReadonlySignal<boolean>;
-}>(({ data, target, pickable }) => {
+  /** Draw every other device and let a click pick one (the live map); off for a log's track. */
+  devices?: boolean;
+}>(({ data, target, pickable, devices = false }) => {
+  const { nodes, selected, vehicle, feed } = useRover();
+  const followed = useComputed$(() =>
+    feed.value.kind === "ok" ? feed.value.state.id : null,
+  );
   const mount = useSignal<HTMLElement>();
   const mapRef = useSignal<NoSerialize<MapLibreMap>>();
 
@@ -229,12 +388,39 @@ export const RoverMap = component$<{
     });
     map.addControl(new ScaleControl({}), "bottom-right");
     map.on("style.load", () => {
+      if (devices) addNodeLayers(map);
       addLayers(map);
       sync(map, data.value, target.value);
+      if (devices) syncNodes(map, nodes.value, followed.value, selected.value);
     });
+    const pickLayers = ["nodes-dot", "nodes-cones", "rover-robot"];
     map.on("click", (e) => {
-      if (pickable.value) target.value = [e.lngLat.lng, e.lngLat.lat];
+      if (pickable.value) {
+        target.value = [e.lngLat.lng, e.lngLat.lat];
+        return;
+      }
+      if (!devices) return;
+      // A device under the click: select it; a vehicle also becomes the followed one.
+      const hit = map.queryRenderedFeatures(e.point, { layers: pickLayers })[0];
+      if (!hit) return;
+      const id =
+        hit.layer.id === "rover-robot"
+          ? followed.value
+          : (hit.properties.id as string);
+      if (!id) return;
+      selected.value = id;
+      const node = nodes.value?.nodes.find((n) => n.id === id);
+      if (node?.status.type === "vehicle") vehicle.value = id;
     });
+    if (devices)
+      for (const layer of pickLayers) {
+        map.on("mouseenter", layer, () => {
+          if (!pickable.value) map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", layer, () => {
+          map.getCanvas().style.cursor = "";
+        });
+      }
     // Light / dark: the UI library's theme toggles the `dark` class on <html>.
     const observer = new MutationObserver(() => {
       const next = styleUrl();
@@ -273,6 +459,16 @@ export const RoverMap = component$<{
     if (map.getSource("rover-robot")) sync(map, d, t);
   });
 
+  // Every other device, on each poll / selection.
+  useTask$(({ track }) => {
+    const msg = track(() => nodes.value);
+    const f = track(() => followed.value);
+    const sel = track(() => selected.value);
+    const map = track(() => mapRef.value);
+    if (!isBrowser || !map || !devices || !map.getSource("nodes")) return;
+    syncNodes(map, msg, f, sel);
+  });
+
   // Two elements: MapLibre owns `mount` (it adds its own classes and children, so Qwik must never
   // re-render that element: a reactive `class` there wiped `maplibregl-map` and the canvas lost
   // its positioned parent); the wrapper carries what changes (the crosshair while picking).
@@ -280,7 +476,11 @@ export const RoverMap = component$<{
     <div
       class={["size-full", pickable.value ? "cursor-crosshair" : ""]}
       role="region"
-      aria-label="Rover map: the robot, its trail, home and the geofence"
+      aria-label={
+        devices
+          ? "Map: every device; the followed vehicle with its trail, home and geofence"
+          : "Map: a track"
+      }
     >
       <div ref={mount} class="bg-surface-container size-full" />
     </div>

@@ -1,6 +1,13 @@
-import { $, component$, useSignal, useVisibleTask$ } from "@qwik.dev/core";
+import {
+  $,
+  component$,
+  useSignal,
+  useTask$,
+  useVisibleTask$,
+} from "@qwik.dev/core";
 import type { ReadonlySignal } from "@qwik.dev/core";
 import { Button, useSnackbar } from "@seanperez/ui";
+import { useRover } from "../rover/rover-context";
 
 /**
  * Manual driving (2026-12-02): an OVERRIDE, not how the rover normally moves (it runs its own
@@ -36,16 +43,20 @@ const STICK_ID = "drive-stick";
  */
 export const HoldButton = component$(() => {
   const { showSnackbar$ } = useSnackbar();
+  const { feed } = useRover();
   const hold = $(async () => {
+    const s = feed.value.kind === "ok" ? feed.value.state : null;
     const res = await fetch("/rover/command/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cmd: "hold" }),
+      body: JSON.stringify({ cmd: "hold", vehicle: s?.id }),
     }).catch(() => null);
     const out = (await res?.json().catch(() => null)) as {
       detail?: string;
     } | null;
-    await showSnackbar$({ message: `Rover: ${out?.detail ?? "offline"}` });
+    await showSnackbar$({
+      message: `${s?.label ?? "Rover"}: ${out?.detail ?? "offline"}`,
+    });
   });
   return (
     <Button look="tonal" label="Hold" leadingIcon="cancel" onClick$={hold} />
@@ -64,12 +75,24 @@ export const DrivePad = component$<{
   /** Knob offset in px, for the stick's drawing. */
   const knob = useSignal({ x: 0, y: 0 });
   const stopNote = useSignal<string | null>(null);
+  const { feed, vehicle } = useRover();
+
+  // Another vehicle picked (map or Devices panel) while driving: stop; never carry the stick over.
+  useTask$(({ track }) => {
+    track(() => vehicle.value);
+    if (engaged.value) {
+      engaged.value = false;
+      stopNote.value = "Stopped: another vehicle was picked";
+    }
+  });
 
   // VISIBLE-TASK AUDIT 2026-12-02: KEEP — keyboard, pointer, focus and network events drive the robot; they must be live before the first press (no lazy handler), browser only
   // eslint-disable-next-line qwik/no-use-visible-task
   useVisibleTask$(({ track, cleanup }) => {
     const on = track(() => engaged.value);
     if (!on) return;
+    // The vehicle driven: fixed when driving starts.
+    const vid = feed.value.kind === "ok" ? feed.value.state.id : undefined;
     const held = new Set<string>();
     let stick = { v: 0, w: 0 };
     let seq = Date.now();
@@ -94,7 +117,7 @@ export const DrivePad = component$<{
       const res = await fetch("/rover/drive/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ v, w, seq }),
+        body: JSON.stringify({ v, w, seq, vehicle: vid }),
         keepalive: true,
       });
       return {

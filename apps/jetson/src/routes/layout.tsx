@@ -20,7 +20,7 @@ import {
 } from "@seanperez/ui";
 import { ChatHeaderActions, ChatPanel } from "../components/chat/chat-panel";
 import { CameraPanel, MapPanel } from "../components/companion-panels";
-import { RoverPanel } from "../components/rover-panel";
+import { DevicesPanel } from "../components/devices-panel";
 import { accessUser } from "../rover/access-user.server";
 import { loadCameras } from "../rover/cameras.server";
 import { useChatProvider } from "../rover/chat-context";
@@ -66,9 +66,9 @@ const RAIL_ITEMS: LayoutRailItem[] = [
 ];
 
 const ROVER_PANEL = {
-  id: "rover",
-  label: "Rover",
-  icon: "smart_toy",
+  id: "devices",
+  label: "Devices",
+  icon: "devices",
 } satisfies LayoutCompanion;
 const CHAT_PANEL = {
   id: "chat",
@@ -162,7 +162,7 @@ export default component$(() => {
           )}
           {/* The pane's ONE body element (layout.md). */}
           <div>
-            {activeCompanion.value === ROVER_PANEL.id && <RoverPanel />}
+            {activeCompanion.value === ROVER_PANEL.id && <DevicesPanel />}
             {activeCompanion.value === CHAT_PANEL.id && <ChatPanel />}
             {activeCompanion.value === MAP_PANEL.id && <MapPanel />}
             {activeCompanion.value === CAMERA_PANEL.id && roverCam.value && (
