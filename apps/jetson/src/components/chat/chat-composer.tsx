@@ -69,7 +69,7 @@ export const ChatComposer = component$<ChatComposerProps>((props) => {
     }
   });
 
-  // VISIBLE-TASK AUDIT 2026-12-02: KEEP — Enter / arrows / Escape must be handled synchronously on the textarea (preventDefault before the newline or the caret move); a lazy handler runs too late; browser only
+  // VISIBLE-TASK AUDIT 2026-12-02: KEEP — Enter / arrows / Escape must be handled synchronously on the textarea (preventDefault before the newline or the caret move); a lazy handler runs too late; plus the visualViewport listener (phone keyboard); browser only
   // eslint-disable-next-line qwik/no-use-visible-task
   useVisibleTask$(({ cleanup }) => {
     const el = field.value;
@@ -101,7 +101,18 @@ export const ChatComposer = component$<ChatComposerProps>((props) => {
       }
     };
     el.addEventListener("keydown", onKey);
-    cleanup(() => el.removeEventListener("keydown", onKey));
+    // Phones: the on-screen keyboard does not resize `dvh` (iOS Safari), so when the visual
+    // viewport shrinks while the field has focus, bring the field back above the keyboard.
+    const vv = window.visualViewport;
+    const onViewport = () => {
+      if (document.activeElement === el)
+        el.scrollIntoView({ block: "nearest" });
+    };
+    vv?.addEventListener("resize", onViewport);
+    cleanup(() => {
+      el.removeEventListener("keydown", onKey);
+      vv?.removeEventListener("resize", onViewport);
+    });
   });
 
   const listId = `${id}-commands`;

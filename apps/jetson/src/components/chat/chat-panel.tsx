@@ -4,6 +4,7 @@ import {
   useComputed$,
   useSignal,
   useTask$,
+  useVisibleTask$,
 } from "@qwik.dev/core";
 import {
   MessageList,
@@ -122,6 +123,29 @@ export const ChatPanel = component$(() => {
       : null;
   });
 
+  // Keep the newest line in view: scroll the pane's scroller (the supporting pane scrolls as a
+  // whole, `layout-pane-rulers`; found by walking up, not by its class) to the bottom whenever the
+  // thread grows or the target changes.
+  const root = useSignal<HTMLElement>();
+  // VISIBLE-TASK AUDIT 2026-12-02: KEEP — scrolling needs the laid-out DOM after each new line; browser only
+  // eslint-disable-next-line qwik/no-use-visible-task
+  useVisibleTask$(({ track }) => {
+    track(() => messages.value.length);
+    track(() => panel.chatTarget);
+    let el = root.value?.parentElement ?? null;
+    while (el) {
+      const oy = getComputedStyle(el).overflowY;
+      if (
+        (oy === "auto" || oy === "scroll") &&
+        el.scrollHeight > el.clientHeight
+      ) {
+        el.scrollTo({ top: el.scrollHeight });
+        return;
+      }
+      el = el.parentElement;
+    }
+  });
+
   const send$ = $((text: string) => {
     const body = text.trim();
     if (!body) return;
@@ -158,7 +182,10 @@ export const ChatPanel = component$(() => {
   const kinds = [...new Set(CHAT_TARGETS.map((t) => t.kind))];
 
   return (
-    <div class="grid min-h-full grid-rows-[auto_minmax(0,1fr)_auto] gap-3">
+    <div
+      ref={root}
+      class="grid min-h-full grid-rows-[auto_minmax(0,1fr)_auto] gap-3"
+    >
       <Menu.Root>
         <Menu.Trigger
           look="plain"
