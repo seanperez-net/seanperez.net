@@ -250,6 +250,9 @@ function addNodeLayers(map: MapLibreMap) {
           outline,
         ],
       ],
+      // QGroundControl: the picked device solid, the others faded.
+      "circle-opacity": ["case", ["get", "selected"], 1, 0.55],
+      "circle-stroke-opacity": ["case", ["get", "selected"], 1, 0.55],
       "circle-stroke-color": ["case", ["get", "selected"], primary, surface],
       "circle-stroke-width": ["case", ["get", "selected"], 3, 2],
     },
