@@ -12,7 +12,7 @@ import {
   type ChatPerson,
 } from "@seanperez/chat";
 import { Chip, ChipGroup, Icon, Menu } from "@seanperez/ui";
-import { usePanel } from "../../rover/panel-context";
+import { useChat } from "../../rover/chat-context";
 import { metres, useRover, type RoverState } from "../../rover/rover-context";
 import { ChatComposer } from "./chat-composer";
 import {
@@ -84,7 +84,7 @@ function targetOf(id: string): ChatTarget {
 
 /** The pane title row's actions while Chat is open: New chat, More. */
 export const ChatHeaderActions = component$(() => {
-  const panel = usePanel();
+  const panel = useChat();
   const clear$ = $(() => {
     panel.chat = { ...panel.chat, [panel.chatTarget]: [] };
   });
@@ -106,7 +106,7 @@ export const ChatHeaderActions = component$(() => {
 
 export const ChatPanel = component$(() => {
   const { feed } = useRover();
-  const panel = usePanel();
+  const panel = useChat();
   const target = useComputed$(() => targetOf(panel.chatTarget));
   // The switcher's radio group needs a signal; it follows the context both ways.
   const choice = useSignal(panel.chatTarget);

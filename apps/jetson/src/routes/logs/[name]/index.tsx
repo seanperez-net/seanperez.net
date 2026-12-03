@@ -3,7 +3,6 @@ import { routeLoader$, type DocumentHead } from "@qwik.dev/router";
 import { requireAdmin } from "@seanperez/server/feed/access.server";
 import { Button, EmptyState, Layout, List } from "@seanperez/ui";
 import { RoverMap, type RoverMapData } from "../../../components/rover-map";
-import { Workspace } from "../../../components/workspace";
 import { loadLogSummary } from "../../../rover/logs.server";
 import { dateTime } from "../../../rover/time";
 
@@ -62,7 +61,7 @@ export default component$(() => {
         backHref="/logs/"
         backLabel="All logs"
       />
-      <Workspace>
+      <div class="relative size-full min-h-0 overflow-hidden">
         <div class="size-full overflow-y-auto p-[var(--layout-margin,16px)]">
           {!s ? (
             <EmptyState
@@ -181,7 +180,7 @@ export default component$(() => {
             </div>
           )}
         </div>
-      </Workspace>
+      </div>
     </Layout.Pane>
   );
 });

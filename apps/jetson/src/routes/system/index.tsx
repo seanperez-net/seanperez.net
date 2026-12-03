@@ -6,7 +6,6 @@ import {
 } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { Card, EmptyState, Layout, List, Progress } from "@seanperez/ui";
-import { Workspace } from "../../components/workspace";
 
 /**
  * System (2026-12-02): the Jetson's own health, READ-ONLY (docs/blueos-audit.md items 1 and 2).
@@ -122,7 +121,7 @@ export default component$(() => {
         titleId="system-title"
         subtitle={subtitle.value}
       />
-      <Workspace>
+      <div class="relative size-full min-h-0 overflow-hidden">
         <div class="size-full overflow-y-auto p-[var(--layout-margin,16px)]">
           {!s.value ? (
             feed.value.kind === "loading" ? null : (
@@ -227,7 +226,7 @@ export default component$(() => {
             </div>
           )}
         </div>
-      </Workspace>
+      </div>
     </Layout.Pane>
   );
 });

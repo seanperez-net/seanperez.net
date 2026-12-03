@@ -1,4 +1,3 @@
-import { Workspace } from "../../components/workspace";
 import { component$, useComputed$ } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { EmptyState, Layout } from "@seanperez/ui";
@@ -40,7 +39,7 @@ export default component$(() => {
         subtitle={subtitle.value}
         fullscreen
       />
-      <Workspace>
+      <div class="relative size-full min-h-0 overflow-hidden">
         {feed.value.kind === "offline" ||
         feed.value.kind === "not_configured" ? (
           <div class="grid size-full place-items-center">
@@ -54,7 +53,7 @@ export default component$(() => {
         ) : (
           <RoverMap data={data} target={target} pickable={pickable} />
         )}
-      </Workspace>
+      </div>
     </Layout.Pane>
   );
 });

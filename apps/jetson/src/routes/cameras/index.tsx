@@ -2,21 +2,19 @@ import { component$ } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { Card, EmptyState, Layout } from "@seanperez/ui";
 import { CameraView } from "../../components/camera-view";
-import { Workspace } from "../../components/workspace";
 import { useCameras } from "./layout";
 
 /**
  * Every camera, live (2026-12-02): the rover's own and, as they are added to `devices.yaml`, the
  * property's (Pi cameras, IP cameras, later Ring). A tile opens the camera on its own page (full
- * screen there). Like every view, a bleed pane whose ONE body is the `Workspace` (bottom panel with
- * Messages / Terminal); the list scrolls inside the view with the pane's usual margin. Spec: repo `rover`, `docs/specs/vehicle-architecture.md`.
+ * screen there). A bleed pane whose ONE body scrolls with the pane's usual margin. Spec: repo `rover`, `docs/specs/vehicle-architecture.md`.
  */
 export default component$(() => {
   const cameras = useCameras();
   return (
     <Layout.Pane role="primary" bleed aria-labelledby="cameras-title">
       <Layout.PaneHeader title="Cameras" titleId="cameras-title" />
-      <Workspace>
+      <div class="relative size-full min-h-0 overflow-hidden">
         <div class="size-full overflow-y-auto p-[var(--layout-margin,16px)]">
           {cameras.value === null ? (
             <EmptyState
@@ -60,7 +58,7 @@ export default component$(() => {
             </ul>
           )}
         </div>
-      </Workspace>
+      </div>
     </Layout.Pane>
   );
 });

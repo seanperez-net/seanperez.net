@@ -2,7 +2,6 @@ import { component$ } from "@qwik.dev/core";
 import { routeLoader$, type DocumentHead } from "@qwik.dev/router";
 import { requireAdmin } from "@seanperez/server/feed/access.server";
 import { EmptyState, Layout, List } from "@seanperez/ui";
-import { Workspace } from "../../components/workspace";
 import { loadLogs } from "../../rover/logs.server";
 import { dateTime } from "../../rover/time";
 
@@ -24,7 +23,6 @@ export const sizeText = (b: number) =>
       ? `${(b / 1e6).toFixed(1)} MB`
       : `${Math.max(1, Math.round(b / 1e3))} kB`;
 
-
 export default component$(() => {
   const logs = useLogs();
   return (
@@ -38,7 +36,7 @@ export default component$(() => {
             : "Jetson not answering"
         }
       />
-      <Workspace>
+      <div class="relative size-full min-h-0 overflow-hidden">
         <div class="size-full overflow-y-auto p-[var(--layout-margin,16px)]">
           {logs.value === null ? (
             <EmptyState
@@ -68,7 +66,7 @@ export default component$(() => {
             </List.Root>
           )}
         </div>
-      </Workspace>
+      </div>
     </Layout.Pane>
   );
 });

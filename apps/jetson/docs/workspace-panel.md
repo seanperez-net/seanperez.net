@@ -1,52 +1,45 @@
-# Workspace layout: view, bottom panel, side pane (2026-12-02)
+# Layout: a bottom pane (planned), chat in the side pane
 
-Owner: "similar to how it is in VS Code: rail, drawer, files (camera or map) in the main pane, the bottom one with my
-terminal; when it's down the messages pop up like chat; also on smaller screens; not a dialog / top-layer sheet
-unless it needs to be". Then: "the chat could be a sub pane also, that's how it is in VS Code".
+## 2026-12-03: the in-pane bottom panel was REMOVED
+The first try (2026-12-02, `components/workspace.tsx`) split the primary pane into the view + a tabbed panel
+(Messages / Terminal) with a border between. The owner rejected it: "it's its own pane, not a pane in a pane,
+completely independent; it looks stupid". Removed; the robot's messages are back in the Rover companion
+(newest first). Lesson: in VS Code the Panel is its OWN workbench part beside the editor, with its own frame.
 
-## The map to VS Code
-| VS Code                     | Jetson                                                                    |
-| --------------------------- | ------------------------------------------------------------------------- |
-| Activity bar + side bar     | `Layout.Rail` + drawer (Map, Cameras, Drive; later the camera list)       |
-| Editor (a file)             | the primary pane's VIEW: map, one camera, drive (bleed, `PaneHeader`)     |
-| Panel (Output, Terminal)    | bottom PANEL: Messages (robot STATUSTEXT), Terminal (not connected yet)   |
-| Secondary side bar (Chat)   | `Layout.SupportingPane` companions: Rover, Chat, Map / Camera             |
-| Notification toasts         | pop-up at the view's top end for an unseen robot message                  |
+## Research (2026-12-03)
+- **M3 / Compose adaptive** (developer.android.com canonical layouts; `PaneScaffoldDirective`:
+  `maxVerticalPartitions`, `verticalPartitionSpacerSize`; `AdaptStrategy.Reflow(reflowUnder)`; adaptive 1.2.0):
+  a pane BELOW another pane is a real M3 concept (a vertical partition with its own spacer, 24dp like the
+  horizontal one), and compact windows put supporting content "below the main content or inside a bottom sheet".
+  M3 has no VS Code-style "bottom panel next to a side pane"; that is our (legitimate) extension.
+  Resizing: Compose `PaneExpansionState` / drag handle in the spacer.
+- **VS Code** (code.visualstudio.com/docs/configure/custom-layout): the Panel is a separate region below the editor
+  (or left / right / top). Alignment center (default: under the editor only), justify (full width), left / right.
+  Its own sash; title row = tabs on the left, actions (maximize, close) on the right; close hides the region.
+- **Others**: Google Cloud Shell opens as a frame at the console's bottom; JupyterLab has a "down area" peer of
+  the main area. Neither defines phone behavior.
+- **Our library** (`packages/ui` `tokens/layout/layout.css`): one scaffold grid, columns
+  `rail | nav | margin | body-col | margin | spacer | support | trail`, rows `bar | body | bottom` (bottom = margin or
+  `Layout.Footer`). No third pane, no vertical split, no resize handle.
 
-## Decision and why (compared 2026-12-02)
-Sources: M3 bottom / side sheets and panes (m3.material.io, Android adaptive docs), VS Code "Custom layout",
-WebKit / MDN on iOS Safari, our `packages/ui` notes (layout.md, sheet.md, global.css, messages-window.md),
-e-store as quoted there (the e-store and cloudflare-os repos are private; not read).
-1. **In flow, inside the primary pane** (`components/workspace.tsx`), the bleed pane's ONE body split into rows. Not
-   the library `Sheet` (a top-layer popover fixed to the WINDOW's bottom: it would cover the drive pad) and not a
-   modal. Precedents: `Layout.ListDetail` splits a pane; e-store's chat splits one pane with a border; M3's
-   *standard* bottom sheet coexists with content (no scrim); VS Code's panel takes space from the editor.
-   Full screen targets the scaffold, so the panel stays in full screen. Top layer is kept for transient things
-   only (menus, snackbars); our pop-up is in the pane, so it also shows in full screen.
-2. **Sizes `bar` / `open` (40%) / `max`** with chevrons (VS Code), not a drag: M3 requires a single-pointer
-   alternative to dragging sheet heights. A drag handle can come later (M3 pane resizing: temporary).
-3. **State in the root layout** (`rover/panel-context.ts`): survives page changes (tested: Chat lines and the tab
-   kept from Drive to Map by a rail click).
-4. **Chat in the side pane** (VS Code's chat is the secondary side bar). The pane scrolls as a whole, so the
-   composer is `sticky` at its bottom on `--field-bg`. Below 840px the side pane is the library's modal side sheet.
-5. **Phones**: the panel's tab row pads to `--safe-tap-bottom` (see "Phones, iOS Safari, PWA" below); the drive pad is
-   above the panel, so it never sits in Safari's bottom tap dead zone. iPhone Safari has no element full screen:
-   there, the installed PWA (standalone, no browser bars) IS the full-screen mode.
+## Recommendation (needs `packages/ui`, so a Mac change)
+A real third region `Layout.BottomPane`, a SIBLING of `Layout.Pane` in the scaffold grid (never inside it):
+- **>= 840px**: rows `main | 24px spacer | bottom pane` in the body column (VS Code "center"); the supporting pane
+  keeps its full height (rover status, camera). Own surface, 28px corners, its own header: tabs (Messages,
+  Terminal) on the left; collapse (header only), maximize (main track to 0) and close on the right. A drag handle
+  in the 24px spacer (`role="separator"`, arrow keys) with chevrons as the single-pointer alternative.
+- **600-839px**: the same stack in the body column (the supporting pane is a side sheet there).
+- **< 600px**: no third partition: a bottom sheet (peek = the tab header; tap or drag to open), top corners 28px,
+  padded by `--safe-tap-bottom` for Safari's toolbar.
+- Full screen (targets the scaffold) keeps it, as it keeps the supporting pane.
+- API sketch: `Layout.BottomPane` (tabs, `bind:activeTab`, `bind:state` open | collapsed | maximized | hidden,
+  `bind:size`, `align` center | justify), `Layout.PanelToggle`; rows `panel-spacer` / `panel` in layout.css, 0 unless
+  the scaffold `:has([data-layout-bottom])`; tokens `--layout-panel-default` (~280px), `--layout-panel-min`.
+Nothing is built until the owner sees and agrees on this.
 
-## Not done / open
-- Terminal backend (needs the owner's go-ahead on the shape): a PTY bridge on the Jetson (e.g. `ttyd`, or node-pty
-  + WebSocket) on 127.0.0.1 only, reached through the tunnel on its own hostname with its OWN Access policy (owner
-  only, short session), the Worker relaying the WebSocket with the same Origin / service-token checks as
-  `/rover/command/`, as a non-root user, ideally in a container with only /data/work mounted, every session
-  logged. xterm.js in the Terminal tab (protocol as Cloudflare Sandbox's xterm addon: binary data, JSON resize,
-  reconnect with replay). Cloudflare's Sandbox SDK terminal runs in a Cloudflare container, NOT on the Jetson.
-- Code editor tab: CodeMirror 6 (light) rather than Monaco; nothing in e-store to reuse that we can see.
-- Chat: scroll to the newest line; the assistant seam (Claude on the Jetson) needs an API key decision.
-- Not proved on a real phone (iOS keyboard over the chat composer: `visualViewport`), nor the Cameras grid page
-  (it has no panel yet: it is a scrolling, non-bleed pane).
-- For the Mac (shared library): port the split as a `Layout` part once proved here; layout.md:487-489 still says
-  full screen targets `<main>` (it is the scaffold since 2026-12-01); layout.tsx:488 says `popover="auto"` (it is
-  `manual`); M3 puts the compact supporting pane BELOW the focus pane (ours is a side sheet, "NOT PROOFED").
+Open: the Terminal tab's backend (owner's call: a PTY on 127.0.0.1 such as ttyd, behind its own Access policy,
+non-root, ideally a container with only /data/work; xterm.js in the page). For the Mac: layout.md still says full
+screen targets `<main>` (it is the scaffold); layout.tsx says `popover="auto"` (it is `manual`).
 
 ## Chat (redesign, 2026-12-02)
 Owner: the small chat in the side pane "looks bad"; do it like the Claude side panel in Chrome, Claude Code in VS Code

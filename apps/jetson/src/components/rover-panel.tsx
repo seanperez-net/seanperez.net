@@ -1,10 +1,11 @@
 import { $, component$, useComputed$, useSignal } from "@qwik.dev/core";
 import { Button, List, useSnackbar } from "@seanperez/ui";
 import { metres, useRover } from "../rover/rover-context";
+import { timeOfDay } from "../rover/time";
 
 /**
- * The Rover companion panel (supporting pane, 2026-12-02): status as an M3 list and the safe
- * commands. The robot's messages are the workspace panel's Messages tab (`workspace.tsx`). Reads the layout's one poller (`rover/rover-context.ts`).
+ * The Rover companion panel (supporting pane, 2026-12-02): status as an M3 list, the safe
+ * commands, the robot's messages (newest first). Reads the layout's one poller (`rover/rover-context.ts`).
  * Command results go to the app's snackbar. Arming is not here: it stays on the home LAN.
  */
 
@@ -191,6 +192,32 @@ export const RoverPanel = component$(() => {
               <p class="text-body-small text-on-surface-variant m-0">
                 Off: ROVER_COMMAND_KEY is not set on the Jetson or on this
                 Worker.
+              </p>
+            )}
+          </section>
+
+          <section aria-labelledby="rover-messages" class="grid gap-1">
+            <h3
+              id="rover-messages"
+              class="text-title-small text-on-surface m-0"
+            >
+              Robot messages
+            </h3>
+            {state.value?.messages.length ? (
+              <List.Root aria-label="Robot messages" padding="none">
+                {[...state.value.messages]
+                  .sort((a, b) => b.t - a.t)
+                  .map((m: { t: number; text: string }) => (
+                    <List.Item
+                      key={`${m.t}${m.text}`}
+                      headline={m.text}
+                      supportingText={timeOfDay(m.t)}
+                    />
+                  ))}
+              </List.Root>
+            ) : (
+              <p class="text-body-small text-on-surface-variant m-0">
+                None yet.
               </p>
             )}
           </section>

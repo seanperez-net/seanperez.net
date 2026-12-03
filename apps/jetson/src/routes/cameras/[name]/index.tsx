@@ -1,4 +1,3 @@
-import { Workspace } from "../../../components/workspace";
 import { component$, useComputed$ } from "@qwik.dev/core";
 import { useLocation, type DocumentHead } from "@qwik.dev/router";
 import { EmptyState, Layout } from "@seanperez/ui";
@@ -25,7 +24,7 @@ export default component$(() => {
         backLabel="All cameras"
         fullscreen
       />
-      <Workspace>
+      <div class="relative size-full min-h-0 overflow-hidden">
         {cam.value ? (
           <CameraView name={cam.value.name} label={cam.value.label} fill />
         ) : (
@@ -43,7 +42,7 @@ export default component$(() => {
             />
           </div>
         )}
-      </Workspace>
+      </div>
     </Layout.Pane>
   );
 });

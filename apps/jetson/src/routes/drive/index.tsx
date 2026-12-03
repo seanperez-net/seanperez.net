@@ -1,9 +1,8 @@
-import { Workspace } from "../../components/workspace";
 import { component$, useComputed$ } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { Layout } from "@seanperez/ui";
 import { CameraView } from "../../components/camera-view";
-import { DrivePad, HoldButton } from "../../components/drive-pad";
+import { DrivePad } from "../../components/drive-pad";
 import { useRover } from "../../rover/rover-context";
 import { useRoverCamera } from "../layout";
 
@@ -45,8 +44,7 @@ export default component$(() => {
         subtitle={subtitle.value}
         fullscreen
       />
-      <Workspace>
-        <HoldButton q:slot="pinned" />
+      <div class="relative size-full min-h-0 overflow-hidden">
         <div class="relative size-full bg-black">
           {cam.value ? (
             <CameraView name={cam.value.name} label={cam.value.label} fill />
@@ -55,13 +53,13 @@ export default component$(() => {
               No camera on the rover in devices.yaml.
             </p>
           )}
-          {/* The pad sits above the workspace panel's tab row, which clears the phone's bottom tap
-              dead zone itself (`--safe-tap-bottom`, components/workspace.tsx). */}
-          <div class="absolute inset-x-3 bottom-3">
+          {/* Above the phone's bottom tap dead zone (Safari's toolbar, the home indicator):
+              `--safe-tap-bottom`, packages/ui global.css. */}
+          <div class="absolute inset-x-3 bottom-[max(--spacing(3),var(--safe-tap-bottom))]">
             <DrivePad blocked={blocked} maxSpeed={maxSpeed} />
           </div>
         </div>
-      </Workspace>
+      </div>
     </Layout.Pane>
   );
 });

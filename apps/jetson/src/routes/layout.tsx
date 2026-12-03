@@ -23,7 +23,7 @@ import { CameraPanel, MapPanel } from "../components/companion-panels";
 import { RoverPanel } from "../components/rover-panel";
 import { accessUser } from "../rover/access-user.server";
 import { loadCameras } from "../rover/cameras.server";
-import { usePanelProvider } from "../rover/panel-context";
+import { useChatProvider } from "../rover/chat-context";
 import { useRoverProvider } from "../rover/rover-context";
 
 /**
@@ -88,8 +88,8 @@ const CAMERA_PANEL = {
 
 export default component$(() => {
   useRoverProvider();
-  // The workspace's bottom panel (size, tab, chat), kept across pages (`components/workspace.tsx`).
-  usePanelProvider();
+  // The Chat companion's conversations, kept across pages.
+  useChatProvider();
   const user = useAccessUser();
   const loc = useLocation();
   // The rail destination the page is in (a camera's page sits under Cameras), read in a
