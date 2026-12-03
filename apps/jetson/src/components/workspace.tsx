@@ -134,6 +134,11 @@ export const Workspace = component$(() => {
               iconPosition="start"
             />
           </Tabs.List>
+          {/* Named slot "pinned": what a view must keep reachable while the panel is maximized and
+            the view is hidden (Drive: Hold). Shown only then. */}
+          <div class={panel.size === "max" ? "contents" : "hidden"}>
+            <Slot name="pinned" />
+          </div>
           {/* VS Code's chevrons: up grows the panel (bar, open, max), down shrinks it. */}
           {panel.size !== "max" && (
             <IconButton

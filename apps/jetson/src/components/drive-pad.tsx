@@ -1,6 +1,13 @@
-import { $, component$, useSignal, useVisibleTask$ } from "@qwik.dev/core";
+import {
+  $,
+  component$,
+  useSignal,
+  useTask$,
+  useVisibleTask$,
+} from "@qwik.dev/core";
 import type { ReadonlySignal } from "@qwik.dev/core";
 import { Button, useSnackbar } from "@seanperez/ui";
+import { usePanel } from "../rover/panel-context";
 
 /**
  * Manual driving (2026-12-02): an OVERRIDE, not how the rover normally moves (it runs its own
@@ -31,20 +38,12 @@ const KEYS: Record<string, [number, number]> = {
 const FRAME_MS = 100;
 const STICK_ID = "drive-stick";
 
-export const DrivePad = component$<{
-  /** Why driving is not possible now, or null when it is. */
-  blocked: ReadonlySignal<string | null>;
-  /** The bridge's speed cap (m/s), for the readout. */
-  maxSpeed: ReadonlySignal<number>;
-}>(({ blocked, maxSpeed }) => {
+/**
+ * Hold: the rover stops where it is (`/rover/command/` hold). In the pad, and pinned in the
+ * workspace's panel row on Drive while the panel is maximized (the pad is hidden then).
+ */
+export const HoldButton = component$(() => {
   const { showSnackbar$ } = useSnackbar();
-  const engaged = useSignal(false);
-  /** The current input, -1..1 each: v forward, w right. */
-  const input = useSignal({ v: 0, w: 0 });
-  /** Knob offset in px, for the stick's drawing. */
-  const knob = useSignal({ x: 0, y: 0 });
-  const stopNote = useSignal<string | null>(null);
-
   const hold = $(async () => {
     const res = await fetch("/rover/command/", {
       method: "POST",
@@ -55,6 +54,32 @@ export const DrivePad = component$<{
       detail?: string;
     } | null;
     await showSnackbar$({ message: `Rover: ${out?.detail ?? "offline"}` });
+  });
+  return (
+    <Button look="tonal" label="Hold" leadingIcon="cancel" onClick$={hold} />
+  );
+});
+
+export const DrivePad = component$<{
+  /** Why driving is not possible now, or null when it is. */
+  blocked: ReadonlySignal<string | null>;
+  /** The bridge's speed cap (m/s), for the readout. */
+  maxSpeed: ReadonlySignal<number>;
+}>(({ blocked, maxSpeed }) => {
+  const engaged = useSignal(false);
+  /** The current input, -1..1 each: v forward, w right. */
+  const input = useSignal({ v: 0, w: 0 });
+  /** Knob offset in px, for the stick's drawing. */
+  const knob = useSignal({ x: 0, y: 0 });
+  const stopNote = useSignal<string | null>(null);
+
+  // The bottom panel maximized hides the stick: stop driving (Hold stays in the panel's row).
+  const panel = usePanel();
+  useTask$(({ track }) => {
+    if (track(() => panel.size) === "max" && engaged.value) {
+      engaged.value = false;
+      stopNote.value = "Stopped: the panel covered the drive view";
+    }
   });
 
   // VISIBLE-TASK AUDIT 2026-12-02: KEEP — keyboard, pointer, focus and network events drive the robot; they must be live before the first press (no lazy handler), browser only
@@ -228,12 +253,7 @@ export const DrivePad = component$<{
               }}
             />
           )}
-          <Button
-            look="tonal"
-            label="Hold"
-            leadingIcon="cancel"
-            onClick$={hold}
-          />
+          <HoldButton />
         </div>
         <p class="text-body-small text-on-surface m-0" role="status">
           {engaged.value

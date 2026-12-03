@@ -3,7 +3,7 @@ import { component$, useComputed$ } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { Layout } from "@seanperez/ui";
 import { CameraView } from "../../components/camera-view";
-import { DrivePad } from "../../components/drive-pad";
+import { DrivePad, HoldButton } from "../../components/drive-pad";
 import { useRover } from "../../rover/rover-context";
 import { useRoverCamera } from "../layout";
 
@@ -46,6 +46,7 @@ export default component$(() => {
         fullscreen
       />
       <Workspace>
+        <HoldButton q:slot="pinned" />
         <div class="relative size-full bg-black">
           {cam.value ? (
             <CameraView name={cam.value.name} label={cam.value.label} fill />
