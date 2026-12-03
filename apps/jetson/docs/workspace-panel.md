@@ -29,7 +29,7 @@ e-store as quoted there (the e-store and cloudflare-os repos are private; not re
    kept from Drive to Map by a rail click).
 4. **Chat in the side pane** (VS Code's chat is the secondary side bar). The pane scrolls as a whole, so the
    composer is `sticky` at its bottom on `--field-bg`. Below 840px the side pane is the library's modal side sheet.
-5. **Phones**: the panel's tab row pads to `--safe-tap-bottom` (see the iOS notes in `CLAUDE.md`); the drive pad is
+5. **Phones**: the panel's tab row pads to `--safe-tap-bottom` (see "Phones, iOS Safari, PWA" below); the drive pad is
    above the panel, so it never sits in Safari's bottom tap dead zone. iPhone Safari has no element full screen:
    there, the installed PWA (standalone, no browser bars) IS the full-screen mode.
 
@@ -69,3 +69,18 @@ Not done: "@" mentions, history, settings, streaming replies (the assistant), Es
 Bottom panel: kept as is (owner, 2026-12-02: "fine for now"). To look at: M3 standard bottom sheet styling
 (`surface-container-low`, 28dp top corners, level 1, optional 32x4dp drag handle) instead of a plain border, and
 minimized pop-ups docking in the margin (Gmail: title-bar pills at the bottom end, side by side). No M3 rule found.
+
+## Phones, iOS Safari, PWA (rules for every page here; keep in step with the Mac's QWIK-DEFAULTS.md)
+- Never place a tappable control by `env(safe-area-inset-bottom)` alone: in a Safari TAB the browser's bottom
+  toolbar takes taps near the bottom edge (WebKit 194235, "expected behavior") and the inset reads 0 while it is
+  minimized. Use the library's `--safe-tap-bottom` (packages/ui `global.css`: inset, or >= 40px for a coarse
+  pointer in `display-mode: browser`; measured on the owner's iPhone 2026-11-30). Use `--safe-*`, never `env()`.
+- No `position: fixed` bottom bars: the scaffold is a `100dvh` grid that does not scroll; bottom UI is a grid row
+  (fixed bars jump on iOS 15+ and iOS 26's floating tab bar; WebKit 297779).
+- iPhone Safari has no element full screen (the library hides the button); the installed PWA is the full screen.
+- The iOS keyboard does not resize `dvh`; keep an input above it with `visualViewport` (Safari ignores the
+  `interactive-widget` viewport key). The chat composer scrolls itself back into view on a visualViewport
+  resize (not yet checked on a real iPhone).
+- Installed PWA: no toolbar, but the home indicator is `--safe-bottom`. The manifest link needs
+  `crossOrigin="use-credentials"` or Access blocks install. Every page is `private, no-store`: the service worker
+  stores only the offline page and icons, never rover state.
