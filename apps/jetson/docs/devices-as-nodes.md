@@ -29,6 +29,12 @@ borrowing ideas, not running n8n / Node-RED.
   Qwik flow editor ("battery low -> message me -> return home"); not now. Node-RED 5 / FlowFuse: not used.
 - Not copied: ROS's meaning of "node" (a process), rule chains, digital-twin policies.
 
+## Status
+Steps 1-3 DONE 2026-12-03 (bridge `b9e396b`, dashboard `c8f72a2`), tested with the one simulated rover + its
+camera + the Jetson. Open: the Devices panel puts a vehicle's commands below the fold on short screens (1024x768);
+the Jetson has no position of its own (`host.at` in devices.yaml); a second simulated vehicle (step 4) to prove
+"many" on the map.
+
 ## The plan
 1. **Same shape as apps/web.** The rover side speaks `NodesMessage` / `MapNode`, extended (in the copy here, then in
    a shared `packages/nodes` on the Mac) with: kinds `rover`, `camera`, `host` (the Jetson); `parent?: id`;
