@@ -74,7 +74,7 @@ function answer(text: string, s: RoverState | null): string {
   if (/\b(gps|sat|satellites|fix)\b/.test(q))
     return `GPS: ${s.gps_fix != null ? (GPS_FIX[s.gps_fix] ?? s.gps_fix) : "unknown"}${s.sats != null ? `, ${s.sats} satellites` : ""}.`;
   if (/\b(status|how|state|ok|mode|speed|armed|link)\b/.test(q))
-    return `${s.connected ? "Link OK" : "No link to the robot"} (last message ${s.age_s ?? "?"} s ago). Mode ${s.mode ?? "?"}, ${s.armed ? "armed" : "disarmed"}, ${(s.speed ?? 0).toFixed(1)} m/s, ${home}.`;
+    return `${s.connected ? "Link OK" : "No link to the robot"}. Mode ${s.mode ?? "?"}, ${s.armed ? "armed" : "disarmed"}, ${(s.speed ?? 0).toFixed(1)} m/s, ${home}.`;
   return "Ask me: status, where are you, battery, GPS. My own alerts show up here too.";
 }
 

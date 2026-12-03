@@ -21,6 +21,7 @@ import {
 import { ChatHeaderActions, ChatPanel } from "../components/chat/chat-panel";
 import { CameraPanel, MapPanel } from "../components/companion-panels";
 import { DevicesPanel } from "../components/devices-panel";
+import { LiveAlerts } from "../components/live-alerts";
 import { accessUser } from "../rover/access-user.server";
 import { loadCameras } from "../rover/cameras.server";
 import { useChatProvider } from "../rover/chat-context";
@@ -126,6 +127,7 @@ export default component$(() => {
   });
   return (
     <Snackbar.Root>
+      <LiveAlerts />
       <Layout.Root
         title="Jetson"
         titleHref="/map/"

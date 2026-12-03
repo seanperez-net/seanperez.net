@@ -127,11 +127,7 @@ export const DevicesPanel = component$(() => {
                 <List.Item
                   startIcon="sensors"
                   headline={n.online ? "Connected" : "No link"}
-                  supportingText={
-                    followed.value?.id === n.id && followed.value.age_s != null
-                      ? `Last message ${followed.value.age_s} s ago`
-                      : "Link"
-                  }
+                  supportingText="Link to the robot"
                 />
                 <List.Item
                   startIcon="smart_toy"

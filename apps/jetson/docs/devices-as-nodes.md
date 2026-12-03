@@ -35,6 +35,14 @@ camera + the Jetson. Open: the Devices panel puts a vehicle's commands below the
 the Jetson has no position of its own (`host.at` in devices.yaml); a second simulated vehicle (step 4) to prove
 "many" on the map.
 
+## Live data (2026-12-03, owner: "do we need all this every second ... the Worker")
+Polling (2 requests / s per open tab) would have been ~7,200 Worker requests an hour once online (free plan: 100,000 a
+day). Now ONE WebSocket per open page (`/rover/live` -> Worker, Access + Origin checked -> tunnel -> bridge
+`/api/live`): one Worker request per connection; the bridge sends only changes (timestamps ignored, jitter rounded:
+heading 1°, position ~0.1 m), the Jetson's health every 10 s, an alert above `ROVER_TEMP_WARN_C` (75 °C), a protocol
+ping every 15 s (no pong for 35 s = the page is gone). Measured: parked ~2.5 KB / 20 s; driving ~3 KB/s. Later, for
+several viewers or the public map: a Durable Object hub as apps/web's `NodeHub` (hibernation; incoming 20:1 billing).
+
 ## The plan
 1. **Same shape as apps/web.** The rover side speaks `NodesMessage` / `MapNode`, extended (in the copy here, then in
    a shared `packages/nodes` on the Mac) with: kinds `rover`, `camera`, `host` (the Jetson); `parent?: id`;

@@ -24,10 +24,16 @@ errorOnDuplicatesPkgDeps(devDependencies, dependencies);
  * start the emulator, so wrangler is only imported under `vite dev`. As apps/admin, minus its D1.
  */
 let platform = {};
+/** Dev only: where `/rover/live` (the live WebSocket) goes: the bridge (`.dev.vars` ROVER_BRIDGE_URL). */
+let bridgeUrl = "";
 if (process.env.NODE_ENV === "development") {
   // Secrets from `.dev.vars`; no D1 or Durable Object here (nothing stored).
   const { getPlatformProxy } = await import("wrangler");
-  platform = await getPlatformProxy();
+  const proxy = await getPlatformProxy();
+  platform = proxy;
+  bridgeUrl = String(
+    (proxy.env as Record<string, unknown>).ROVER_BRIDGE_URL ?? "",
+  );
 }
 /**
  * Note that Vite normally starts from `index.html` but the qwikRouter plugin makes start at `src/entry.ssr.tsx` instead.
@@ -75,6 +81,17 @@ export default defineConfig(({ command, mode }): UserConfig => {
         // Don't cache the server response in dev mode
         "Cache-Control": "public, max-age=0",
       },
+      // Dev: the live WebSocket straight to the bridge (production: the Worker passes it through
+      // the tunnel after checking Access, `src/entry.cloudflare-pages.tsx`).
+      proxy: bridgeUrl
+        ? {
+            "/rover/live": {
+              target: bridgeUrl.replace(/^http/, "ws"),
+              ws: true,
+              rewrite: () => "/api/live",
+            },
+          }
+        : undefined,
     },
     preview: {
       headers: {
