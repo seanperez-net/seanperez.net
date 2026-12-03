@@ -19,10 +19,10 @@ profile); `packages/*` (ui, chat, server, db, lab) are code libraries. Neither m
 | Map / control station (their "Cockpit" app) | Map, Drive, commands (Hold, Return home) |
 
 ## Missing, worth adding (in order)
-1. **System info widgets**: CPU, memory, disk, temperature, power mode, throttling. Matters here: no heatsink yet
+1. **System info widgets** (DONE 2026-12-02, `/system/`): CPU, memory, disk, temperature, power mode, throttling. Matters here: no heatsink yet
    (`tegrastats` / jetson-stats on the Jetson, a small read-only endpoint, header or Rover panel chips).
-2. **Services / containers**: list the compose services with status, logs and restart (Portainer-like, read-mostly).
-3. **Log Browser**: ArduPilot `.bin` logs list, download, plot (we have `plot_track.py`; already a pending item).
+2. **Services / containers** (read-only list DONE, on `/system/`): list the compose services with status, logs and restart (Portainer-like, read-mostly).
+3. **Log Browser** (DONE 2026-12-03, `/logs/`): ArduPilot `.bin` logs list, download, plot (we have `plot_track.py`; already a pending item).
 4. **MAVLink Inspector**: live message list (bridge already sees them); good for debugging.
 5. **Terminal**: BlueOS uses ttyd (web tmux). Still the owner's decision: full shell vs a container.
 6. **Parameters**: view (read-only first); editing changes the vehicle, so owner sign-off.

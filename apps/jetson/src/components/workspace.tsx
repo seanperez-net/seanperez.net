@@ -10,6 +10,7 @@ import { isBrowser } from "@qwik.dev/core/build";
 import { Badge, IconButton, List, Tabs } from "@seanperez/ui";
 import { usePanel, type PanelTab } from "../rover/panel-context";
 import { useRover } from "../rover/rover-context";
+import { timeOfDay } from "../rover/time";
 
 /**
  * The workspace (2026-12-02, owner: "like VS Code ... the bottom one with my terminal"): the ONE
@@ -174,7 +175,7 @@ export const Workspace = component$(() => {
                     <List.Item
                       key={`${m.t}${m.text}`}
                       headline={m.text}
-                      supportingText={new Date(m.t * 1000).toLocaleTimeString()}
+                      supportingText={timeOfDay(m.t)}
                     />
                   ))}
               </List.Root>
