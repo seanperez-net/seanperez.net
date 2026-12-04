@@ -234,10 +234,11 @@ test.describe("choose a stop on the map", () => {
     await expect(panel.getByRole("button", { name: "Click the map to place it" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(pick).toBeVisible();
-    // A click on the map now sets nothing.
+    // A click on the map now sets nothing. Off centre: "This device" is stubbed at the map's centre, and a
+    // click on its marker opens the Devices panel (the built Worker draws it before this click).
     const canvas = page.locator("main canvas").first();
     const box = (await canvas.boundingBox())!;
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.click(box.x + box.width / 4, box.y + box.height / 4);
     await expect(panel.getByRole("list", { name: "Stops" }).getByRole("listitem").first()).toContainText("Not set");
   });
 });

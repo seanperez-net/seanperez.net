@@ -218,7 +218,10 @@ test("rail hops between sections throw nothing; hover shows each section's card"
   await rail.getByRole("link", { name: "Contacts", exact: true }).hover();
   await expect(drawer.getByRole("link", { name: "Create contact" })).toBeVisible();
   await rail.getByRole("link", { name: "Messages", exact: true }).hover();
-  await expect(drawer.getByRole("button", { name: "New chat" }).or(drawer.getByRole("link", { name: "New chat" }))).toBeVisible();
+  // "New chat" is WIP (`demo/wip.ts`): off in builds, so only `pnpm dev` shows it (E2E_BUILD=1 runs the build).
+  if (!process.env.E2E_BUILD)
+    await expect(drawer.getByRole("button", { name: "New chat" }).or(drawer.getByRole("link", { name: "New chat" }))).toBeVisible();
+  else await expect(drawer.getByRole("link", { name: "Home", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

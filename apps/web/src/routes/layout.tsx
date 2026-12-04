@@ -5,6 +5,7 @@ import {
   isServer,
   useComputed$,
   useContextProvider,
+  untrack,
   useSignal,
   useTask$,
   useVisibleTask$,
@@ -211,8 +212,19 @@ export default component$(() => {
   // DEMO: Contact me open on the first load is the showcase; with the layer off the pane starts
   // closed and nothing is chosen (`demo/demo.ts`).
   const supportExpanded = useSignal(DEMO);
-  const activeCompanion = useSignal<string | null>(
-    DEMO ? CONTACT_COMPANION_ID : null,
+  // A link to a device (`/maps/?node=`) starts on the Devices panel, chosen HERE, where the
+  // panel's body and title are both rendered (2026-12-04): the map's first browser task chose it
+  // later, so a tap on the phone's side panel button before that opened Contact me. Read once,
+  // untracked (rule Q12: no signal read subscribes this layout).
+  const activeCompanion = useSignal<string | null>(() =>
+    untrack(
+      () =>
+        loc.url.pathname === "/maps/" && loc.url.searchParams.has("node"),
+    )
+      ? "nodes"
+      : DEMO
+        ? CONTACT_COMPANION_ID
+        : null,
   );
   // The route's panels, then Contact (read in `useComputed$`, rule Q12).
   // The rail destination the page is in: the page itself, or the destination it sits under
