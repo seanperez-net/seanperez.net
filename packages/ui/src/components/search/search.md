@@ -24,10 +24,7 @@ docked in larger breakpoints"). The app bar starts with the search ICON at every
   collapses it back to the icon (Escape also returns focus to the icon). Choosing a result
   collapses it too and returns focus to the icon (2026-11-24: it fell to the body, as the
   focused input was hidden); both retry once per frame until the icon is shown again.
-- State: `expanded` and `surface` in the context. Visibility is the component's own classes from
-  that state (`hidden` / `max-sm:hidden` on the bar, `sm:hidden` on the expanded trigger, the
-  list `max-sm:hidden`). The window width is read once, in the click handler
-  (`matchMedia("(min-width: 600px)")`), never in render (L19).
+- State: `expanded` and `surface` in the context. Visibility follows attributes (rule U11, 2026-12-08): the bar and the trigger carry `data-expand` (`collapsed` / `expanded`, adaptive only) and the bar `data-open` (its view is open: 12dp padding instead of 24dp); their classes are `data-[expand=collapsed]:hidden`, `max-sm:data-[expand=expanded]:hidden` on the bar and `sm:data-[expand=expanded]:hidden` on the trigger. `searchBarVariants` keeps only the props (`disabled`, `size`); its `focused` / `expand` variants and the trigger's `expand` are gone. The list stays `max-sm:hidden`. The window width is read once, in the click handler (`matchMedia("(min-width: 600px)")`), never in render (L19).
 - The input shows after Qwik's render, so the Trigger focuses it on the next frame, retrying up
   to 10 frames (`focusWhenShown`; our Menu also focuses on the next frame). A single
   `requestAnimationFrame` was not enough with a real click (Chrome, 2026-11-23).

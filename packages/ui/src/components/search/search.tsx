@@ -104,13 +104,14 @@ export const searchBarVariants = tv({
     "w-full rounded-full",
     "bg-surface-container-high focus-within:bg-surface-container-highest",
     "transition-all duration-medium-2 ease-standard motion-reduce:transition-none",
+    // M3: 24dp padding unfocused, 12dp while its view is open (search bar measurements). State
+    // from the bar's own `data-open` (rule U11).
+    "gap-1 ps-6 pe-6 data-open:ps-3 data-open:pe-3",
+    // `layout="adaptive"`: the bar shows only once the Trigger expanded it, and never below
+    // 600px (there the Trigger opens the full-screen view). State: `data-expand`.
+    "data-[expand=collapsed]:hidden max-sm:data-[expand=expanded]:hidden",
   ],
   variants: {
-    // M3: 24dp padding unfocused, 12dp focused (search bar measurements).
-    focused: {
-      true: "gap-1 ps-3 pe-3",
-      false: "gap-1 ps-6 pe-6",
-    },
     disabled: {
       true: "pointer-events-none cursor-default opacity-disabled",
     },
@@ -118,16 +119,8 @@ export const searchBarVariants = tv({
       default: "h-14 max-w-180 min-w-90",
       compact: "h-12 max-w-180 min-w-0",
     },
-    /**
-     * `layout="adaptive"`: the bar shows only once the Trigger expanded it, and never below 600px
-     * (there the Trigger opens the full-screen view).
-     */
-    expand: {
-      collapsed: "hidden",
-      expanded: "max-sm:hidden",
-    },
   },
-  defaultVariants: { focused: false, size: "default" },
+  defaultVariants: { size: "default" },
 });
 
 export const searchViewVariants = tv({
@@ -586,7 +579,7 @@ const Bar = component$<SearchBarProps>(
           aria-label={ariaLabel ?? placeholder}
           aria-haspopup="dialog"
           class={[
-            searchBarVariants({ focused: false, disabled, size }),
+            searchBarVariants({ disabled, size }),
             "focus-ring cursor-pointer",
             className,
           ]}
@@ -641,20 +634,15 @@ const Bar = component$<SearchBarProps>(
       <div
         {...rest}
         data-focus-indicator="search-view"
-        class={[
-          searchBarVariants({
-            focused: ctx.open.value,
-            disabled,
-            size,
-            expand:
-              ctx.layout !== "adaptive"
-                ? undefined
-                : ctx.expanded.value
-                  ? "expanded"
-                  : "collapsed",
-          }),
-          className,
-        ]}
+        data-open={ctx.open.value ? "" : undefined}
+        data-expand={
+          ctx.layout !== "adaptive"
+            ? undefined
+            : ctx.expanded.value
+              ? "expanded"
+              : "collapsed"
+        }
+        class={[searchBarVariants({ disabled, size }), className]}
       >
         {/* A stable wrapper: swapping the icon for the back button as a direct sibling of the
             input made Qwik move the input, which dropped its focus (e-store, 2026-11-16). */}
@@ -903,11 +891,9 @@ const View = component$<SearchViewProps>(
 
 // ─── Search.Trigger ──────────────────────────────────────────────────────────
 
+/** `layout="adaptive"`: from 600px the icon gives way to the bar it expanded into (`data-expand`). */
 export const searchTriggerVariants = tv({
-  variants: {
-    /** `layout="adaptive"`: from 600px the icon gives way to the bar it expanded into. */
-    expand: { collapsed: "", expanded: "sm:hidden" },
-  },
+  base: "sm:data-[expand=expanded]:hidden",
 });
 
 export type SearchTriggerProps = Omit<
@@ -944,17 +930,14 @@ const Trigger = component$<SearchTriggerProps>(
         // Only `fullscreen` always opens a dialog; docked it moves focus to the bar, and adaptive
         // depends on the window (a dialog below 600px, the bar in place from 600px).
         aria-haspopup={ctx.layout === "fullscreen" ? "dialog" : undefined}
-        class={[
-          searchTriggerVariants({
-            expand:
-              ctx.layout !== "adaptive"
-                ? undefined
-                : ctx.expanded.value
-                  ? "expanded"
-                  : "collapsed",
-          }),
-          className,
-        ]}
+        data-expand={
+          ctx.layout !== "adaptive"
+            ? undefined
+            : ctx.expanded.value
+              ? "expanded"
+              : "collapsed"
+        }
+        class={[searchTriggerVariants(), className]}
         onClick$={open$}
       />
     );

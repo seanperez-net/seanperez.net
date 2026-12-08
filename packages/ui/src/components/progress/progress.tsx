@@ -53,9 +53,34 @@ export const linearProgressVariants = tv({
     // Flex follows the text direction, so the determinate bar fills from the inline start in
     // right-to-left text by itself. The indeterminate bar is drawn in physical coordinates and is
     // mirrored instead (`indeterminateRtl`).
-    root: ["relative", "flex", "w-full", "items-center", "overflow-hidden"],
-    indicator: ["shrink-0", "rounded-full", "bg-primary"],
-    track: ["relative", "flex-1", "rounded-full", "bg-secondary-container"],
+    // `group/progress`: the determinate bar's STATE is on the root (rule U11): `data-wave` (the
+    // wave shows; it flattens near 0 and 100%) and `data-empty` (nothing done yet).
+    root: [
+      "group/progress",
+      "relative",
+      "flex",
+      "w-full",
+      "items-center",
+      "overflow-hidden",
+    ],
+    indicator: [
+      "shrink-0",
+      "rounded-full",
+      "bg-primary",
+      "group-data-wave/progress:h-full",
+      "group-data-wave/progress:rounded-none",
+      "group-data-wave/progress:motion-reduce:animate-none",
+      // Nothing done yet: no active indicator, no gap.
+      "group-data-empty/progress:hidden",
+    ],
+    track: [
+      "relative",
+      "flex-1",
+      "rounded-full",
+      "bg-secondary-container",
+      "ms-1",
+      "group-data-empty/progress:ms-0",
+    ],
     stop: [
       "absolute",
       "inset-e-0",
@@ -84,22 +109,36 @@ export const linearProgressVariants = tv({
         line: "inset-y-0",
       },
     },
-    /** With the wave the box is 10dp (thick 14dp); the track stays flat in the middle. */
+    /**
+     * The `wavy` PROP. The box is 10dp (thick 14dp) whether or not the wave shows, so nothing
+     * jumps; the track stays flat in the middle. Indeterminate lines always wave.
+     */
     wavy: {
-      true: {
-        indicator: "h-full rounded-none motion-reduce:animate-none",
-        line: "rounded-none motion-reduce:animate-none",
-      },
+      true: { line: "rounded-none motion-reduce:animate-none" },
       false: {},
     },
-    /** Nothing done yet: no active indicator, no gap. */
-    empty: { true: { indicator: "hidden" }, false: { track: "ms-1" } },
   },
   compoundVariants: [
-    { wavy: true, thickness: "default", class: { root: "h-2.5" } },
-    { wavy: true, thickness: "thick", class: { root: "h-3.5" } },
+    {
+      wavy: true,
+      thickness: "default",
+      class: {
+        root: "h-2.5",
+        indicator: "group-data-wave/progress:progress-wave",
+        line: "progress-wave-short",
+      },
+    },
+    {
+      wavy: true,
+      thickness: "thick",
+      class: {
+        root: "h-3.5",
+        indicator: "group-data-wave/progress:progress-wave-thick",
+        line: "progress-wave-thick-short",
+      },
+    },
   ],
-  defaultVariants: { thickness: "default", wavy: false, empty: false },
+  defaultVariants: { thickness: "default", wavy: false },
 });
 
 export type LinearProgressProps = ProgressCommonProps & {
@@ -131,15 +170,9 @@ const Linear = component$<LinearProgressProps>(
     id,
   }) => {
     const p = fraction(value, max);
-    const thick = thickness === "thick";
 
     if (p === null) {
       const v = linearProgressVariants({ thickness, wavy });
-      const waveClass = wavy
-        ? thick
-          ? "progress-wave-thick-short"
-          : "progress-wave-short"
-        : "";
       return (
         <div
           id={id}
@@ -166,7 +199,7 @@ const Linear = component$<LinearProgressProps>(
           {[1, 2].map((n) => (
             <div
               key={n}
-              class={[v.line(), waveClass]}
+              class={v.line()}
               style={{
                 left: `calc(var(--progress-t${n}) * 100%)`,
                 width: `calc((var(--progress-h${n}) - var(--progress-t${n})) * 100%)`,
@@ -177,12 +210,7 @@ const Linear = component$<LinearProgressProps>(
       );
     }
 
-    const showWave = wavy && waveShows(p);
-    const v = linearProgressVariants({
-      thickness,
-      wavy: showWave,
-      empty: p === 0,
-    });
+    const v = linearProgressVariants({ thickness, wavy });
     return (
       <div
         id={id}
@@ -193,13 +221,13 @@ const Linear = component$<LinearProgressProps>(
         aria-valuemax={max}
         aria-valuenow={p * max}
         aria-valuetext={valueText}
-        // A wavy bar keeps its box height whether or not the wave shows, so nothing jumps.
-        class={[v.root(), wavy && (thick ? "h-3.5" : "h-2.5"), className]}
+        data-wave={wavy && waveShows(p) ? "" : undefined}
+        data-empty={p === 0 ? "" : undefined}
+        class={[v.root(), className]}
       >
         <div
           class={[
             v.indicator(),
-            showWave && (thick ? "progress-wave-thick" : "progress-wave"),
             "transition-[width] duration-medium-1 ease-standard motion-reduce:transition-none",
           ]}
           style={{ width: `${p * 100}%` }}
