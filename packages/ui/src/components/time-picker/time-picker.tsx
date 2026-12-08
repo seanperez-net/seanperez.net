@@ -73,7 +73,7 @@ export const timePickerVariants = tv({
     // The dial picker's hour / minute fields: toggles (M3 accessibility), 100 x 120dp
     // (132 wide for the 24-hour vertical dial), display-large.
     field: [
-      "relative flex h-30 w-25 shrink-0 cursor-pointer items-center justify-center rounded-lg",
+      "relative flex h-30 shrink-0 cursor-pointer items-center justify-center rounded-lg",
       "focus-ring bg-surface-container-lowest text-display-large text-on-surface tabular-nums",
       "aria-pressed:text-primary aria-pressed:inset-ring-2 aria-pressed:inset-ring-primary",
       "after:absolute after:inset-0 after:rounded-[inherit] after:bg-on-surface after:opacity-0",
@@ -82,9 +82,9 @@ export const timePickerVariants = tv({
     ],
     separator:
       "flex w-4 shrink-0 items-center justify-center text-display-large text-on-surface",
-    periods: "flex shrink-0 gap-2",
+    periods: "flex shrink-0 flex-col gap-2",
     period: [
-      "relative flex cursor-pointer items-center justify-center rounded-lg text-title-medium",
+      "relative flex cursor-pointer items-center justify-center rounded-lg",
       "focus-ring bg-surface-container-lowest text-on-surface-variant",
       "aria-checked:bg-primary-container aria-checked:text-on-primary-container",
       "after:absolute after:inset-0 after:rounded-[inherit] after:bg-current after:opacity-0",
@@ -102,6 +102,49 @@ export const timePickerVariants = tv({
     ],
     handle:
       "pointer-events-none absolute size-12 -translate-1/2 rounded-full bg-primary",
+    // The dialog's body. Its STATE is on it as attributes (rule U11): `data-view` (dial / input /
+    // scroll) and `data-horizontal` (the horizontal dial); the parts below read them through
+    // `group/tp`. M3: padding 12dp (24dp for the horizontal dial).
+    body: [
+      "group/tp flex flex-col rounded-[inherit] bg-surface-container-low [--field-bg:var(--color-surface-container-low)]",
+      "p-3 data-horizontal:p-6",
+    ],
+    // Fields (+ AM / PM) above the dial, or beside it when horizontal.
+    top: "flex flex-col items-center group-data-horizontal/tp:flex-row group-data-horizontal/tp:items-start group-data-horizontal/tp:gap-13",
+    fields: "flex flex-row gap-2 group-data-horizontal/tp:flex-col group-data-horizontal/tp:gap-4",
+    dialBox: "mt-6 group-data-horizontal/tp:mt-0",
+    // Input and scroll: 8dp, then a 48dp row (M3 input picker 304x200: 12 + 120 + 8 + 48 + 12).
+    actions: "mt-2 flex min-h-12 items-center gap-2 group-data-[view=dial]/tp:min-h-0",
+    // The scroll / input picker's column and its two ScrollFields.
+    scrollColumn: "flex min-w-0 flex-col",
+    scrollField: "",
+  },
+  // PROP variants only (set by the caller or by where a part is placed); state is above.
+  variants: {
+    /** Where AM / PM sits: in the dialog (stacked; a row beside a horizontal dial) or the inline picker. */
+    periods: {
+      dialog: {
+        periods: "group-data-horizontal/tp:flex-row",
+        period:
+          "h-14 w-14 text-title-medium group-data-horizontal/tp:h-10 group-data-horizontal/tp:w-25",
+      },
+      inline: { period: "h-10 w-10 text-label-large" },
+    },
+    /** `use24h` on the vertical dial: the fields are 132dp wide, else 100dp. */
+    wide: { true: { field: "w-33" }, false: { field: "w-25" } },
+    /** The inline picker's fields share its width. */
+    fill: {
+      true: { scrollColumn: "flex-1", scrollField: "min-w-25 flex-1" },
+      false: { scrollField: "w-25" },
+    },
+    /** The scroll field's height (no message line): 120 (M3 input picker), 140 inline. */
+    inline: { true: { scrollField: "h-35" }, false: { scrollField: "h-30" } },
+  },
+  defaultVariants: {
+    periods: "dialog",
+    wide: false,
+    fill: false,
+    inline: false,
   },
 });
 
@@ -183,26 +226,20 @@ const timeConfig = (
  * AM / PM: a radio group (M3 accessibility: "Use radio button semantics"), one Tab stop, the
  * arrow keys move and select.
  */
-const Periods = component$<{ layout: "stack" | "row" | "inline" }>(
+const Periods = component$<{ layout: "dialog" | "inline" }>(
   ({ layout }) => {
     const ctx = useContext(timeContextId);
-    const v = timePickerVariants();
+    const v = timePickerVariants({ periods: layout });
     const setPm = $(async (pm: boolean) => {
       const h = ctx.hour.value % 12;
       ctx.hour.value = pm ? h + 12 : h;
       await ctx.onDraft$?.();
     });
-    const size =
-      layout === "row"
-        ? "h-10 w-25"
-        : layout === "inline"
-          ? "h-10 w-10"
-          : "h-14 w-14";
     return (
       <div
         role="radiogroup"
         aria-label={ctx.cfg.value.periodLabel}
-        class={[v.periods(), layout === "row" ? "flex-row" : "flex-col"]}
+        class={v.periods()}
         // Arrows move to the other period and choose it (`utils/roving-focus.ts`).
         data-roving=""
         data-roving-items='[role="radio"]'
@@ -221,11 +258,7 @@ const Periods = component$<{ layout: "stack" | "row" | "inline" }>(
               aria-checked={checked ? "true" : "false"}
               tabIndex={checked ? 0 : -1}
               disabled={ctx.cfg.value.disabled}
-              class={[
-                v.period(),
-                size,
-                layout === "inline" ? "text-label-large" : "",
-              ]}
+              class={v.period()}
               onClick$={() => setPm(p === "pm")}
             >
               {p === "am" ? ctx.cfg.value.amLabel : ctx.cfg.value.pmLabel}
@@ -249,10 +282,9 @@ const DialFields = component$(() => {
         aria-pressed={ctx.selecting.value === "hour" ? "true" : "false"}
         aria-label={`${ctx.cfg.value.hourLabel} ${shownHour(ctx.hour.value, ctx.cfg.value.use24h)}`}
         disabled={ctx.cfg.value.disabled}
-        class={[
-          v.field(),
-          ctx.cfg.value.use24h && !ctx.cfg.value.horizontal ? "w-33" : "",
-        ]}
+        class={timePickerVariants({
+          wide: ctx.cfg.value.use24h && !ctx.cfg.value.horizontal,
+        }).field()}
         onClick$={() => (ctx.selecting.value = "hour")}
       >
         {pad(shownHour(ctx.hour.value, ctx.cfg.value.use24h))}
@@ -265,10 +297,9 @@ const DialFields = component$(() => {
         aria-pressed={ctx.selecting.value === "minute" ? "true" : "false"}
         aria-label={`${ctx.cfg.value.minuteLabel} ${ctx.minute.value}`}
         disabled={ctx.cfg.value.disabled}
-        class={[
-          v.field(),
-          ctx.cfg.value.use24h && !ctx.cfg.value.horizontal ? "w-33" : "",
-        ]}
+        class={timePickerVariants({
+          wide: ctx.cfg.value.use24h && !ctx.cfg.value.horizontal,
+        }).field()}
         onClick$={() => (ctx.selecting.value = "minute")}
       >
         {pad(ctx.minute.value)}
@@ -287,7 +318,7 @@ const ScrollFields = component$<{ fill?: boolean }>(({ fill }) => {
       (ctx.invalid.value.hour || ctx.invalid.value.minute),
   );
   return (
-    <div class={["flex min-w-0 flex-col", fill ? "flex-1" : ""]}>
+    <div class={timePickerVariants({ fill: !!fill }).scrollColumn()}>
       <div
         class="flex min-w-0"
         // Space / Enter on a scroll field activates it for typing (M3 scroll-fields
@@ -323,11 +354,10 @@ const ScrollFields = component$<{ fill?: boolean }>(({ fill }) => {
           value={shownHour(ctx.hour.value, ctx.cfg.value.use24h)}
           mode={ctx.fieldMode.value}
           disabled={ctx.cfg.value.disabled}
-          class={[
-            fill ? "min-w-25 flex-1" : "w-25",
-            // The container's height (no message line): 120 (M3 input picker), 140 inline.
-            ctx.cfg.value.inline ? "h-35" : "h-30",
-          ]}
+          class={timePickerVariants({
+            fill: !!fill,
+            inline: !!ctx.cfg.value.inline,
+          }).scrollField()}
           onValueChange$={async (shown) => {
             ctx.hour.value = fromShownHour(
               Number(shown),
@@ -358,10 +388,10 @@ const ScrollFields = component$<{ fill?: boolean }>(({ fill }) => {
           value={ctx.minute.value}
           mode={ctx.fieldMode.value}
           disabled={ctx.cfg.value.disabled}
-          class={[
-            fill ? "min-w-25 flex-1" : "w-25",
-            ctx.cfg.value.inline ? "h-35" : "h-30",
-          ]}
+          class={timePickerVariants({
+            fill: !!fill,
+            inline: !!ctx.cfg.value.inline,
+          }).scrollField()}
           onValueChange$={async (m) => {
             ctx.minute.value = Number(m);
             await ctx.onDraft$?.();
@@ -792,6 +822,7 @@ const ModalPicker = component$<TimePickerModalProps>((props) => {
   const horizontalDial = useComputed$(
     () => view.value === "dial" && cfg.value.horizontal,
   );
+  const tp = timePickerVariants();
 
   return (
     <>
@@ -823,25 +854,16 @@ const ModalPicker = component$<TimePickerModalProps>((props) => {
           <div
             ref={bodyRef}
             // M3: the time picker's container is surface-container-low (the Modal's own is a
-            // basic dialog's, surface-container-high), padding 12dp.
-            class={[
-              "flex flex-col rounded-[inherit] bg-surface-container-low [--field-bg:var(--color-surface-container-low)]",
-              horizontalDial.value ? "p-6" : "p-3",
-            ]}
+            // basic dialog's, surface-container-high). Its state, for the parts' styles:
+            data-view={view.value}
+            data-horizontal={horizontalDial.value ? "" : undefined}
+            class={tp.body()}
           >
             <div
-              class={[
-                "flex",
-                horizontalDial.value
-                  ? "flex-row items-start gap-13"
-                  : "flex-col items-center",
-              ]}
+              class={tp.top()}
             >
               <div
-                class={[
-                  "flex",
-                  horizontalDial.value ? "flex-col gap-4" : "flex-row gap-2",
-                ]}
+                class={tp.fields()}
               >
                 {view.value === "dial" ? (
                   <DialFields />
@@ -849,22 +871,17 @@ const ModalPicker = component$<TimePickerModalProps>((props) => {
                   <ScrollFields key={opens.value} />
                 )}
                 {!cfg.value.use24h && (
-                  <Periods layout={horizontalDial.value ? "row" : "stack"} />
+                  <Periods layout="dialog" />
                 )}
               </div>
               {view.value === "dial" && (
-                <div class={horizontalDial.value ? "" : "mt-6"}>
+                <div class={tp.dialBox()}>
                   <Dial />
                 </div>
               )}
             </div>
             <div
-              class={[
-                "flex items-center gap-2",
-                // Input and scroll: 8dp, then a 48dp row (M3 input picker 304x200:
-                // 12 + 120 + 8 + 48 + 12).
-                view.value === "dial" ? "mt-2" : "mt-2 min-h-12",
-              ]}
+              class={tp.actions()}
             >
               <IconButton
                 icon={

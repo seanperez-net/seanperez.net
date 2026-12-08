@@ -348,6 +348,7 @@ const Root = component$<ComboboxRootProps>((props) => {
       data-qds-combobox=""
       // State for the styles only (a plain div may not carry aria-expanded / aria-invalid).
       data-open={open.value ? "" : undefined}
+      data-search={search.value ? "" : undefined}
       data-invalid={error.value ? "" : undefined}
       class={[styles.root(), className]}
     >
@@ -597,10 +598,9 @@ const Input = component$<ComboboxInputProps>(
         >
           <Icon
             name={ctx.search.value ? clearIcon : expandIcon}
-            class={[
-              "transition-transform duration-short-4 ease-standard motion-reduce:transition-none",
-              !ctx.search.value && ctx.open.value ? "rotate-180" : "",
-            ]}
+            // Turned while open, from the root's `data-open`; not while the clear icon shows
+            // (`data-search`).
+            class="transition-transform duration-short-4 ease-standard motion-reduce:transition-none group-data-open/combobox:group-not-data-search/combobox:rotate-180"
           />
         </button>
       </div>

@@ -12,6 +12,7 @@ import {
   useTask$,
 } from "@qwik.dev/core";
 import type { PropsOf, QRL, Signal } from "@qwik.dev/core";
+import { tv } from "tailwind-variants/lite";
 import { Button } from "../button";
 import { CalendarGrid, focusDay } from "../calendar/calendar-grid";
 import {
@@ -47,6 +48,46 @@ import { whenModal } from "../../utils/top-layer";
 import { useBindings } from "../../utils/bindings";
 import { useBoundSignal } from "../../utils/use-bound-signal";
 import { rovingKeys } from "../../utils/roving-focus";
+
+/**
+ * The modal picker's sizes and header (rules U9 / U11). `range` is the PROP (`mode`); the live
+ * state is on the dialog as `data-date-picker-view` (calendar / input) and
+ * `data-date-picker-compact`, read through `group/dp`.
+ * Widths: M3 modal date input 328dp, the calendar 360dp; the RANGE calendar is full screen when
+ * compact (no width) and a 40rem-high list otherwise. The range calendar's header sits under its
+ * close / Save bar (64dp start inset, title-large headline).
+ */
+const datePickerModalVariants = tv({
+  slots: {
+    content: [
+      "group/dp",
+      "data-[date-picker-view=input]:w-[min(20.5rem,calc(100dvw-2rem))]",
+    ],
+    header: "flex shrink-0 flex-col ps-6 pe-3 pt-4 pb-3",
+    headerRow: "mt-9 flex items-center justify-between gap-2",
+    headline: "min-w-0 text-headline-large text-on-surface",
+    inputs: "flex flex-col gap-2 px-6 pt-4",
+  },
+  variants: {
+    range: {
+      false: {
+        content: "data-[date-picker-view=calendar]:w-[min(22.5rem,calc(100dvw-2rem))]",
+      },
+      true: {
+        content: [
+          "data-[date-picker-view=calendar]:not-data-date-picker-compact:w-[min(22.5rem,calc(100dvw-2rem))]",
+          "data-[date-picker-view=calendar]:not-data-date-picker-compact:h-[min(40rem,calc(100dvh-3rem))]",
+        ],
+        header:
+          "group-data-[date-picker-view=calendar]/dp:ps-16 group-data-[date-picker-view=calendar]/dp:pt-0",
+        headerRow: "group-data-[date-picker-view=calendar]/dp:mt-2",
+        headline: "group-data-[date-picker-view=calendar]/dp:text-title-large",
+        inputs: "flex-row",
+      },
+    },
+  },
+  defaultVariants: { range: false },
+});
 
 /**
  * Material Design 3 date pickers: the docked date picker (`DatePicker.Root` + `Input` +
@@ -1076,6 +1117,7 @@ const ModalPicker = component$<DatePickerModalProps>((props) => {
   // The range picker's months scroll vertically (M3 range spec), full screen on compact windows
   // (M3 guidelines: "Full-screen ... recommended on compact"), a tall dialog on larger ones.
   const calendarRange = isRange;
+  const dp = datePickerModalVariants({ range: isRange });
 
   return (
     <>
@@ -1100,18 +1142,11 @@ const ModalPicker = component$<DatePickerModalProps>((props) => {
         <Modal.Content
           aria-labelledby={titleId}
           data-qds-date-picker-modal={isRange ? "range" : "single"}
-          class={[
-            inputView.value || !calendarRange || !compact.value
-              ? inputView.value
-                ? // M3 modal date input: 328dp wide.
-                  "w-[min(20.5rem,calc(100dvw-2rem))]"
-                : "w-[min(22.5rem,calc(100dvw-2rem))]"
-              : "",
-            calendarRange && !inputView.value && !compact.value
-              ? "h-[min(40rem,calc(100dvh-3rem))]"
-              : "",
-            props.class,
-          ]}
+          // State for the styles (rule U11): which view shows, and whether the window is
+          // compact (the range calendar is full screen there).
+          data-date-picker-view={inputView.value ? "input" : "calendar"}
+          data-date-picker-compact={compact.value ? "" : undefined}
+          class={[dp.content(), props.class]}
         >
           <div
             ref={bodyRef}
@@ -1137,31 +1172,14 @@ const ModalPicker = component$<DatePickerModalProps>((props) => {
               </div>
             )}
             {/* Header: supporting text, headline, the view switch. */}
-            <div
-              class={[
-                "flex shrink-0 flex-col pe-3",
-                calendarRange && !inputView.value
-                  ? "ps-16 pb-3"
-                  : "ps-6 pt-4 pb-3",
-              ]}
-            >
+            <div class={dp.header()}>
               <p id={titleId} class="text-label-large text-on-surface-variant">
                 {cfg.value.title}
               </p>
-              <div
-                class={[
-                  "flex items-center justify-between gap-2",
-                  calendarRange && !inputView.value ? "mt-2" : "mt-9",
-                ]}
-              >
+              <div class={dp.headerRow()}>
                 <h2
                   aria-live="polite"
-                  class={[
-                    "min-w-0 text-on-surface",
-                    calendarRange && !inputView.value
-                      ? "text-title-large"
-                      : "text-headline-large",
-                  ]}
+                  class={dp.headline()}
                 >
                   {headline.value}
                 </h2>
@@ -1184,10 +1202,7 @@ const ModalPicker = component$<DatePickerModalProps>((props) => {
 
             {inputView.value ? (
               <div
-                class={[
-                  "flex gap-2 px-6 pt-4",
-                  isRange ? "flex-row" : "flex-col",
-                ]}
+                class={dp.inputs()}
               >
                 {isRange ? (
                   <>
@@ -1311,7 +1326,8 @@ const ModalPicker = component$<DatePickerModalProps>((props) => {
                       cfg.value.locale,
                     )}
                     trailingIcon="arrow_drop_down"
-                    class={yearView.value ? "[&_svg]:rotate-180" : ""}
+                    // The arrow follows the button's own `aria-expanded` (one source of state).
+                    class="aria-expanded:[&_svg]:rotate-180"
                     aria-label={`${cfg.value.yearMenuLabel}: ${formatMonthYear(viewYear.value, viewMonth.value, cfg.value.locale)}`}
                     aria-expanded={yearView.value ? "true" : "false"}
                     data-date-picker-menu="year"

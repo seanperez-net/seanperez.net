@@ -124,6 +124,14 @@ export const selectLabelVariants = tv({
   defaultVariants: { variant: "outlined" },
 });
 
+/** `Select.Value`'s placement per variant (U9: spacing lives in variants). */
+const selectValueVariants = tv({
+  base: "",
+  variants: {
+    variant: { outlined: "", filled: "self-end pb-2", plain: "", tonal: "" },
+  },
+});
+
 export const selectTriggerVariants = tv({
   base: [
     "relative",
@@ -758,7 +766,7 @@ const Value = component$<SelectValueProps>(
           "min-w-0 flex-1 truncate text-start",
           "data-placeholder:text-on-surface-variant",
           // Filled: under the floated label (e-store's).
-          ctx.variant.value === "filled" ? "self-end pb-2" : "",
+          selectValueVariants({ variant: ctx.variant.value }),
           className,
         ]}
       >

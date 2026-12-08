@@ -49,7 +49,7 @@ export const sheetVariants = tv({
     // `m-0 border-0 p-0 overflow-hidden` + the insets undo the UA popover box (inset 0, auto
     // margins, Canvas fill, border, padding, overflow auto). `max-w-160` = M3's 640dp cap.
     root: [
-      "fixed inset-x-0 top-auto bottom-0 z-auto mx-auto my-0 box-border flex w-full max-w-160 flex-col",
+      "group/sheet fixed inset-x-0 top-auto bottom-0 z-auto mx-auto my-0 box-border flex w-full max-w-160 flex-col",
       "overflow-hidden border-0 p-0",
       "rounded-t-xl bg-surface-container-low text-on-surface shadow-1",
       "h-(--sheet-drag,var(--sheet-height)) max-h-full",
@@ -68,17 +68,15 @@ export const sheetVariants = tv({
     // `touch-pan-x`: a vertical touch drag reaches the sheet's pointer listeners, a sideways
     // one still scrolls a chip row.
     header: "shrink-0 touch-pan-x",
-    body: "min-h-0 flex-1 overscroll-contain pb-[env(safe-area-inset-bottom,0px)]",
+    // At the largest detent (the root's `data-sheet-at-top`, which the drag code reads too) the
+    // body scrolls itself; below it a vertical drag is the sheet's and a sideways one pans.
+    body: [
+      "min-h-0 flex-1 overscroll-contain pb-[env(safe-area-inset-bottom,0px)]",
+      "touch-pan-x overflow-hidden",
+      "group-data-sheet-at-top/sheet:touch-auto group-data-sheet-at-top/sheet:overflow-y-auto",
+    ],
     status: "sr-only",
   },
-  variants: {
-    /** Internal: the sheet is at its largest detent, so the body scrolls itself. */
-    atTop: {
-      true: { body: "overflow-y-auto" },
-      false: { body: "touch-pan-x overflow-hidden" },
-    },
-  },
-  defaultVariants: { atTop: false },
 });
 
 export type SheetVariantProps = VariantProps<typeof sheetVariants>;
@@ -379,7 +377,7 @@ export const Sheet = component$<SheetProps>(
         </div>
         <div
           id={bodyId}
-          class={sheetVariants({ atTop: atTop.value }).body()}
+          class={v.body()}
           data-sheet-body=""
         >
           <Slot />
