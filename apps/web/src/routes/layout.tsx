@@ -10,6 +10,7 @@ import {
   useTask$,
   useVisibleTask$,
 } from "@qwik.dev/core";
+import { UpdateNotice } from "../components/update-notice";
 import { useLocation } from "@qwik.dev/router";
 import { AccountMenu, Layout, Snackbar } from "@seanperez/ui";
 import type {
@@ -443,6 +444,8 @@ export default component$(() => {
         {/* The floating Messages window: nothing until a page opens one; then a
           `popover="manual"` in the top layer, outside the scaffold grid. */}
         <MessagesWindowHost />
+        {/* "New version available · Reload" after a deploy (audit L2): renders nothing. */}
+        <UpdateNotice />
         {/* Always mounted (see the task above). No `header`: the pane titles itself with the open
           companion's label. The body is the open companion's panel, nothing while closed (so
           Turnstile's script loads only once Contact is opened). */}

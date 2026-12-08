@@ -33,6 +33,16 @@ const PUBLIC_FILES = [
   "icons/shortcut-maps-96.png",
 ];
 
+/**
+ * Production names carry a content hash (Qwik: `build/q-[hash].js`, `assets/[hash]-[name].[ext]`,
+ * installed `@qwik.dev/core/dist/optimizer.mjs` ~1212-1221; Rolldown's `[hash]` is 8 characters
+ * by default). The worker copies a file an earlier build stored under the same name instead of
+ * downloading it (`reuseEarlierBuilds`, audit M6), so a name WITHOUT a hash (a debug or dev-mode
+ * build names chunks `build/core.js`) would serve stale code forever: the build fails instead
+ * (RULE 3 panel 2026-12-07, all three reviewers).
+ */
+const HASHED = /^(build\/q-[A-Za-z0-9_-]{8}\.js|assets\/[A-Za-z0-9_-]{8}-[A-Za-z0-9._-]+)$/;
+
 export function swManifest(): Plugin {
   return {
     name: "spn-sw-manifest",
@@ -55,6 +65,22 @@ export function swManifest(): Plugin {
               !name.endsWith(".map"),
           )
           .sort();
+        const unhashed = files.filter((name) => !HASHED.test(name));
+        if (unhashed.length) {
+          this.error(
+            `service-worker.js: build files without a content hash (the worker would reuse stale copies): ${unhashed.slice(0, 5).join(", ")}`,
+          );
+        }
+        // Qwik's fingerprint of this build, also on the page as `<html q:manifest-hash>`: the
+        // update notice compares the two (`components/update-notice.tsx`). Qwik emits
+        // `q-manifest.json` in its own post `generateBundle`, before this one (`optimizer.mjs` ~1103).
+        const qManifest = bundle["q-manifest.json"];
+        const qwik =
+          qManifest?.type === "asset"
+            ? (JSON.parse(String(qManifest.source)) as { manifestHash?: string })
+                .manifestHash
+            : undefined;
+        if (!qwik) this.error("q-manifest.json (manifestHash) is not in the client build");
         const hash = createHash("sha256").update(files.join("\n"));
         const publicDir = this.environment.config.publicDir;
         for (const file of PUBLIC_FILES) {
@@ -70,7 +96,7 @@ export function swManifest(): Plugin {
         // A JSON string inside a JS string literal: `JSON.parse("...")` in the worker.
         worker.code = worker.code.replace(
           PLACEHOLDER,
-          JSON.stringify(JSON.stringify({ version, files })),
+          JSON.stringify(JSON.stringify({ version, files, qwik })),
         );
       },
     },

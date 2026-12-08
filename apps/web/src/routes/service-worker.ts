@@ -17,7 +17,8 @@
 //   worker) plus the main pages, into `spn-build-<version>`. All chunks, not only the ones used:
 //   Qwik loads an event handler's chunk on first use, so a chunk not stored is a button that does
 //   nothing offline. The list and the version come from the build (`scripts/sw-manifest.ts`):
-//   the router exposes no file list to a service worker in rc.5.
+//   the router exposes no file list to a service worker in rc.5. Files an earlier build already
+//   stored are copied from its cache, not downloaded again (`reuseEarlierBuilds`, audit M6).
 // - PAGES (navigations) and their data (`q-loader-*.json`, `q-route.json`, `/api/search`):
 //   network first, so online is always fresh; a copy goes to `spn-pages-<version>` (same build as
 //   the chunks the page asks for), capped. Offline: that copy, else `/offline/`. A navigation
@@ -48,6 +49,8 @@ interface BuildManifest {
   version: string;
   /** Every `build/` and `assets/` file, relative to the site root. */
   files: string[];
+  /** Qwik's `manifestHash` of this build (the page has it as `<html q:manifest-hash>`). */
+  qwik: string;
 }
 
 // Replaced at build time by `scripts/sw-manifest.ts` (the build fails if it is not found).
@@ -140,11 +143,52 @@ async function trim(cacheName: string, max: number) {
   );
 }
 
+/**
+ * The build files an earlier build already stored, copied into this build's cache; returns the
+ * ones still to download (audit M6, 2026-12-07: every deploy re-downloaded all ~800 files, about
+ * 5.6 MB). Safe because a `build/` or `assets/` name changes whenever its bytes do: Qwik names them
+ * `build/q-[hash].js` and `assets/[hash]-[name].[ext]` in production (installed
+ * `@qwik.dev/core/dist/optimizer.mjs` ~1212-1221), and Rolldown's `[hash]` is "based only on the
+ * content" of the chunk or asset (installed `rolldown` `define-config-*.d.mts`, `chunkFileNames`,
+ * `assetFileNames`). PROOFED 2026-12-07 against those sources, with two notes from the RULE 3
+ * panel: a few chunks are edited AFTER they are named (`generateBundle`: the router's `__LOADERS:`
+ * placeholders, Qwik's worker QRLs, unused here), filled with other files' names, so they change
+ * only when what they point at changes, which also renames the route chunks that import them; and
+ * a name without a hash (a debug build) fails the build (`scripts/sw-manifest.ts` `HASHED`).
+ * Public files (icons, manifest) keep their names when they change, so they are always downloaded.
+ */
+async function reuseEarlierBuilds(cache: Cache, urls: string[]) {
+  const earlier = await Promise.all(
+    (await caches.keys())
+      .filter((name) => name.startsWith(BUILD_PREFIX) && name !== PRECACHE)
+      .map((name) => caches.open(name)),
+  );
+  const missing: string[] = [];
+  for (let i = 0; i < urls.length; i += 50) {
+    await Promise.all(
+      urls.slice(i, i + 50).map(async (url) => {
+        for (const old of earlier) {
+          const copy = await old.match(url);
+          if (copy?.ok) return cache.put(url, copy);
+        }
+        missing.push(url);
+      }),
+    );
+  }
+  return missing;
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(PRECACHE);
-      const files = [...PUBLIC_FILES, ...BUILD.files.map((file) => `/${file}`)];
+      const files = [
+        ...PUBLIC_FILES,
+        ...(await reuseEarlierBuilds(
+          cache,
+          BUILD.files.map((file) => `/${file}`),
+        )),
+      ];
       // In batches, and past the HTTP cache (`reload`): one failure fails the install, and the
       // browser tries again on the next visit.
       for (let i = 0; i < files.length; i += 50) {
@@ -170,6 +214,12 @@ self.addEventListener("install", (event) => {
       await self.skipWaiting();
     })(),
   );
+});
+
+// "Which build are you?" (`components/update-notice.tsx`): a page compares the answer with its own
+// `<html q:manifest-hash>` and offers a reload only when they differ.
+self.addEventListener("message", (event) => {
+  if (event.data === "spn:build?") event.ports[0]?.postMessage(BUILD.qwik);
 });
 
 self.addEventListener("activate", (event) => {
