@@ -130,7 +130,6 @@ export const useContactBook = routeLoader$(async ({ platform }) => {
  * The open contact's row key, or null on a list route: the site contact's id
  * (`/contacts/<id>/`), or `local/<id>` for one of the visitor's (`/contacts/local/<id>/`).
  */
-
 const detailId = (pathname: string) =>
   listForPath(pathname)
     ? null

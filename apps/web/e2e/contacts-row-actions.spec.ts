@@ -1,11 +1,27 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
  * The Contacts list's row actions (owner 2026-11-25, `List.Item actions`): Star, Edit and More
- * BESIDE each row's link (never inside it), hidden by opacity until the row is hovered or holds
- * focus (always shown on touch), and only the focused row's controls in the tab order. All local, a fresh
+ * BESIDE each row's link (never inside it), in their own column that is 0 wide and transparent
+ * until the row is hovered or holds focus (always shown on touch; 2026-12-09), and only the
+ * focused row's controls in the tab order. All local, a fresh
  * browser context per test. "Last edited" (`editedAt`) is `contacts-history-profile.spec.ts`.
  */
+
+/** The actions column is open: wide enough for every button, each a full 40px. */
+async function expectOpen(strip: Locator) {
+  await expect
+    .poll(() =>
+      strip.evaluate((el) => {
+        const w = el.getBoundingClientRect().width;
+        const buttons = [...el.querySelectorAll("button, a")].map(
+          (b) => b.getBoundingClientRect().width,
+        );
+        return buttons.length > 0 && w >= buttons.length * 40 && buttons.every((b) => b >= 40);
+      }),
+    )
+    .toBe(true);
+}
 
 async function createContact(page: Page, name: string) {
   await page.goto("/contacts/new/");
@@ -41,6 +57,9 @@ test("row actions: beside the link, shown on focus, star and More > Delete", asy
   await expect(strip).toHaveCSS("opacity", "0");
   await row.focus();
   await expect(strip).toHaveCSS("opacity", "1");
+  // ...and its column OPENS (2026-12-09 panel: opacity alone passes with a 0-wide column): the
+  // three 40px buttons fit, none clipped.
+  await expectOpen(strip);
 
   // Star from the row: the row's link is not followed.
   const url = page.url();
@@ -53,6 +72,9 @@ test("row actions: beside the link, shown on focus, star and More > Delete", asy
   // More > Delete moves it to the Trash, with Undo.
   await row.focus();
   await strip.getByRole("button", { name: `More actions for ${name}` }).click();
+  // The column stays open while its menu is (the menu is a popover inside it).
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+  await expectOpen(strip);
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(
     page.getByText(`${name} moved to Trash`, { exact: true }),
@@ -104,6 +126,7 @@ test("row actions: own column, no box of their own, text ends before them", asyn
   await row.hover();
   const strip = row.locator("[data-list-item-actions]");
   await expect(strip).toHaveCSS("opacity", "1");
+  await expectOpen(strip);
   const m = await row.evaluate((li) => {
     const link = li.querySelector(":scope > a")!.getBoundingClientRect();
     const actions = li.querySelector("[data-list-item-actions]")!;

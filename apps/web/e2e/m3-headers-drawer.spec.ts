@@ -405,3 +405,42 @@ test("full screen keeps the supporting pane and the create action @chromium", as
   await expect(fab).toBeHidden();
   await page.evaluate(() => document.exitFullscreen());
 });
+
+// 2026-12-09 (e-store's supporting pane: `panel` + `content`): the side panel does not scroll; its
+// header is the title row and its content the ONLY scroller below it, so the scrollbar starts under
+// the header and the header never moves. Wide only (Contact me is open beside the page from 840px).
+test("side panel: header is its own row, only the content scrolls", async ({ page, isMobile }) => {
+  test.skip(isMobile, "below 840px the side panel is a closed sheet");
+  await page.goto("/");
+  const content = page.locator("[data-qds-support-content]");
+  await expect(content).toBeVisible();
+  const m = await content.evaluate(async (c) => {
+    const panel = c.parentElement!;
+    const header = panel.querySelector(":scope > header")!;
+    const tall = document.createElement("div");
+    tall.style.height = "3000px";
+    c.appendChild(tall);
+    const before = header.getBoundingClientRect().top;
+    c.scrollTop = 500;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const out = {
+      contentScroll: c.scrollTop,
+      panelScroll: panel.scrollTop,
+      panelOverflow: getComputedStyle(panel).overflowY,
+      headerMoved: header.getBoundingClientRect().top - before,
+      contentTop: c.getBoundingClientRect().top,
+      headerBottom: header.getBoundingClientRect().bottom,
+      contentBottom: c.getBoundingClientRect().bottom,
+      panelBottom: panel.getBoundingClientRect().bottom,
+    };
+    tall.remove();
+    return out;
+  });
+  expect(m.contentScroll).toBe(500);
+  expect(m.panelScroll).toBe(0);
+  expect(m.panelOverflow).toBe("hidden");
+  expect(m.headerMoved).toBe(0);
+  // The scroller starts below the header and runs to the panel's bottom edge.
+  expect(m.contentTop).toBeGreaterThanOrEqual(m.headerBottom);
+  expect(Math.round(m.contentBottom)).toBe(Math.round(m.panelBottom));
+});

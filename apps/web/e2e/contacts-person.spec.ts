@@ -146,3 +146,26 @@ test("closing Create contact leaves no placeholder over the next contact", async
   const detail = page.locator("[data-qds-detail-pane]");
   await expect(detail.getByText("Select a contact")).toHaveCount(0);
 });
+
+// 2026-12-09 panel: the dialog routes now render inside the detail pane, which is hidden on a
+// list view in single-pane; the library keeps it as a 0x0 box while it holds a modal dialog. A
+// dialog in a `display: none` subtree is "open" but never painted, so check what is AT its centre.
+for (const path of ["/contacts/new/", "/contacts/import/", "/contacts/label/new/"]) {
+  test(`dialog route ${path} is painted over the list`, async ({ page }) => {
+    await page.goto(path);
+    const dialog = page.locator("dialog:modal");
+    await expect(dialog).toHaveCount(1);
+    await expect
+      .poll(() =>
+        dialog.evaluate((d) => {
+          const r = d.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) return false;
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!hit && d.contains(hit);
+        }),
+      )
+      .toBe(true);
+    // The list behind it is the view (single-pane: the list pane shows).
+    await expect(page.locator("[data-qds-list-pane]")).toBeVisible();
+  });
+}

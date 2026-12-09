@@ -42,10 +42,11 @@ export default component$(() => {
     ({ track }) => {
       // Not until the navigation has settled (2026-11-29): on a client navigation the router
       // updates `useLocation().url` one render AFTER the new page (rc.5 `forceStoreEffects` in
-      // its `.finally`), so the contacts layout first renders this page in the detail pane, then
-      // moves it after the panes (`DIALOG_ROUTE`). A dialog opened before the move was taken out
-      // of the top layer by it: left `open` but not modal, under the app bar (owner: "it gets
-      // overlapped ... if you refresh it works"). `isNavigating` turns false only after that.
+      // its `.finally`). Until 2026-12-09 the contacts layout then MOVED this page out of the detail
+      // pane, which took an already open dialog out of the top layer (owner: "it gets overlapped
+      // ... if you refresh it works"). The page no longer moves (one Slot; the library keeps a
+      // hidden detail pane holding a modal as a 0x0 box), but waiting for `isNavigating` to turn
+      // false still opens the dialog on the settled page.
       if (track(() => loc.isNavigating)) return;
       open.value = true;
     },
