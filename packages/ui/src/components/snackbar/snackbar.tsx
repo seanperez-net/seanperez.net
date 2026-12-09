@@ -47,7 +47,12 @@ export interface SnackbarConfig {
   action?: string;
   /** Put the action on its own line, under the text (M3's "longer action" configuration). */
   longerAction?: boolean;
-  /** Show the close icon button. */
+  /**
+   * Show the close icon button. Default: on when there is an `action` (2026-12-08, owner: the
+   * "Message deleted · Undo" snackbar could not be dismissed). A snackbar with an action never
+   * leaves by itself (M3 accessibility) and Escape only reaches it with focus inside, so without
+   * a close button the pointer had no way out. `false` drops it.
+   */
   showClose?: boolean;
   /** ms before it leaves by itself, 4000 to 10000 (M3). 0: stays. Ignored with an action. */
   duration?: number;
@@ -288,6 +293,8 @@ const Root = component$<SnackbarRootProps>(
           class={v.container()}
         >
           {state.items.slice(0, 1).map((item) => {
+            // Close shown by default when it stays (it has an action): see `showClose`.
+            const closeShown = item.showClose ?? !!item.action;
             const s = snackbarVariants({
               position,
               longerAction: !!item.longerAction && !!item.action,
@@ -302,7 +309,7 @@ const Root = component$<SnackbarRootProps>(
                 }}
               >
                 <div class={s.message()}>{item.message}</div>
-                {(item.action || item.showClose) && (
+                {(item.action || closeShown) && (
                   <div class={s.controls()}>
                     {item.action && (
                       <Button
@@ -315,7 +322,7 @@ const Root = component$<SnackbarRootProps>(
                         }}
                       />
                     )}
-                    {item.showClose && (
+                    {closeShown && (
                       <IconButton
                         look="inverse"
                         icon={closeIcon}

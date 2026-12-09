@@ -22,7 +22,9 @@ From e-store's `Snackbar` (`Snackbar.Root` provider with a queue, `useSnackbar()
 ("Dismiss"), `closeIcon` (`close`).
 
 `SnackbarConfig`: `message`, `action`, `longerAction` (the action on its own line under the text,
-M3's fifth configuration), `showClose`, `duration` (0 = stays), `onAction$`, `onDismiss$`.
+M3's fifth configuration), `showClose` (default: on when there is an `action`, since such a
+snackbar stays until closed; `false` drops it; 2026-12-08), `duration` (0 = stays), `onAction$`,
+`onDismiss$`.
 
 ## Behaviour
 

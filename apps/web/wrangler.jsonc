@@ -68,10 +68,11 @@
   // "vars": {  "MY_VARIABLE": "production_value" }
   "vars": {
     // The contact form's Turnstile SITE key: public by design (it is sent to every browser).
-    // EMPTY until the owner creates the widget (PLAN.md "Waiting on the owner"); while empty,
-    // /contact/ says the form is not open yet. The SECRET is `wrangler secret put
+    // Widget "seanperez.net contact" (managed, domain seanperez.net, which covers www), created
+    // 2026-12-08 with `wrangler turnstile widget create`. While this or the secret is missing,
+    // the form says it is not open yet. The SECRET is `wrangler secret put
     // TURNSTILE_SECRET_KEY`, never here. `.dev.vars` overrides both with Cloudflare's test keys.
-    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGm5fiI0D10xjD4k",
     // The hostnames Siteverify may report for a token (the widget's own domains).
     "TURNSTILE_HOSTNAMES": "seanperez.net,www.seanperez.net",
   },
