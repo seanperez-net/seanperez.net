@@ -28,6 +28,11 @@ snackbar stays until closed; `false` drops it; 2026-12-08), `duration` (0 = stay
 
 ## Behaviour
 
+- Swipe to dismiss (2026-12-08, owner; HOUSE, M3's web pages name no swipe): on touch or pen,
+  drag it sideways; past 45px it slides out that way and closes (as the close button), short of
+  it it springs back. A mouse drag selects text instead; buttons inside are never a swipe start.
+  The gesture is e-store's `sonner` toast, rewritten horizontal only with `pointercancel`.
+
 - One at a time; later ones queue and show after the current one's 150ms exit.
 - Leaves by itself after `duration` (M3: 4 to 10s), never when it has an action (M3
   accessibility). The action closes it.

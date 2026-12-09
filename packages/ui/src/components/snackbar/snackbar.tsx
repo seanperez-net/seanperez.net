@@ -126,6 +126,14 @@ export const snackbarVariants = tv({
       "shadow-3",
       "ps-4",
       "pe-2",
+      // Swipe to dismiss (see `swipeStart`): follows the finger, slides back or out.
+      "touch-pan-y",
+      "translate-x-[var(--snackbar-dx,0px)]",
+      "transition-[translate]",
+      "duration-short-3",
+      "ease-standard",
+      "data-swiping:transition-none",
+      "motion-reduce:transition-none",
     ],
     // body-medium; 14dp above and below gives M3's 48dp for one line and 68dp for two.
     message: ["min-w-0", "flex-1", "py-3.5", "pe-2", "text-body-medium"],
@@ -175,6 +183,48 @@ const focusShortcut = sync$((event: KeyboardEvent) => {
   (window as { snackbarReturnFocus?: Element | null }).snackbarReturnFocus =
     document.activeElement;
   button.focus();
+});
+
+/**
+ * Swipe to dismiss (owner, 2026-12-08). HOUSE: M3's web snackbar pages name no swipe (read
+ * 2026-12-08); the gesture is e-store's `sonner` toast (45px threshold), rewritten horizontal
+ * only, with `pointercancel`, and touch / pen only (a mouse drag selects the text). The move runs
+ * synchronously and writes `--snackbar-dx` straight on the surface: no signal, no re-render.
+ * `touch-action: pan-y` leaves vertical scrolling to the browser, which then cancels the swipe.
+ * `sync$` bodies are serialized alone: no outer names inside them.
+ */
+const swipeStart = sync$((event: PointerEvent, el: HTMLElement) => {
+  if (event.pointerType === "mouse") return;
+  if ((event.target as Element).closest("button")) return;
+  el.dataset.swipeX = String(event.clientX);
+  // Throws for a pointer that is no longer active; the swipe still works without capture.
+  try {
+    el.setPointerCapture(event.pointerId);
+  } catch {
+    /* not captured */
+  }
+});
+const swipeMove = sync$((event: PointerEvent, el: HTMLElement) => {
+  const start = el.dataset.swipeX;
+  if (start === undefined) return;
+  el.setAttribute("data-swiping", "");
+  el.style.setProperty("--snackbar-dx", `${event.clientX - Number(start)}px`);
+});
+/** Past 45px it slides out its own way and is marked `data-swiped`; short of it, back. */
+const swipeEnd = sync$((event: PointerEvent, el: HTMLElement) => {
+  const start = el.dataset.swipeX;
+  if (start === undefined) return;
+  delete el.dataset.swipeX;
+  el.removeAttribute("data-swiping");
+  const dx =
+    event.type === "pointercancel" ? 0 : event.clientX - Number(start);
+  if (Math.abs(dx) >= 45) {
+    el.style.setProperty(
+      "--snackbar-dx",
+      `${Math.sign(dx) * el.offsetWidth}px`,
+    );
+    el.setAttribute("data-swiped", "");
+  } else el.style.removeProperty("--snackbar-dx");
 });
 
 /**
@@ -307,6 +357,15 @@ const Root = component$<SnackbarRootProps>(
                 onKeyDown$={(event: KeyboardEvent) => {
                   if (event.key === "Escape") leave$(item.id);
                 }}
+                onPointerDown$={swipeStart}
+                onPointerMove$={swipeMove}
+                onPointerUp$={[
+                  swipeEnd,
+                  $((_: PointerEvent, el: HTMLElement) => {
+                    if (el.hasAttribute("data-swiped")) leave$(item.id);
+                  }),
+                ]}
+                onPointerCancel$={swipeEnd}
               >
                 <div class={s.message()}>{item.message}</div>
                 {(item.action || closeShown) && (
