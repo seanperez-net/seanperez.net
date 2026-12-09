@@ -583,19 +583,41 @@ export const layoutVariants = tv({
       "motion-reduce:backdrop:transition-none",
     ],
     // The part that scrolls: the pane's header and its body, on the pane ruler grid.
+    // FROM E-STORE (`panel` + `content`, aligned 2026-12-08, owner): the panel is the ruler grid
+    // and does NOT scroll: the header is its title row, `supportContent` its body row and the only
+    // scroller, so the scrollbar starts under the header (no sticky header, no track margin).
+    // The body row is the panel's height (e-store's `scroll="content"`, which its contacts uses).
     supportPanel: [
       "layout-pane-rulers",
       "min-h-0",
       "flex-1",
+      "overflow-hidden",
+      "[--layout-pane-rulers-body:minmax(0,1fr)]",
+      "pb-0!",
+      // From 840px the panel is the pane's surface, of its final width (see `supportingPane`).
+      "support-pane:layout-slide-content",
+      "support-pane:rounded-(--layout-pane-radius)",
+      "support-pane:bg-surface",
+    ],
+    // The body row: inset to inset on the panel's columns (subgrid), each child on the content
+    // column; the bottom inset inside the scroller, so the last row scrolls clear of the edge.
+    supportContent: [
+      // `!`: the ruler grid's `> :not(.pane-header-bleed)` rule (0,2,0) puts every other child on
+      // the content column; the body row runs inset to inset, as the header does.
+      "col-[inset-start/inset-end]!",
+      "grid",
+      "grid-cols-subgrid",
+      "content-start",
+      "min-h-0",
+      "min-w-0",
       "overflow-y-auto",
       "overscroll-contain",
       "scrollbar-pane",
       // Below 840px only the start-side corners are round; the bar is on the square end side.
       "support-sheet:[--scrollbar-track-margin:0px]",
-      // From 840px the panel is the pane's surface, of its final width (see `supportingPane`).
-      "support-pane:layout-slide-content",
-      "support-pane:rounded-(--layout-pane-radius)",
-      "support-pane:bg-surface",
+      "pb-[max(var(--layout-margin),var(--layout-pane-safe-bottom,0px))]",
+      "*:col-[pane-start/pane-end]",
+      "*:min-w-0",
     ],
     // The pane header takes the sheet's surface below 840px.
     supportHeader: [
@@ -2807,7 +2829,9 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
                 />
               </div>
             </header>
-            <Slot />
+            <div class={styles.supportContent()} data-qds-support-content="">
+              <Slot />
+            </div>
           </div>
         </aside>
         {/* Below 600px the opener is `Layout.AppBar`'s side-panel action (2026-11-29): the

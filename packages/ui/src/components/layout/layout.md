@@ -995,6 +995,10 @@ control must be on screen wherever the app bar's opener would be (below 600px).
 
 ### Pane header on scroll (2026-11-29)
 
+**Superseded 2026-12-08 (owner: align to e-store):** the header never changes on scroll, as
+e-store's (`pane-header.tsx` `bg-surface`, no scroll animation): no colour change, no shadow. The
+colour change and the band behind the scrollbar below are removed. HISTORY:
+
 M3 app bar tokens (material-web v0_192 `top-app-bar-small`): `container-color` `surface`,
 `on-scroll-container-color` `surface-container`. The pane header follows them by CSS alone (a
 scroll-driven animation over the pane's first 4px, `pane-header-bleed`). Checked in Chrome on

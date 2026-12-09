@@ -24,7 +24,6 @@ import {
   Menu,
 } from "@seanperez/ui";
 import { AppActionFab, appActionFor } from "../../components/app-action";
-import { ContactsPlaceholder } from "../../components/contacts-placeholder";
 import {
   ConfirmDialog,
   LabelNameDialog,
@@ -131,15 +130,6 @@ export const useContactBook = routeLoader$(async ({ platform }) => {
  * The open contact's row key, or null on a list route: the site contact's id
  * (`/contacts/<id>/`), or `local/<id>` for one of the visitor's (`/contacts/local/<id>/`).
  */
-/**
- * A route that is only a dialog over the list: Create contact, Create label, Import. Its page is
- * rendered OUTSIDE both panes (fix 2026-11-24, found by the WebKit run): it is a list view, so in
- * single-pane the detail pane is `display: none`, and a modal `<dialog>` inside a `display: none`
- * box opens (the page goes inert) but is neither painted nor in the accessibility tree (CSS
- * Display: `display: none` removes the subtree; the top layer does not lift it out). Visitors on
- * a phone tapped "Create contact" and every later tap did nothing.
- */
-const DIALOG_ROUTE = /^\/contacts\/(?:new|import|label\/new)\/?$/;
 
 const detailId = (pathname: string) =>
   listForPath(pathname)
@@ -256,7 +246,6 @@ export default component$(() => {
     detailId(loc.url.pathname) ? "detail" : "list",
   );
   const selectedId = useComputed$(() => detailId(loc.url.pathname) ?? "");
-  const dialogRoute = useComputed$(() => DIALOG_ROUTE.test(loc.url.pathname));
   // The list the pane shows: the route's; the full book beside a contact and behind a dialog.
   const list = useComputed$(() => {
     const own = listForPath(loc.url.pathname);
@@ -733,6 +722,9 @@ export default component$(() => {
                         }
                         headline={row.name}
                         supportingText={row.supporting || undefined}
+                        // M3 two-line row: ONE supporting line, ending in an ellipsis (e-store's
+                        // contact row; `item.md`). It wrapped to a third line when narrow.
+                        supportingLines="one"
                       />
                     ))}
                   </List.Root>
@@ -795,6 +787,9 @@ export default component$(() => {
                             }
                             headline={row.name}
                             supportingText={row.supporting || undefined}
+                            // M3 two-line row: ONE supporting line, ending in an ellipsis (e-store's
+                            // contact row; `item.md`). It wrapped to a third line when narrow.
+                            supportingLines="one"
                             aria-label={`Open ${row.name}`}
                             // Google's row actions (owner 2026-11-25): Star, Edit, More, beside
                             // the link (`List.Item actions`), on hover / focus, always on touch.
@@ -865,15 +860,16 @@ export default component$(() => {
           </div>
         </Layout.ListPane>
 
-        {/* The detail pane: the child route (a contact, or the placeholder). Hidden in
-            single-pane on a list route, where the list is the view. A dialog route's page goes
-            after the panes instead (`DIALOG_ROUTE`), and the placeholder stays here. One `<Slot>`
-            is rendered at a time (Qwik docs, "Slots": a Slot may be rendered conditionally; the
-            page reads only this layout's own context, so it does not depend on where it is). */}
+        {/* The detail pane: the child route (a contact, the placeholder, or a dialog route's page:
+            Create contact, Import, New label). ONE `<Slot>` that never moves (2026-12-09): it used
+            to move after the panes on a dialog route, and Qwik rc.5 never removed the detail
+            pane's old content when it moved back, so a "Select a contact" stacked per Create
+            contact and showed over the next contact (owner). A dialog route's modal shows from
+            the hidden pane: the library keeps a hidden detail pane holding an open modal dialog
+            as a 0x0 box (`layout.css` "List-detail"). */}
         <Layout.DetailPane>
-          {dialogRoute.value ? <ContactsPlaceholder /> : <Slot />}
+          <Slot />
         </Layout.DetailPane>
-        {dialogRoute.value && <Slot />}
       </Layout.ListDetail>
     </Layout.Pane>
   );

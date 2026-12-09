@@ -283,8 +283,9 @@ test("create action: in the docked drawer, the pane's FAB when undocked, never o
 });
 
 // Owner 2026-12-01: a list-detail's detail pane keeps its bottom inset under tall content (the
-// bleed `<main>`'s body row leaked into it), and the scrolled header colour runs the full width.
-test("detail pane: bottom inset under tall content; scrolled header band behind the scrollbar", async ({
+// bleed `<main>`'s body row leaked into it). Owner 2026-12-08: as e-store's, the header never
+// changes on scroll (no colour change, no shadow).
+test("detail pane: bottom inset under tall content; scrolled header unchanged", async ({
   page,
   isMobile,
 }) => {
@@ -296,16 +297,26 @@ test("detail pane: bottom inset under tall content; scrolled header band behind 
   const m = await article.evaluate(async (a) => {
     let sc = a.parentElement!;
     while (getComputedStyle(sc).overflowY !== "auto") sc = sc.parentElement!;
+    const header = sc.querySelector(".pane-header-bleed")!;
+    const frames = () =>
+      new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const atTop = getComputedStyle(header);
+    const rest = { bg: atTop.backgroundColor, shadow: atTop.boxShadow };
     sc.scrollTop = sc.scrollHeight;
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await frames();
+    const scrolled = getComputedStyle(header);
     return {
       gap: sc.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom,
-      band: getComputedStyle(sc).getPropertyValue("--pane-header-band").trim(),
-      header: getComputedStyle(sc.querySelector(".pane-header-bleed")!).backgroundColor,
+      rest,
+      bg: scrolled.backgroundColor,
+      shadow: scrolled.boxShadow,
+      pane: getComputedStyle(sc).backgroundColor,
     };
   });
   expect(m.gap).toBeGreaterThanOrEqual(16);
-  expect(m.band).toBe(m.header);
+  expect(m.bg).toBe(m.rest.bg);
+  expect(m.bg).toBe(m.pane);
+  expect(m.shadow).toBe(m.rest.shadow);
 });
 
 // Owner 2026-12-01: below 840px the drawer floats by itself (the dock choice is kept and returns

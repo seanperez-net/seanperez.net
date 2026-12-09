@@ -162,7 +162,6 @@ export const listItemVariants = tv({
       standard: "",
       segmented: [
         "bg-surface-container",
-        "[--list-actions-bg:var(--color-surface-container)]",
         // M3 Expressive: 4dp inner corners, 16dp outer, 16dp all round when selected.
         "rounded-xs",
         "first:rounded-t-lg",
@@ -242,15 +241,17 @@ export type ListItemVariantProps = VariantProps<typeof listItemVariants>;
 /**
  * `List.Item actions` (NEW 2026-11-25, owner; not in e-store): the row's own controls BESIDE its
  * link (a sibling of the `<a>`, never inside it: interactive content may not nest in an `<a>`,
- * HTML). The `<li>` becomes a two-column grid: the row (link or Item) and the actions share the
- * first row.
+ * HTML). The `<li>` becomes a two-column grid: the row (link or Item) in the first column, the
+ * actions in the second, where an Item's `end` would be (e-store's contact row puts its buttons in
+ * `end`; its rows are click rows, ours are links).
  *
- * - Where the pointer can hover (`@media (hover: hover)`): the row spans both columns and the
- *   actions lie over its end, shown on the row's hover or focus-within, hidden by OPACITY (never
- *   `visibility` / `display`: they stay in the tab order and the accessibility tree). Over the row
- *   they paint its surface (`--list-actions-bg`, default `surface`; the selected or segmented
- *   row's own fill) and its state layer (`background-image: inherit`), so no text shows through.
- * - Touch (`hover: none`): always shown, in their own column; the row's text ends before them.
+ * 2026-12-09 (owner: the buttons sat in "their own pane that cuts them off and has its own
+ * background"): the actions have their OWN column at every width and paint nothing. The `<li>`
+ * paints the row's state layers and selected fill across both columns, so there is no box over
+ * the row and nothing to clip a button's shape change. The row's text ends before the column.
+ * - Where the pointer can hover: the icons fade in on the row's hover or focus-within (opacity;
+ *   they stay in the tab order and the accessibility tree), with the buttons' own easing.
+ * - Touch (`hover: none`): always shown.
  * - Touch below 600px: NOT shown (2026-11-29, owner: "extra edit etc on the small screen"); the
  *   row spans both columns and opens its record, whose page has the same actions (Google
  *   Contacts' phone list has no row actions). Out of the tab order and accessibility tree there
@@ -258,30 +259,31 @@ export type ListItemVariantProps = VariantProps<typeof listItemVariants>;
  */
 export const listItemActionsVariants = tv({
   base: [
-    // 3px in from the row's end (`--outline-width-focus-ring`): the row's INWARD focus ring
-    // stays visible beside the strip (measured in Chrome 2026-11-25: the strip's fill covered
-    // it); the icons keep their 12dp end inset.
-    "relative z-1 col-start-2 row-start-1 flex items-center gap-0",
-    "me-(--outline-width-focus-ring) pe-[calc(0.75rem-var(--outline-width-focus-ring))]",
+    // The icons keep their 12dp end inset (M3 list: 16dp end padding, less the icon button's 4dp).
+    "relative z-1 col-start-2 row-start-1 flex items-center gap-0 pe-3",
     // Clicks on the actions never reach the row's own handler (`stoppropagation:click`, set on the
     // element), and their keys are their own (`navigateListItems`: a control keeps Enter / Space).
+    // Hidden where the pointer can hover: the column is 0 wide (and transparent), so the row's
+    // text uses the whole row; on the row's hover or focus-within (or while a menu in it is open)
+    // it takes the buttons' width and the text ends in its ellipsis before them, by CSS alone (as
+    // e-store's contact row: `hidden` until `group-hover`). Not `display: none`: the controls stay
+    // focusable, and focusing one opens the column (`focus-within`).
+    "[@media(hover:hover)]:max-w-0",
+    "[@media(hover:hover)]:pe-0",
+    "[@media(hover:hover)]:overflow-clip",
     "[@media(hover:hover)]:opacity-0",
-    "group-hover/list-item:opacity-100",
-    "group-focus-within/list-item:opacity-100",
-    "transition-opacity duration-150 ease-standard motion-reduce:transition-none",
-    "[@media(hover:hover)]:bg-(--list-actions-bg,var(--color-surface))",
-    "[@media(hover:hover)]:[background-image:inherit]",
-    "group-data-selected/list-item:bg-inherit",
-    // The row's corners (rounded / segmented rows).
-    "rounded-e-[inherit]",
+    "group-hover/list-item:max-w-none group-hover/list-item:pe-3 group-hover/list-item:overflow-visible group-hover/list-item:opacity-100",
+    "group-focus-within/list-item:max-w-none group-focus-within/list-item:pe-3 group-focus-within/list-item:overflow-visible group-focus-within/list-item:opacity-100",
+    // An open menu in the actions keeps them shown (its popover is inside this box).
+    "has-[:popover-open]:max-w-none has-[:popover-open]:pe-3 has-[:popover-open]:overflow-visible has-[:popover-open]:opacity-100",
+    "transition-opacity duration-short-4 ease-standard motion-reduce:transition-none",
     "[@media(hover:none)]:max-sm:hidden",
   ],
 });
 
-/** The row (link or Item) of a row with actions: the first column, both where actions overlay it. */
+/** The row (link or Item) of a row with actions: the first column; both on a phone (no actions). */
 const ROW_WITH_ACTIONS = [
   "col-start-1 row-start-1 min-w-0",
-  "[@media(hover:hover)]:col-end-3",
   "[@media(hover:none)]:max-sm:col-end-3",
 ];
 

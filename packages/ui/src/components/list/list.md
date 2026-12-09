@@ -130,23 +130,21 @@ button in the row's `end` of a link row would be nested in the link; `actions` r
 
 - Layout: the `<li>` becomes a two-column grid (`listItemVariants actions`); the row (link or
   Item) is column 1, the actions (`[data-list-item-actions]`, `listItemActionsVariants`) column 2.
-- Where the pointer can hover (`@media (hover: hover)`): the row spans both columns and the actions
-  lie over its end. They are hidden by OPACITY (never `visibility` / `display`), so they stay in
-  the tab order and the accessibility tree, and show on the row's `:hover` or `:focus-within`.
-  Over the row they paint the row's surface: `--list-actions-bg` (default `surface`; segmented
-  rows set `surface-container`; a selected row's container is inherited) under the row's own state
-  layer (`background-image: inherit`). A host whose list sits on another surface sets
-  `--list-actions-bg`.
-- Touch (`@media (hover: none)`): always shown, in their own column; the row's text ends before
-  them.
+- Their own column at every width (2026-12-09, owner: they sat in "their own pane that cuts them
+  off and has its own background"; until then they lay over the row's end on a pointer device in
+  a box painted with the row's surface, `--list-actions-bg`, now gone). They paint nothing: the
+  `<li>` paints the state layers and the selected fill across both columns. The row's text ends
+  before them, as before an Item's `end` (e-store's contact row puts its buttons in `end`).
+- Where the pointer can hover (`@media (hover: hover)`): hidden by OPACITY (never `visibility` /
+  `display`), so they stay in the tab order and the accessibility tree, and shown on the row's
+  `:hover` or `:focus-within`, or while a menu in them is open; `duration-short-4` (`IconButton`'s
+  duration), `ease-standard`.
+- Touch (`@media (hover: none)`): always shown.
 - Touch below 600px (2026-11-29, owner: "extra edit etc on the small screen"): hidden
   (`display: none`); the row spans both columns and opens its record, which has the same actions
   (Google Contacts' phone list shows no row actions).
-- The strip sits 3px in from the row's end (`--outline-width-focus-ring`), so the row's inward
-  focus ring shows beside it (in Chrome the strip's fill covered the ring before). Pressing a
-  control does not paint the row's pressed layer (`active:not-has-[...]`).
-- Over the row the strip covers its trailing text and `end` while shown (as Gmail's hover
-  actions); put nothing there that must stay readable on hover.
+- Pressing a control does not paint the row's pressed layer (`active:not-has-[...]`). The row's
+  text never runs under the controls: it ends (with its ellipsis) before their column.
 - Clicks on the actions stop at their wrapper (`stoppropagation:click`): the row's selection or
   `onClick$` does not run. Enter / Space on a control are the control's (`navigateListItems`).
 - Tab: only the row that holds focus keeps its controls in the tab order (`focusInList` marks the

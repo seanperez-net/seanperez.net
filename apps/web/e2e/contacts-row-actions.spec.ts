@@ -77,3 +77,70 @@ test("row actions: only the focused row's controls are Tab stops", { tag: "@dev"
   await expect(second).not.toHaveAttribute("tabindex", "-1");
   await expect(first).toHaveAttribute("tabindex", "-1");
 });
+
+// Owner 2026-12-09: the buttons sat in "their own pane that cuts them off and has its own
+// background", and the row's text ran on under them on hover (no ellipsis). Now they have their
+// own column: the link ends where they start, they paint nothing, and a long name ends in an
+// ellipsis before them. Pointer devices only (on touch below 600px they are hidden).
+test("row actions: own column, no box of their own, text ends before them", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "pointer only: no hover on touch, hidden below 600px");
+  const name = `Row Column ${"Long ".repeat(30)}${Date.now()}`;
+  await createContact(page, name);
+  await page.goto("/contacts/");
+  const row = page.locator("li[data-contact-id^='local/']", { hasText: "Row Column" });
+  // Not hovered: the actions take no width, the row's text uses the whole row (owner: the
+  // ellipsis only once the buttons appear).
+  await page.mouse.move(0, 0);
+  const rest = await row.evaluate((li) => ({
+    row: li.getBoundingClientRect().width,
+    link: li.querySelector(":scope > a")!.getBoundingClientRect().width,
+    actions: li.querySelector("[data-list-item-actions]")!.getBoundingClientRect().width,
+  }));
+  expect(rest.actions).toBe(0);
+  expect(Math.round(rest.link)).toBe(Math.round(rest.row));
+  await row.hover();
+  const strip = row.locator("[data-list-item-actions]");
+  await expect(strip).toHaveCSS("opacity", "1");
+  const m = await row.evaluate((li) => {
+    const link = li.querySelector(":scope > a")!.getBoundingClientRect();
+    const actions = li.querySelector("[data-list-item-actions]")!;
+    const a = actions.getBoundingClientRect();
+    const headline = [...li.querySelectorAll(".item *")].find(
+      (e) => !e.children.length && e.textContent!.includes("Row Column"),
+    ) as HTMLElement;
+    const h = headline.getBoundingClientRect();
+    const cs = getComputedStyle(actions);
+    return {
+      linkRight: link.right,
+      actionsLeft: a.left,
+      headlineRight: h.right,
+      bg: cs.backgroundColor,
+      image: cs.backgroundImage,
+      cut: headline.scrollWidth > headline.clientWidth,
+      overflow: getComputedStyle(headline).textOverflow,
+    };
+  });
+  // The link (and its text) ends where the actions begin: nothing runs under them.
+  expect(m.linkRight).toBeLessThanOrEqual(m.actionsLeft + 0.5);
+  expect(m.headlineRight).toBeLessThanOrEqual(m.actionsLeft + 0.5);
+  // The long name is cut with an ellipsis, not hidden under a box.
+  expect(m.cut).toBe(true);
+  expect(m.overflow).toBe("ellipsis");
+  // The actions paint nothing: the row's own hover fill shows through.
+  expect(m.bg).toBe("rgba(0, 0, 0, 0)");
+  expect(m.image).toBe("none");
+
+  // M3 two-line rows (owner 2026-12-09: "now the List has 3 rows of text"): in a narrow list the
+  // supporting line stays ONE line with an ellipsis, so every row with one is 72px.
+  const heights = await page.locator("[data-qds-list-pane] ul").first().evaluate((ul) => {
+    (ul as HTMLElement).style.width = "380px";
+    return [...ul.querySelectorAll("li")]
+      .filter((li) => li.querySelector(".item-supporting-text"))
+      .map((li) => Math.round(li.getBoundingClientRect().height));
+  });
+  expect(heights.length).toBeGreaterThan(0);
+  for (const h of heights) expect(h).toBe(72);
+});

@@ -564,7 +564,9 @@
 }
 
 /* Pane header: the title row. Its background runs inset to inset, its content sits on the
-   pane's content column, and it stays put while the pane scrolls. */
+   pane's content column, and it stays put while the pane scrolls. As e-store's (`pane-header`,
+   `bg-surface`): no colour change and no shadow on scroll (2026-12-08, owner: align to e-store;
+   the 2026-11-29 `surface-container` change and its 2026-12-01 band are removed). */
 @utility pane-header-bleed {
   grid-row: title-start / title-end;
   grid-column: inset-start / inset-end;
@@ -575,16 +577,6 @@
   position: sticky;
   top: 0;
   z-index: var(--z-pane-sticky);
-  /* M3 app bar (material-web tokens v0_192 `top-app-bar-small`): `surface` at rest,
-     `on-scroll-container-color` `surface-container` once the pane's content scrolls under it.
-     CSS only, by the pane's scroll position (a scroll-driven animation over the first 4px); a
-     pane that does not scroll (Messages' transcript scrolls in its own log) stays `surface`, as
-     does a browser without scroll timelines. 2026-11-29 (owner: surface heights audit). */
-  @supports (animation-timeline: scroll()) {
-    animation: pane-header-on-scroll linear both;
-    animation-timeline: scroll(nearest block);
-    animation-range: 0 4px;
-  }
   /* The title row runs 8px into the end inset (`action-end`), so a close button at its end has
      its icon on the margin line without a negative margin. */
   > * {
@@ -753,29 +745,6 @@
   --scrollbar-track-margin-start: var(--layout-pane-header);
 }
 
-/* The scrolled header colour runs the pane's FULL width (2026-12-01, owner: "its not the full
- * width"): the header ends at the scrollbar, so the pane paints the same colour as a header-tall
- * band behind its own scrollbar, on the same scroll position. A scroll container's own background
- * does not scroll with its content, so the band stays at the top. */
-@property --pane-header-band {
-  syntax: "<color>";
-  inherits: false;
-  initial-value: transparent;
-}
-@supports (animation-timeline: scroll()) {
-  .scrollbar-pane:has(> .pane-header-bleed) {
-    background-image: linear-gradient(
-      var(--pane-header-band),
-      var(--pane-header-band)
-    );
-    background-repeat: no-repeat;
-    background-size: 100% var(--layout-pane-header);
-    animation: pane-header-band-on-scroll linear both;
-    animation-timeline: scroll(self block);
-    animation-range: 0 4px;
-  }
-}
-
 /* ── List-detail (`Layout.ListDetail`, NEW 2026-11-24) ────────────────────────────────────────
  * M3 list-detail is TWO panes with the 24dp spacer between them. As the ONE root of the primary
  * pane (`Layout.Pane bleed`), the `<main>` paints no surface: the list and the detail panes are
@@ -807,6 +776,32 @@
 [data-qds-list-detail][data-panes="one"][data-view="list"]
   [data-qds-detail-pane] {
   display: none;
+}
+/* A detail pane hidden on a list view that holds an OPEN MODAL DIALOG (a dialog route's page:
+ * Contacts' Create contact, Import, New label) keeps a 0x0 box instead (2026-12-09): a modal
+ * `<dialog>` in a `display: none` subtree opens (the page goes inert) but is never painted, and the
+ * top layer does not lift it out. A modal dialog's containing block is the viewport, so the 0x0
+ * clipped box does not clip it. Lets the app keep its page in ONE `<Slot>` (moving the Slot out of
+ * the pane for dialog routes left stale content behind in Qwik rc.5). */
+[data-qds-list-detail][data-panes="one"][data-view="list"]
+  [data-qds-detail-pane]:has(dialog:modal) {
+  display: block;
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  padding: 0;
+  overflow: clip;
+}
+@container list-detail (max-width: 43rem) {
+  [data-qds-list-detail][data-view="list"]
+    [data-qds-detail-pane]:has(dialog:modal) {
+    display: block;
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    padding: 0;
+    overflow: clip;
+  }
 }
 
 /* Pane FAB (2026-12-01, owner after a RULE 3 panel): an app's create action is the list pane's
@@ -907,18 +902,6 @@
   }
   .layout-scaffold [data-qds-list-detail][data-view="detail"] [data-qds-list-pane] {
     display: none !important;
-  }
-}
-
-/* The pane header's on-scroll colour (`pane-header-bleed`). */
-@keyframes pane-header-on-scroll {
-  to {
-    background-color: var(--color-surface-container);
-  }
-}
-@keyframes pane-header-band-on-scroll {
-  to {
-    --pane-header-band: var(--color-surface-container);
   }
 }
 

@@ -120,3 +120,29 @@ test("app bar search is scoped to Contacts and stays in the browser", async ({
   // router's data request for it) carries the query.
   expect(leaked.filter((u) => u.includes("/api/"))).toEqual([]);
 });
+
+// Owner 2026-12-08/09: "a random Select a contact" over a contact's page. Each Create contact
+// opened and closed by client navigation left the detail pane's placeholder behind (the page's
+// Slot moved out of the pane for dialog routes; Qwik rc.5 never removed the old content).
+test("closing Create contact leaves no placeholder over the next contact", async ({
+  page,
+}) => {
+  const name = `Ada Stack ${Date.now()}`;
+  await createContact(page, name);
+  await page.goto("/contacts/");
+  // Client navigations only: a full load would start from a clean DOM.
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("link", { name: "Create contact" }).first().click();
+    await expect(page.locator("dialog[open]")).toBeVisible();
+    await page.goBack();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+  }
+  await page
+    .locator("[data-qds-list-pane]")
+    .getByRole("link", { name, exact: false })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  const detail = page.locator("[data-qds-detail-pane]");
+  await expect(detail.getByText("Select a contact")).toHaveCount(0);
+});
