@@ -68,5 +68,13 @@ export default defineConfig({
       reuseExistingServer: true,
       timeout: 180_000,
     },
+    // The `@seanperez/ui` playground (2026-12-08): `ui-state-attributes.spec.ts` measures the
+    // library's attribute-driven layouts there (computed CSS, which the unit tests cannot see).
+    {
+      command: "pnpm --dir ../.. dev:ui",
+      url: process.env.E2E_UI_URL ?? "http://localhost:5174/",
+      reuseExistingServer: true,
+      timeout: 180_000,
+    },
   ],
 });
