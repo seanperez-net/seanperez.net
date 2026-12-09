@@ -10,7 +10,7 @@ import { routeAction$ } from "@qwik.dev/router";
 import { Button, List, useSnackbar } from "@seanperez/ui";
 import { deleteOwnAccount } from "@seanperez/db/account/account.server";
 import { clearSessionCookie, sessionOf } from "@seanperez/server/account/contact.server";
-import { ME_CHANGED_EVENT, fetchMe, type Me } from "../account/me";
+import { ME_CHANGED_EVENT, fetchMe, signOutMe, type Me } from "../account/me";
 import { ConfirmDialog } from "./contacts-dialogs";
 import { SectionCard } from "./section-card";
 
@@ -130,6 +130,29 @@ export const ProfileAccount = component$(() => {
                   }}
                 />
                 ) : undefined
+              }
+            />
+            {/* Sign out here too (2026-12-08, app-system plan D3): Contact me's own Sign out goes
+                when the visitor removes that app, and a sign-out that failed offline must stay
+                possible. Account calls are never gated by the apps. */}
+            <List.Item
+              startIcon="logout"
+              headline="Sign out of this browser"
+              supportingText="Ends this browser's session. Your account and messages stay."
+              end={
+                <Button
+                  look="text"
+                  label="Sign out"
+                  onClick$={async () => {
+                    error.value = "";
+                    if (!(await signOutMe())) {
+                      error.value =
+                        "Couldn't reach the site. You are still signed in; try again when you're online.";
+                      return;
+                    }
+                    me.value = null;
+                  }}
+                />
               }
             />
           </List.Root>

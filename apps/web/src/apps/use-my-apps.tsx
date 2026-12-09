@@ -70,6 +70,31 @@ export const useMyApps = (): MyAppsState =>
   useContext(MyAppsContext, SERVER_STATE);
 
 /**
+ * "Is app X installed" for the page gate (2026-12-08, `.claude/notes/app-system-plan-2026-12-08.md`
+ * step 2, D3): an app's server calls are made only while it is installed. `hasApp` is for JSX and
+ * `useComputed$` (it reads the store, rule Q12). Showcase-only apps (Contact me) are also gated by
+ * `DEMO` at their call sites, as `installedAppIds` in `catalogue.ts` does; not here, so this file
+ * does not import the catalogue (which imports the companions, which import this file).
+ */
+export const hasApp = (state: MyAppsState, app: RemovableApp): boolean =>
+  !state.removed.includes(app);
+
+/**
+ * `hasApp` right before a server call (browser only). Until this tab has saved a change, the
+ * stored doc decides: the resume read (`qinit`, async) may not have landed yet, and a call made
+ * in that gap would reach the server for a removed app. After this tab's own save the store is
+ * the truth (it also holds a change the browser could not keep, `setAppRemovedIn` `saved` false).
+ */
+export async function hasAppNow(
+  state: MyAppsState,
+  app: RemovableApp,
+): Promise<boolean> {
+  if (!hasApp(state, app)) return false;
+  if (state.writes > 0) return true;
+  return !(await loadDoc()).removed.includes(app);
+}
+
+/**
  * Removes (`true`) or brings back (`false`) an app, through the seam. Browser only. Resolves
  * `saved` false when the browser kept nothing (this page only).
  */

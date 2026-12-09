@@ -16,7 +16,7 @@ import {
   waitForTurnstileToken,
 } from "@seanperez/ui";
 import type { ChatMessage } from "@seanperez/chat";
-import { useMyApps } from "../apps/use-my-apps";
+import { hasApp, hasAppNow, useMyApps } from "../apps/use-my-apps";
 import {
   ASSISTANT_REPLY,
   ME,
@@ -45,12 +45,22 @@ import {
 import { CONTACT_COMPANION_ID, draftContactMessage } from "./contact-panel";
 import { useSendToSean } from "./contact-actions";
 import { ME_CHANGED_EVENT, fetchMe, type Me } from "../account/me";
+import { useNavigate } from "@qwik.dev/router";
+import { YOUR_APPS_ID } from "./profile-parts";
 
 /** The security check's form appears a render after `me` turns unverified: wait this long. */
 const CHECK_FORM_WAIT_MS = 3000;
 
 /** Milliseconds between the canned reply's words (the streaming demo). */
 const WORD_MS = 60;
+
+/**
+ * Sean's thread with Contact me removed (2026-12-08, app-system plan D3): kept here, not sent,
+ * and the way back. The action label is the account menu's own row's.
+ */
+export const SEAN_NEEDS_CONTACT_NOTICE =
+  "Saved in your browser, not sent. Messages to Sean go through Contact me, which you removed.";
+export const ADD_CONTACT_BACK = "Add Contact me back";
 
 /** The snackbar after a delete; Undo puts the message back. */
 export const MESSAGE_DELETED_NOTICE = "Message deleted from this browser";
@@ -129,6 +139,7 @@ export function useDemoThread(id: string, updates?: SiteUpdate[]) {
   const layout = useContext(layoutContextId);
   const apps = useMyApps();
   const { showSnackbar$ } = useSnackbar();
+  const nav = useNavigate();
   // Sean's thread with a contact account posts here (`contact-actions.ts`, root layout).
   const sendToSean = useSendToSean();
   const thread = findThread(id)!;
@@ -160,8 +171,13 @@ export function useDemoThread(id: string, updates?: SiteUpdate[]) {
   // Read on resume, on a browser render, and when Contact me signs in, verifies or signs out.
   const sean = DEMO && id === OWNER_ACCOUNT.chatId;
   const me = useSignal<Me | null>(null);
+  // THE PAGE GATE (2026-12-08, app-system plan step 2, D3): Sean's thread reaches him through
+  // Contact me's connection, so with that app removed it makes no contact call at all: no
+  // `/api/me` here, no `useSendToSean` below. `hasAppNow` reads the stored list when the resume
+  // read may not have landed yet.
   const readMe = $(async () => {
-    if (sean) me.value = await fetchMe();
+    if (!sean) return;
+    me.value = (await hasAppNow(apps, "contact")) ? await fetchMe() : null;
   });
   useOnDocument("qinit", readMe);
   useOnDocument(ME_CHANGED_EVENT, readMe);
@@ -169,7 +185,9 @@ export function useDemoThread(id: string, updates?: SiteUpdate[]) {
     if (isBrowser) return readMe();
   });
   /** Draw `SendCheck`: Sean's thread with an unverified session. */
-  const needsCheck = useComputed$(() => sean && me.value?.verified === false);
+  const needsCheck = useComputed$(
+    () => sean && hasApp(apps, "contact") && me.value?.verified === false,
+  );
   /** `SendCheck`'s form (the widget writes its token there). */
   const checkForm = useSignal<HTMLFormElement>();
   /** A send is spending the check's token (`SendCheck` resets the widget after). */
@@ -186,7 +204,9 @@ export function useDemoThread(id: string, updates?: SiteUpdate[]) {
     // With a contact account in this browser (2026-11-25, plan 1.3; `/api/me`), the message goes
     // straight to him: no form. Verified: delivered; unverified: delivered marked "Unverified",
     // at most 3 waiting. No session: Contact me as above.
-    if (DEMO && id === OWNER_ACCOUNT.chatId) {
+    // Contact me removed: none of this (the page gate, `readMe` above); the send stays local below.
+    const contactOn = sean && (await hasAppNow(apps, "contact"));
+    if (contactOn) {
       const current = await fetchMe();
       me.value = current;
       if (current) {
@@ -219,7 +239,7 @@ export function useDemoThread(id: string, updates?: SiteUpdate[]) {
           checking.value = false;
         }
         const sent = !value.failed;
-        if (!sent && value.noSession && !apps.removed.includes("contact")) {
+        if (!sent && value.noSession && hasApp(apps, "contact")) {
           // The session ended meanwhile: Contact me after all.
           local.value = local.value.filter((m) => m.id !== mine.id);
           draftContactMessage(text);
@@ -246,11 +266,7 @@ export function useDemoThread(id: string, updates?: SiteUpdate[]) {
         return;
       }
     }
-    if (
-      DEMO &&
-      id === OWNER_ACCOUNT.chatId &&
-      !apps.removed.includes("contact")
-    ) {
+    if (contactOn) {
       draftContactMessage(text);
       openCompanion(layout, CONTACT_COMPANION_ID);
       return;
@@ -276,8 +292,17 @@ export function useDemoThread(id: string, updates?: SiteUpdate[]) {
       status: mine.status as StoredMessage["status"],
     });
     if (!DEMO || self) return;
+    if (sean && !contactOn) {
+      // "Not sent", and the way back: Profile's "Your apps" (as the account menu's row).
+      await showSnackbar$({
+        message: SEAN_NEEDS_CONTACT_NOTICE,
+        action: ADD_CONTACT_BACK,
+        onAction$: $(() => nav(`/profile/#${YOUR_APPS_ID}`)),
+      });
+      return;
+    }
     if (!assistant) {
-      const contact = !apps.removed.includes("contact");
+      const contact = hasApp(apps, "contact");
       await showSnackbar$({
         message: MESSAGES_DEMO_NOTICE,
         ...(contact

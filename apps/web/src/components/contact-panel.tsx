@@ -18,6 +18,7 @@ import {
   Turnstile,
   useSnackbar,
   waitForTurnstileToken,
+  type LayoutCompanion,
 } from "@seanperez/ui";
 import { DEMO } from "../demo/demo";
 import { readPref, writePref } from "../local-store";
@@ -46,6 +47,7 @@ import { PROFILE_MAX } from "@seanperez/db/profile/limits";
 import { saveProfileChanges, useProfileOverride } from "../profile/use-profile";
 import { SocialLinks } from "./social-links";
 import { useResendVerification, useVerifyCode } from "./contact-actions";
+import { hasAppNow, useMyApps } from "../apps/use-my-apps";
 import { ME_CHANGED_EVENT, fetchMe, signOutMe, type Me } from "../account/me";
 
 /**
@@ -76,11 +78,29 @@ import { ME_CHANGED_EVENT, fetchMe, signOutMe, type Me } from "../account/me";
  */
 
 /**
- * The Contact companion's id (`routes/layout.tsx` `CONTACT_PANEL`); `/contacts/` opens it with
+ * The Contact companion's id (`CONTACT_PANEL` below); `/contacts/` opens it with
  * `openCompanion`. SEAM for a chat (owner 2026-11-24, later): a "Chat" companion can sit beside
  * this one, and the contact row can open it instead.
  */
 export const CONTACT_COMPANION_ID = "contact";
+
+/**
+ * Contact me's companion (owner, 2026-11-24): its OWN companion-rail button on every route, never
+ * a section inside another panel. "Contact me" (was "Message me"): the panel holds every way to
+ * reach the owner, the form AND his links under Send. Listed by the app catalogue
+ * (`apps/catalogue.ts`, 2026-12-08).
+ */
+export const CONTACT_PANEL = {
+  id: CONTACT_COMPANION_ID,
+  label: "Contact me",
+  // Owner 2026-11-24: its own icon (not `mail`, which reads as Messages' `chat` and the admin
+  // inbox's `mail`) and a primary colour that stands out: the rail's FAB colours at rest,
+  // `primary` while open (`LayoutCompanion.emphasis`). The public site only; the admin has none.
+  icon: "waving_hand",
+  // Filled while its panel is open (owner, 2026-11-24).
+  iconSelected: "waving_hand_filled",
+  emphasis: "primary",
+} satisfies LayoutCompanion;
 
 /**
  * The honeypot's name. Not `website` (forms audit 2026-11-24, owner): browsers and password
@@ -395,8 +415,12 @@ export const ContactPanel = component$(() => {
   const readOnline = $(() => {
     offline.value = !navigator.onLine;
   });
+  // The page gate (2026-12-08, app-system plan step 2): a removed Contact me asks the server
+  // nothing. Its panel is in the server HTML until the resume read removes it, so its `qinit`
+  // read would otherwise still reach `/api/me`.
+  const apps = useMyApps();
   const readMe = $(async () => {
-    me.value = await fetchMe();
+    me.value = (await hasAppNow(apps, "contact")) ? await fetchMe() : null;
   });
   const wake = $(() => {
     offline.value = !navigator.onLine;
@@ -804,7 +828,8 @@ export const ContactPanel = component$(() => {
             look="text"
             label="Sign out"
             onClick$={async () => {
-              await signOutMe();
+              // Not reached (offline): still signed in, so the panel keeps saying so.
+              if (!(await signOutMe())) return;
               me.value = null;
               formOpen.value = true;
             }}

@@ -22,7 +22,7 @@ import {
   MessageComposer,
   MessageList,
 } from "@seanperez/chat";
-import { useMyApps } from "../apps/use-my-apps";
+import { hasApp, useMyApps } from "../apps/use-my-apps";
 import { OWNER_ACCOUNT } from "../content/accounts";
 import { MESSAGES_SEARCH_NOTICE, findThread } from "../content/conversations";
 import { DEMO } from "../demo/demo";
@@ -130,7 +130,7 @@ export const MessagesThread = component$<{
     () =>
       DEMO &&
       thread.person.id === OWNER_ACCOUNT.id &&
-      !apps.removed.includes("contact"),
+      hasApp(apps, "contact"),
   );
   return (
     <section

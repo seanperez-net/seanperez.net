@@ -10,8 +10,11 @@ import {
   CONTACT_ADDED_NOTICE,
   CONTACT_REMOVED_NOTICE,
   NOT_KEPT_NOTICE,
+  SIGNED_OUT_NOTICE,
+  STILL_SIGNED_IN_NOTICE,
   YOUR_APPS_ID,
 } from "../../../components/profile-parts";
+import { signOutIfSignedIn } from "../../../account/me";
 import { DEMO } from "../../../demo/demo";
 import { pageHead } from "../../../seo";
 
@@ -21,7 +24,8 @@ import { pageHead } from "../../../seo";
  * Contact me companion's "Remove from my apps" and `/profile/` "Your apps" Remove open this page;
  * the removal itself happens here, with Contact me as the worked example. The buttons are the real
  * thing: the same local remove / add back as Profile (`apps/use-my-apps.tsx`, doc `apps.local`),
- * nothing sent. Plain text, as `/privacy/`.
+ * nothing sent, except that removing Contact me first signs this browser out of its contact
+ * account when it has one (2026-12-08, app-system plan D6). Plain text, as `/privacy/`.
  *
  * DEMO: Contact me is the demo layer's only app, so the worked example's buttons are behind the
  * flag; with the layer off the page still explains the mechanism (`demo/demo.ts`).
@@ -33,8 +37,21 @@ export default component$(() => {
   const snackbar = useSnackbar();
   const busy = useSignal(false);
   const removed = useComputed$(() => apps.removed.includes("contact"));
+  // Tries the sign-out again (the "still signed in" snackbar's action). Failing again, it says
+  // so without a second retry button (a QRL cannot capture itself); Profile's "Your account" keeps
+  // Sign out (`profile-account.tsx`, never gated by the apps).
+  const retrySignOut$ = $(async () => {
+    const ended = await signOutIfSignedIn();
+    await showAppsNotice(apps, snackbar, {
+      message: ended === "failed" ? STILL_SIGNED_IN_NOTICE : SIGNED_OUT_NOTICE,
+    });
+  });
   const set$ = $(async (remove: boolean) => {
     busy.value = true;
+    // Removing Contact me signs this browser out on the server FIRST (2026-12-08, app-system
+    // plan D6): its session goes with the app. Not reached (offline): removed all the same, and
+    // the snackbar says the browser is still signed in, with a retry. No session: nothing posted.
+    const ended = remove ? await signOutIfSignedIn() : "none";
     const saved = await setAppRemovedIn(apps, "contact", remove);
     busy.value = false;
     // In place of the previous apps snackbar: "is back" never queues behind "removed".
@@ -43,7 +60,13 @@ export default component$(() => {
       snackbar,
       !saved
         ? { message: NOT_KEPT_NOTICE }
-        : remove
+        : remove && ended === "failed"
+          ? {
+              message: STILL_SIGNED_IN_NOTICE,
+              action: "Sign out",
+              onAction$: retrySignOut$,
+            }
+          : remove
           ? {
               message: CONTACT_REMOVED_NOTICE,
               action: "Undo",
@@ -129,13 +152,15 @@ export default component$(() => {
         <p>
           Which apps you removed is a small list saved in this browser (a
           document named <code>apps.local</code>, in the browser's own site
-          storage). Nothing is sent to the site's server: Sean does not see it,
-          and your other browsers and devices still have every app. Clearing
-          this site's data in your browser brings every app back.
+          storage). The list is not sent to the site's server: Sean does not
+          see it, and your other browsers and devices still have every app.
+          Clearing this site's data in your browser brings every app back.
         </p>
         <p>
-          Removing Contact me only hides it here. It does not delete messages
-          you already sent; for those, see{" "}
+          Removing Contact me also signs this browser out of the contact
+          account it made, if there is one, and Messages stops sending to Sean
+          until you add it back. It does not delete your account or the
+          messages you already sent: Profile keeps “Delete my account”; see{" "}
           <a href="/privacy/" class={LINK}>
             Privacy
           </a>

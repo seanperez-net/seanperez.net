@@ -143,6 +143,14 @@ export const ProfileLinks = component$<{
 export const CONTACT_REMOVED_NOTICE =
   "Contact me removed. Add it back from Profile.";
 export const CONTACT_ADDED_NOTICE = "Contact me is back in your apps.";
+/**
+ * Contact me removed, but its sign-out did not reach the server (offline): the browser may still
+ * hold a session (2026-12-08, app-system plan D6). The snackbar's "Sign out" tries again, and
+ * Profile's "Your account" has Sign out too.
+ */
+export const STILL_SIGNED_IN_NOTICE =
+  "Contact me removed, but this browser is still signed in. Sign out from Profile when you're online.";
+export const SIGNED_OUT_NOTICE = "Signed out of your contact account.";
 export const NOT_KEPT_NOTICE =
   "Couldn't save in this browser. It lasts until you leave this page.";
 

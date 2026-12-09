@@ -20,11 +20,17 @@ import type {
   LayoutConfig,
   LayoutDrawerItem,
 } from "@seanperez/ui";
+import {
+  companionsOf,
+  installedAppIds,
+  railItemsOf,
+} from "../apps/catalogue";
 import { useMyAppsProvider } from "../apps/use-my-apps";
 import { AppDrawer, drawerCreate } from "../components/app-action";
 import { ContactMeMenu } from "../components/contact-me-menu";
 import {
   CONTACT_COMPANION_ID,
+  CONTACT_PANEL,
   ContactPanel,
   useContactSetup,
   useSendMessage,
@@ -34,16 +40,11 @@ import {
   useSendToSean,
   useVerifyCode,
 } from "../components/contact-actions";
-import {
-  MAPS_COMPANIONS,
-  MapPanel,
-  isMapsCompanion,
-} from "../components/map-panel";
+import { MapPanel, isMapsCompanion } from "../components/map-panel";
 import { useMapsProvider } from "../components/map-state";
 import {
   MESSAGES_DETAILS_COMPANION,
   MessagesDetailsPanel,
-  isMessagesThreadPath,
 } from "../components/messages-details";
 import {
   MessagesWindowHost,
@@ -86,25 +87,7 @@ const layout: LayoutConfig = {
   titleHref: "/",
   // No drawer items: no drawer from 600px, the rail's menu button stays but is disabled; below
   // 600px the app bar's menu button opens the modal drawer with the rail items (e-store's).
-  railItems: [
-    // Home is the feed; Contacts is the owner's contact profile with the résumé in it (owner,
-    // 2026-11-24: "change about to contacts"). `contacts`: e-store's Contacts app icon
-    // (`contacts-app.tsx` `headingIcon`), Material's contacts symbol.
-    { href: "/", label: "Home", icon: "home" },
-    { href: "/contacts/", label: "Contacts", icon: "contacts" },
-    // Messages (owner, 2026-11-24): the chat package's app. `chat`: Material's messaging symbol.
-    { href: "/messages/", label: "Messages", icon: "chat" },
-    // `explore`: Material's maps / discover symbol. `prefetchBundles: "intent"` (perf audit
-    // 2026-11-24): the router's default `"visible"` fetched the Maps route, MapLibre included
-    // (about 250 KB brotli), on every page because the rail is always on screen. Now only on
-    // hover or focus of the item; the other apps are light and keep the default.
-    {
-      href: "/maps/",
-      label: "Maps",
-      icon: "explore",
-      prefetchBundles: "intent",
-    },
-  ],
+  // The rail comes from the app catalogue (`apps/catalogue.ts`, 2026-12-08): `railItemsOf`.
   // The light / dark switch at the rail's foot from 600px only (owner, 2026-11-24). Below 600px
   // there is no rail: the account menu's Theme submenu is the control there.
   themeToggle: "rail",
@@ -160,25 +143,6 @@ const inDrawerApp = (path: string) =>
  * `components/map-panel.tsx`; owner 2026-11-24: one rail item per panel, not tabs in one).
  */
 
-/**
- * The contact form (owner, 2026-11-24): its OWN companion-rail button on every route, never a
- * section inside another panel ("you can add more rail items to change the sub pane"). It is
- * last, after the route's own panels.
- */
-// "Contact me" (2026-11-24, was "Message me"): the panel holds every way to reach the owner, the
-// form AND his links under Send; "Message me" also read as the Messages app. The profile's
-// "Message" button is the action that opens it.
-const CONTACT_PANEL = {
-  id: CONTACT_COMPANION_ID,
-  label: "Contact me",
-  // Owner 2026-11-24: its own icon (not `mail`, which reads as Messages' `chat` and the admin
-  // inbox's `mail`) and a primary colour that stands out: the rail's FAB colours at rest,
-  // `primary` while open (`LayoutCompanion.emphasis`). The public site only; the admin has none.
-  icon: "waving_hand",
-  // Filled while its panel is open (owner, 2026-11-24).
-  iconSelected: "waving_hand_filled",
-  emphasis: "primary",
-} satisfies LayoutCompanion;
 
 /**
  * Who the account menu shows: THE VISITOR, a guest account (owner decision 2026-11-25, memory
@@ -232,7 +196,11 @@ export default component$(() => {
   // (`/contacts/sean-perez/` is in Contacts). The rail and the drawer mark `href === activeHref`
   // only, so a detail page would otherwise show no current destination.
   // The rail's destinations (the admin and its own rail left for `apps/admin`, 2026-11-25).
-  const railItems = useComputed$(() => layout.railItems ?? []);
+  // The visitor's apps (2026-12-08): the catalogue minus what they removed (`apps.local`, read
+  // from their browser after resume) and minus the showcase-only apps without `DEMO`.
+  const myApps = useMyAppsProvider();
+  const apps = useComputed$(() => installedAppIds(myApps.removed));
+  const railItems = useComputed$(() => railItemsOf(apps.value));
   const activeHref = useComputed$(() => {
     const path = loc.url.pathname;
     // A route with drawer items marks its own row in the drawer (`href === activeHref`), and the
@@ -273,11 +241,8 @@ export default component$(() => {
     // Unnamed: the person icon, not "YO" from "You" (2026-12-02, owner).
     icon: profileOverride.fields?.name ? undefined : ("person" as const),
   }));
-  // The visitor's removed apps (2026-11-25, Contact me), from their browser after resume.
-  const myApps = useMyAppsProvider();
-  const contactMeOn = useComputed$(
-    () => DEMO && !myApps.removed.includes("contact"),
-  );
+  // Contact me installed (DEMO on and not removed by the visitor, `installedAppIds`).
+  const contactMeOn = useComputed$(() => apps.value.includes("contact"));
   // While Contact me is removed, the account menu offers the way back (to Profile's "Your apps").
   const accountItems = useComputed$<AccountMenuItem[]>(() =>
     DEMO && !contactMeOn.value
@@ -302,7 +267,7 @@ export default component$(() => {
         profileOverride.fields?.name,
       ),
     };
-    return (layout.railItems ?? []).map((item) =>
+    return railItems.value.map((item) =>
       groups[item.href]
         ? {
             ...item,
@@ -317,16 +282,10 @@ export default component$(() => {
   // menu button undocks it into e-store's floating card. Only Messages has a section, so this
   // choice only shows there; elsewhere the button is disabled and hover floats the card.
   const drawerDocked = useSignal(true);
-  const companions = useComputed$<LayoutCompanion[]>(() => [
-    ...(loc.url.pathname.startsWith("/maps") ? MAPS_COMPANIONS : []),
-    // A conversation's details (2026-11-24, Google Chat's members panel): on `/messages/<id>/`.
-    ...(isMessagesThreadPath(loc.url.pathname)
-      ? [MESSAGES_DETAILS_COMPANION]
-      : []),
-    // DEMO: Contact me exists only in the showcase layer; off, it is gone everywhere. The
-    // visitor may remove it locally (2026-11-25, `apps/my-apps.ts`); the server HTML has it.
-    ...(contactMeOn.value ? [CONTACT_PANEL] : []),
-  ],
+  // Each installed app's companions for this page, in catalogue order (`companionsOf`): Maps'
+  // panels on `/maps`, a conversation's details on `/messages/<id>/`, Contact me on every route.
+  const companions = useComputed$<LayoutCompanion[]>(() =>
+    companionsOf(apps.value, loc.url.pathname),
   );
   // Contact me removed while its panel was the open one (2026-11-25, `/docs/apps/`): set when it
   // goes, so that adding it back (Undo, "Add it back", Profile) leaves the pane as it was. Only a
