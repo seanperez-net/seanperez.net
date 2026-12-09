@@ -9,6 +9,7 @@ import {
 import {
   CONTACT_ADDED_NOTICE,
   CONTACT_REMOVED_NOTICE,
+  CONTACT_REMOVED_SIGNED_OUT_NOTICE,
   NOT_KEPT_NOTICE,
   SIGNED_OUT_NOTICE,
   STILL_SIGNED_IN_NOTICE,
@@ -67,14 +68,18 @@ export default component$(() => {
               onAction$: retrySignOut$,
             }
           : remove
-          ? {
-              message: CONTACT_REMOVED_NOTICE,
-              action: "Undo",
-              onAction$: $(async () => {
-                await setAppRemovedIn(apps, "contact", false);
-              }),
-            }
-          : { message: CONTACT_ADDED_NOTICE },
+            ? {
+                // Undo restores the app only; a signed-out session stays signed out.
+                message:
+                  ended === "signed-out"
+                    ? CONTACT_REMOVED_SIGNED_OUT_NOTICE
+                    : CONTACT_REMOVED_NOTICE,
+                action: "Undo",
+                onAction$: $(async () => {
+                  await setAppRemovedIn(apps, "contact", false);
+                }),
+              }
+            : { message: CONTACT_ADDED_NOTICE },
     );
   });
   return (
@@ -152,15 +157,15 @@ export default component$(() => {
         <p>
           Which apps you removed is a small list saved in this browser (a
           document named <code>apps.local</code>, in the browser's own site
-          storage). The list is not sent to the site's server: Sean does not
-          see it, and your other browsers and devices still have every app.
-          Clearing this site's data in your browser brings every app back.
+          storage). The list is not sent to the site's server: Sean does not see
+          it, and your other browsers and devices still have every app. Clearing
+          this site's data in your browser brings every app back.
         </p>
         <p>
-          Removing Contact me also signs this browser out of the contact
-          account it made, if there is one, and Messages stops sending to Sean
-          until you add it back. It does not delete your account or the
-          messages you already sent: Profile keeps “Delete my account”; see{" "}
+          Removing Contact me also signs this browser out of the contact account
+          it made, if there is one, and Messages stops sending to Sean until you
+          add it back. It does not delete your account or the messages you
+          already sent: Profile keeps “Delete my account”; see{" "}
           <a href="/privacy/" class={LINK}>
             Privacy
           </a>

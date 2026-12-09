@@ -124,9 +124,11 @@ test("removing Contact me while signed in signs this browser out first", { tag: 
   const cookies = await page.context().cookies();
   expect(cookies.find((c) => c.name === "spn_session")).toBeUndefined();
   await expect(
-    page.locator("[data-snackbar]").getByText("Contact me removed. Add it back from Profile.", {
-      exact: true,
-    }),
+    page
+      .locator("[data-snackbar]")
+      .getByText("Contact me removed and this browser signed out. Add it back from Profile.", {
+        exact: true,
+      }),
   ).toBeVisible();
 });
 
@@ -168,6 +170,36 @@ test("with Contact me removed, Sean's thread asks the server nothing and keeps t
   await addBack.click();
   await expect(page).toHaveURL(/\/profile\/#your-apps$/);
   await expect(page.getByRole("button", { name: "Add back" })).toBeVisible();
+});
+
+test.describe("Profile's Sign out (never gated by the apps)", () => {
+  // Asked for by the RULE 3 panel (opus, fable) on a4e294a. Service worker blocked so
+  // `page.route` sees the POST (as below).
+  test.use({ serviceWorkers: "block" });
+
+  test("not reached: the alert shows and the session stays; then it signs out", { tag: "@dev" }, async ({
+    page,
+  }) => {
+    await signIn(page, "profile-out");
+    await page.goto("/profile/");
+    const main = page.getByRole("main");
+    const signOut = main.getByRole("button", { name: "Sign out", exact: true });
+    await expect(signOut).toBeVisible();
+
+    await page.route("**/api/me", (route) =>
+      route.request().method() === "POST" ? route.abort() : route.fallback(),
+    );
+    await expect(async () => {
+      await signOut.click({ timeout: 2_000 });
+      await expect(main.getByRole("alert")).toContainText("still signed in", { timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await page.unroute("**/api/me");
+    expect(await me(page)).not.toBeNull();
+
+    await signOut.click();
+    await expect(main.getByRole("heading", { name: "Your account" })).toHaveCount(0);
+    expect(await me(page)).toBeNull();
+  });
 });
 
 test.describe("sign-out not reached", () => {

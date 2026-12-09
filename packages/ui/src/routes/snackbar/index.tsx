@@ -8,7 +8,8 @@ const ShowButton = component$<{
   message: string;
   action: string;
   longerAction: boolean;
-  showClose: boolean;
+  /** `default` leaves it unset: on when there is an action (the component's default). */
+  showClose: "default" | "on" | "off";
   duration: number;
 }>((props) => {
   const { showSnackbar$ } = useSnackbar();
@@ -21,7 +22,8 @@ const ShowButton = component$<{
           message: props.message,
           action: props.action || undefined,
           longerAction: props.longerAction,
-          showClose: props.showClose,
+          showClose:
+            props.showClose === "default" ? undefined : props.showClose === "on",
           duration: props.duration,
         })
       }
@@ -34,7 +36,7 @@ export default component$(() => {
     message: knob.text("Photo has been archived"),
     action: knob.text("Undo"),
     longerAction: knob.boolean(false),
-    showClose: knob.boolean(false),
+    showClose: knob.select(["default", "on", "off"] as const, "default"),
     duration: knob.number(5000, { min: 0, max: 10000, step: 1000 }),
     position: knob.select(["center", "start"] as const, "center"),
   });

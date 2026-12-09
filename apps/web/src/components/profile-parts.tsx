@@ -142,6 +142,10 @@ export const ProfileLinks = component$<{
 /** Said when Contact me is removed or added back (Undo / Add back are the way back). */
 export const CONTACT_REMOVED_NOTICE =
   "Contact me removed. Add it back from Profile.";
+/** Removed while signed in (2026-12-08, RULE 3 panel, fable): Undo brings the app back, not the
+ * session, so the notice says the browser was signed out. */
+export const CONTACT_REMOVED_SIGNED_OUT_NOTICE =
+  "Contact me removed and this browser signed out. Add it back from Profile.";
 export const CONTACT_ADDED_NOTICE = "Contact me is back in your apps.";
 /**
  * Contact me removed, but its sign-out did not reach the server (offline): the browser may still
