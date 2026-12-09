@@ -73,7 +73,7 @@ export const sheetVariants = tv({
     body: [
       "min-h-0 flex-1 overscroll-contain pb-[env(safe-area-inset-bottom,0px)]",
       "touch-pan-x overflow-hidden",
-      "group-data-sheet-at-top/sheet:touch-auto group-data-sheet-at-top/sheet:overflow-y-auto",
+      "group-data-sheet-at-top/sheet:touch-auto group-data-sheet-at-top/sheet:overflow-auto",
     ],
     status: "sr-only",
   },

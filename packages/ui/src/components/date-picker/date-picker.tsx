@@ -66,12 +66,13 @@ const datePickerModalVariants = tv({
     header: "flex shrink-0 flex-col ps-6 pe-3 pt-4 pb-3",
     headerRow: "mt-9 flex items-center justify-between gap-2",
     headline: "min-w-0 text-headline-large text-on-surface",
-    inputs: "flex flex-col gap-2 px-6 pt-4",
+    inputs: "flex gap-2 px-6 pt-4",
   },
   variants: {
     range: {
       false: {
         content: "data-[date-picker-view=calendar]:w-[min(22.5rem,calc(100dvw-2rem))]",
+        inputs: "flex-col",
       },
       true: {
         content: [
