@@ -457,6 +457,12 @@ importers:
       '@material/material-color-utilities':
         specifier: 0.3.0
         version: 0.3.0
+      micromark:
+        specifier: ^4.0.3
+        version: 4.0.3(supports-color@10.2.2)
+      micromark-extension-gfm:
+        specifier: ^3.0.0
+        version: 3.0.0
       tailwind-variants:
         specifier: ^4.0.2
         version: 4.0.2

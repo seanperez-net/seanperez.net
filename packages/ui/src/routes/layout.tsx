@@ -1,7 +1,16 @@
 import { Slot, component$, useSignal } from "@qwik.dev/core";
-import { useLocation } from "@qwik.dev/router";
+import { routeLoader$, useLocation } from "@qwik.dev/router";
 import type { DocumentHead } from "@qwik.dev/router";
-import { AccountMenu, Layout, Search, Select, ThemeChanger } from "../index";
+import {
+  AccountMenu,
+  Layout,
+  Markdown,
+  Search,
+  Select,
+  Tabs,
+  ThemeChanger,
+} from "../index";
+import { componentDocHtml, demoSourceHtml } from "../playground/docs.server";
 import type { LayoutCompanion, LayoutDrawerItem, LayoutMode } from "../index";
 
 /**
@@ -63,6 +72,7 @@ const sections: (LayoutDrawerItem & { href: string })[] = [
       { href: "/separator/", label: "Separator (divider)" },
       { href: "/empty-state/", label: "Empty state" },
       { href: "/list-detail/", label: "List-detail panes" },
+      { href: "/markdown/", label: "Markdown" },
     ],
   },
   {
@@ -108,6 +118,19 @@ const sections: (LayoutDrawerItem & { href: string })[] = [
   },
 ];
 
+/**
+ * A component page's doc and demo source as HTML, for its Code and Docs tabs (owner, 2026-12-09:
+ * "the rendered component, the code and the docs"). Rendered on the server: the browser gets
+ * HTML, never the markdown or the parser. `null` on pages that are not a component's demo.
+ */
+export const usePageDocs = routeLoader$(({ url }) => {
+  const name = url.pathname.split("/").filter(Boolean)[0];
+  if (!name) return null;
+  const code = demoSourceHtml(name);
+  if (code === null) return null;
+  return { code, doc: componentDocHtml(name) };
+});
+
 /** Every page, for the app bar's search. */
 const pages = sections.flatMap((section) => section.items ?? [section]);
 
@@ -140,6 +163,9 @@ export default component$(() => {
   const query = useSignal("");
   // The layout mode knob (in the Theme companion): `compact` tightens margins and corners.
   const layoutMode = useSignal<LayoutMode>("default");
+  const pageDocs = usePageDocs();
+  // Demo / Code / Docs; kept across pages, so reading docs page after page stays on Docs.
+  const tab = useSignal("demo");
 
   return (
     <Layout.Root
@@ -204,7 +230,32 @@ export default component$(() => {
         role="primary"
         bleed={location.url.pathname.startsWith("/list-detail")}
       >
-        <Slot />
+        {pageDocs.value ? (
+          <Tabs.Root bind:value={tab} look="secondary">
+            <Tabs.List aria-label="View" align="start">
+              <Tabs.Trigger value="demo" label="Demo" />
+              <Tabs.Trigger value="code" label="Code" />
+              <Tabs.Trigger value="docs" label="Docs" />
+            </Tabs.List>
+            <Tabs.Content value="demo">
+              <Slot />
+            </Tabs.Content>
+            <Tabs.Content value="code">
+              <Markdown html={pageDocs.value.code} class="pt-4" />
+            </Tabs.Content>
+            <Tabs.Content value="docs">
+              {pageDocs.value.doc ? (
+                <Markdown html={pageDocs.value.doc} class="pt-4" />
+              ) : (
+                <p class="pt-4 text-body-medium text-on-surface-variant">
+                  No doc yet: add one beside the component.
+                </p>
+              )}
+            </Tabs.Content>
+          </Tabs.Root>
+        ) : (
+          <Slot />
+        )}
       </Layout.Pane>
       <Layout.SupportingPane>
         {/* One child: the pane's ruler grid puts each child in the same content cell. */}

@@ -38,12 +38,13 @@ import type { KnobDefs, KnobsState } from "./knob";
  */
 const knobsVariants = tv({
   slots: {
-    frame: "@container h-full",
-    grid: "grid h-full grid-cols-1 @2xl:grid-cols-[minmax(0,1fr)_auto_minmax(14rem,18rem)]",
+    frame: "@container flex h-full flex-col",
+    grid: "grid min-h-0 flex-1 grid-cols-1 @2xl:grid-cols-[minmax(0,1fr)_auto_minmax(14rem,18rem)]",
     preview: "grid min-h-48 place-items-center p-8",
     panel:
       "flex flex-col gap-3 p-4 @2xl:max-h-104 @2xl:min-h-full @2xl:overflow-y-auto @2xl:overscroll-contain",
     header: "flex items-baseline justify-between gap-2",
+    code: "overflow-x-auto px-4 py-3 font-mono text-body-medium text-on-surface-variant",
     title: "text-title-small text-on-surface-variant",
     colorKnob: "flex flex-col gap-1 text-body-medium",
     colorInput:
@@ -57,7 +58,35 @@ export type KnobsProps = {
   knobs: KnobsState<any>;
   /** Heading of the controls panel. Defaults to "Knobs". */
   title?: string;
+  /**
+   * Opt-in live code: the component's name (e.g. `"Button"`) shows a snippet under the demo with
+   * every knob that differs from its default as a prop, updated as the knobs change. Only for
+   * demos whose knobs ARE the component's props one-to-one (a knob such as Button's `element`,
+   * which picks what to render, would make the snippet lie: leave it off there).
+   */
+  component?: string;
 };
+
+/**
+ * `<Button look="tonal" disabled />`: the props a user changed from the knobs' defaults.
+ * Booleans as `name` / `name={false}`, numbers as `name={n}`, the rest as quoted strings.
+ */
+export function knobsSnippet(
+  component: string,
+  defs: KnobDefs,
+  values: Record<string, string | number | boolean>,
+): string {
+  const props: string[] = [];
+  for (const name of Object.keys(defs)) {
+    const value = values[name];
+    if (value === defs[name].value) continue;
+    if (typeof value === "boolean")
+      props.push(value ? name : `${name}={false}`);
+    else if (typeof value === "number") props.push(`${name}={${value}}`);
+    else props.push(`${name}=${JSON.stringify(value)}`);
+  }
+  return `<${component}${props.map((p) => ` ${p}`).join("")} />`;
+}
 
 type Values = Record<string, string | number | boolean>;
 
@@ -184,6 +213,14 @@ export const Knobs = component$<KnobsProps>((props) => {
             })}
           </aside>
         </div>
+        {props.component && (
+          <>
+            <Separator decorative />
+            <pre class={cls.code()}>
+              <code>{knobsSnippet(props.component, defs, values)}</code>
+            </pre>
+          </>
+        )}
       </section>
     </Card.Root>
   );

@@ -45,6 +45,7 @@ export * from "./components/turnstile";
 export * from "./components/snackbar";
 export * from "./components/sheet";
 export * from "./components/separator";
+export * from "./components/markdown";
 export * from "./components/progress";
 export * from "./components/loading-indicator";
 export * from "./components/calendar";

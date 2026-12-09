@@ -16,7 +16,7 @@ export default component$(() => {
   return (
     <>
       <Layout.PaneHeader title="Separator (divider)" />
-      <Knobs knobs={knobs}>
+      <Knobs knobs={knobs} component="Separator">
         {/* A horizontal divider spans the column; a vertical one the row's height. */}
         <div
           class={

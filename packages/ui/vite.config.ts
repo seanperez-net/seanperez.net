@@ -38,7 +38,10 @@ export default defineConfig(({ mode }) => {
       qwikVite(),
       // Not under Vitest: its closeBundle writes a package.json into Vitest's placeholder outDir
       // (QWIK-DEFAULTS.md 2026-11-25). The router runtime the tests use needs no plugin.
-      mode !== "test" && qwikRouter(),
+      // Not in the library build either (2026-12-09): with it, `build.lib` also bundled the
+      // playground's routes (55 demo pages, and since the Docs tab their .md and demo sources)
+      // into lib/. The library is src/index only.
+      mode !== "test" && mode !== "lib" && qwikRouter(),
       tsconfigPaths({ root: "." }),
       tailwindcss(),
     ],
