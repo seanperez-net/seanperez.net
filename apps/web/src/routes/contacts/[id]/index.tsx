@@ -80,21 +80,22 @@ export default component$(() => {
         backHref="/contacts/"
         backLabel="Back to contacts"
       />
-      <div class="grid content-start justify-items-center gap-4">
-        <EmptyState
-          size="sm"
-          icon="person"
-          headline="You deleted this contact"
-          description="It is gone from your contacts in this browser. The site keeps its own copy."
-          live={false}
-        />
+      {/* The action in EmptyState's own row (empty-state.md "Slot"); h3 under the pane's h2. */}
+      <EmptyState
+        size="sm"
+        icon="person"
+        headline="You deleted this contact"
+        description="It is gone from your contacts in this browser. The site keeps its own copy."
+        headingLevel="h3"
+        live={false}
+      >
         <Button
           look="filled"
           label="Restore contact"
           leadingIcon="undo"
           onClick$={restore$}
         />
-      </div>
+      </EmptyState>
     </>
   ) : row.value.profile ? (
     <ContactProfile

@@ -212,7 +212,13 @@ export const listItemVariants = tv({
     },
     /** A row with `actions`: a grid holding the row and its actions (`listItemActionsVariants`). */
     actions: {
-      true: "group/list-item grid grid-cols-[minmax(0,1fr)_auto] items-center",
+      true: [
+        "group/list-item grid grid-cols-[minmax(0,1fr)_auto] items-center",
+        // The row (the link, or the Item when there is none: `data-list-row`) takes the first
+        // column; both on a phone, where the actions are hidden.
+        "*:data-list-row:col-start-1 *:data-list-row:row-start-1 *:data-list-row:min-w-0",
+        "[@media(hover:none)]:max-sm:*:data-list-row:col-end-3",
+      ],
       false: "",
     },
     /** Selected colors: `primary` (an option) or `secondary` (M3 navigation indicator). */
@@ -272,20 +278,14 @@ export const listItemActionsVariants = tv({
     "[@media(hover:hover)]:pe-0",
     "[@media(hover:hover)]:overflow-clip",
     "[@media(hover:hover)]:opacity-0",
-    "group-hover/list-item:max-w-none group-hover/list-item:pe-3 group-hover/list-item:overflow-visible group-hover/list-item:opacity-100",
-    "group-focus-within/list-item:max-w-none group-focus-within/list-item:pe-3 group-focus-within/list-item:overflow-visible group-focus-within/list-item:opacity-100",
+    "group-hover/list-item:max-w-none group-hover/list-item:overflow-visible group-hover/list-item:pe-3 group-hover/list-item:opacity-100",
+    "group-focus-within/list-item:max-w-none group-focus-within/list-item:overflow-visible group-focus-within/list-item:pe-3 group-focus-within/list-item:opacity-100",
     // An open menu in the actions keeps them shown (its popover is inside this box).
-    "has-[:popover-open]:max-w-none has-[:popover-open]:pe-3 has-[:popover-open]:overflow-visible has-[:popover-open]:opacity-100",
+    "has-[:popover-open]:max-w-none has-[:popover-open]:overflow-visible has-[:popover-open]:pe-3 has-[:popover-open]:opacity-100",
     "transition-opacity duration-short-4 ease-standard motion-reduce:transition-none",
     "[@media(hover:none)]:max-sm:hidden",
   ],
 });
-
-/** The row (link or Item) of a row with actions: the first column; both on a phone (no actions). */
-const ROW_WITH_ACTIONS = [
-  "col-start-1 row-start-1 min-w-0",
-  "[@media(hover:none)]:max-sm:col-end-3",
-];
 
 export const listDividerVariants = tv({
   base: ["border-none", "h-px", "bg-outline-variant", "my-0", "shrink-0"],
@@ -693,14 +693,13 @@ const ListItem = component$<ListItemProps>((props) => {
     }
   });
 
-  // With actions, the row (link or Item) takes the grid's first column (`ROW_WITH_ACTIONS`).
+  // With actions, the row (the link, else the Item: `data-list-row`) takes the grid's first
+  // column (the `actions` variant).
   const hasActions = !!actions;
   const itemContent = (
     <Item
-      class={[
-        itemClass,
-        hasActions && !row.value.link ? ROW_WITH_ACTIONS : undefined,
-      ]}
+      class={itemClass}
+      data-list-row={row.value.link ? undefined : ""}
       density={ctx.density.value}
       selected={row.value.selected}
       selectedFill={false}
@@ -782,10 +781,8 @@ const ListItem = component$<ListItemProps>((props) => {
           reload={reload}
           prefetchBundles={prefetchBundles}
           rel={rel}
-          class={[
-            "block text-inherit no-underline",
-            hasActions ? ROW_WITH_ACTIONS : undefined,
-          ]}
+          class="block text-inherit no-underline"
+          data-list-row=""
           tabIndex={ctx.rovingFocus.value ? -1 : undefined}
           aria-label={ariaLabel}
           // The current place, on the link itself where screen readers announce it (ARIA

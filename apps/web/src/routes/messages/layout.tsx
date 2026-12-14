@@ -15,6 +15,7 @@ import {
   useMessagesSettingsProvider,
 } from "../../components/messages-settings";
 import { routeLoader$, useLocation, useNavigate } from "@qwik.dev/router";
+import { AppActionFab, appActionFor } from "../../components/app-action";
 import { excerpt } from "@seanperez/server/feed/markdown.server";
 import { listUpdates } from "@seanperez/db/feed/posts.server";
 import {
@@ -23,7 +24,6 @@ import {
 } from "../../components/use-demo-thread";
 import { EmptyState, Layout, List } from "@seanperez/ui";
 import { ChatConversationItem, sortConversations } from "@seanperez/chat";
-import { AppActionFab, appActionFor } from "../../components/app-action";
 import {
   COMPOSER_ID,
   MessagesReadContext,
@@ -118,11 +118,11 @@ const LIST_TITLE_ID = "messages-title";
  * (single-pane: the list; two-pane: the list and "Select a conversation"), `/messages/<id>/` a
  * conversation (beside Home's list in two-pane). One URL per view.
  *
- * "New chat" is the app's FAB (`components/app-action.tsx`): in the rail from 600px, at this
- * pane's lower end corner on the list view below 600px (the tonal button it replaces is gone).
+ * "New chat" is the app's create action at the top of its drawer section (`components/app-action.tsx`).
  */
 export default component$(() => {
   const loc = useLocation();
+  const action = useComputed$(() => appActionFor(loc.url.pathname));
   const presence = usePresence();
   const own = useProfileOverride();
   const read = useSignal<string[]>([]);
@@ -212,7 +212,6 @@ export default component$(() => {
       }),
     ),
   );
-  const action = useComputed$(() => appActionFor(loc.url.pathname));
   // Messages settings (density, notifications), this browser's (`messages-settings.tsx`).
   const settings = useMessagesSettingsProvider();
 
@@ -301,13 +300,15 @@ export default component$(() => {
         view={view.value}
         // Split pane mode off: one pane at every width (`messages-settings.tsx`).
         panes={settings.value.split ? "two" : "one"}
-        fab={action.value ? <AppActionFab action={action.value} /> : undefined}
       >
         {/* The list pane: the chosen shortcut's conversations. */}
         <Layout.ListPane aria-labelledby={LIST_TITLE_ID}>
           <Layout.PaneHeader
             title={shortcut.value.label}
             titleId={LIST_TITLE_ID}
+            // The create action, collapsed, in the leading slot (where a back arrow sits) while
+            // the drawer is not docked (`app-action.tsx`).
+            leading={action.value ? <AppActionFab action={action.value} /> : undefined}
           >
             {/* Google Chat's Home toggles (owner 2026-12-01): Split pane mode, then Settings. */}
             <MessagesSplitToggle />

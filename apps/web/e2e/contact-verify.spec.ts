@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
  * with Cloudflare's always-pass TEST keys (`.dev.vars`). Expiry, the 5th wrong code and the send
  * caps are also covered with a moved clock in `scripts/account-test.ts`.
  *
- * Wide only: below 840px Contact me is a sheet. Every address is `e2e-...@example.com`, and those
+ * Wide only: below 600px Contact me fills the page. Every address is `e2e-...@example.com`, and those
  * rows are deleted from the LOCAL D1 first, so runs never fill the site-wide daily caps.
  *
  * The inbox is the ADMIN app since 2026-11-25 (`apps/admin`, `pnpm dev:admin` on 5180, which
@@ -77,7 +77,7 @@ async function mail(page: Page, to: string, after?: string) {
   return { code: code!, link: link!, text: body!.text };
 }
 
-/** Contact me (open on the first load from 840px): fill and send. */
+/** Contact me (open on the first load from 600px): fill and send. */
 async function sendContact(page: Page, email: string, text: string) {
   await page.goto("/privacy/");
   const aside = page.locator("aside");
@@ -121,7 +121,7 @@ async function enterCode(aside: ReturnType<Page["locator"]>, code: string) {
 }
 
 test.beforeEach(({ isMobile }) => {
-  test.skip(isMobile, "Contact me is a sheet below 840px");
+  test.skip(isMobile, "Contact me fills the page below 600px");
 });
 
 test("first send makes an unverified session; a wrong code fails; the right code verifies", { tag: "@dev" }, async ({

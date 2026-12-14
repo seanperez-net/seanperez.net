@@ -60,8 +60,6 @@
   --layout-app-bar-title-inset: 12px;
   /* Either side of the app bar's middle column (the search bar). */
   --layout-app-bar-pane-inset: 8px;
-  /* How far a 40dp icon button hangs into a margin so its 24dp icon sits ON the margin line. */
-  --layout-icon-button-overhang: 8px;
   /* M3 navigation drawer: 12dp from the drawer's edge to a row, rows 56dp high, 16dp inside. */
   --layout-drawer-inset: 12px;
   --layout-drawer-row-height: 56px;

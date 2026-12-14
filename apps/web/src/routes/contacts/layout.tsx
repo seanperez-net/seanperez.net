@@ -11,6 +11,7 @@ import {
   useVisibleTask$,
 } from "@qwik.dev/core";
 import { routeLoader$, useLocation, useNavigate } from "@qwik.dev/router";
+import { AppActionFab, appActionFor } from "../../components/app-action";
 import {
   Avatar,
   Button,
@@ -23,7 +24,6 @@ import {
   LoadingIndicator,
   Menu,
 } from "@seanperez/ui";
-import { AppActionFab, appActionFor } from "../../components/app-action";
 import {
   ConfirmDialog,
   LabelNameDialog,
@@ -187,6 +187,7 @@ function localContactsIn(slug: string, book: LocalBook): LocalContact[] {
  */
 export default component$(() => {
   const loc = useLocation();
+  const action = useComputed$(() => appActionFor(loc.url.pathname));
   const nav = useNavigate();
   const book = useContactBook();
   const { showSnackbar$ } = useContactsSnackbar();
@@ -372,7 +373,6 @@ export default component$(() => {
             ? `${list.value.label} (${trashCount.value})`
             : `${list.value.label} (${inList.value.length})`,
   );
-  const action = useComputed$(() => appActionFor(loc.url.pathname));
   /** Lists with rows to search, select and export (not Trash, Merge, Other). */
   const plainList = useComputed$(
     () => !["trash", "merge", "other"].includes(slug.value),
@@ -509,21 +509,22 @@ export default component$(() => {
 
   return (
     <Layout.Pane role="primary" bleed aria-label="Contacts">
-      {/* The pane's ONE root: the two panes. "Create contact" is the app's FAB
-          (`components/app-action.tsx`, a link to `/contacts/new/`): the rail's from 600px, this
-          list pane's lower end corner below (the part places it). */}
+      {/* The pane's ONE root: the two panes. "Create contact" is at the top of the drawer
+          (`components/app-action.tsx`, a link to `/contacts/new/`). */}
       <Layout.ListDetail
         view={view.value}
         // ONE pane, as Google Contacts (owner 2026-11-25: "we have an extra pane"): the list is
         // its own page; a person replaces it, back arrow to the list. Messages keeps two.
         panes="one"
-        fab={action.value ? <AppActionFab action={action.value} /> : undefined}
       >
         <Layout.ListPane aria-labelledby={LIST_TITLE_ID}>
           {/* `fullscreen`: the whole Contacts pane (both panes) where the browser allows it. */}
           <Layout.PaneHeader
             title={title.value}
             titleId={LIST_TITLE_ID}
+            // The create action, collapsed, in the leading slot (where a back arrow sits) while
+            // the drawer is not docked (`app-action.tsx`).
+            leading={action.value ? <AppActionFab action={action.value} /> : undefined}
             fullscreen
           >
             {selecting.value ? (
@@ -680,6 +681,7 @@ export default component$(() => {
                       size="sm"
                       icon="search"
                       headline="No results in your contacts"
+                      headingLevel="h3"
                       description={`Nothing matches “${query.value}”.`}
                     />
                   ) : inList.value.length === 0 ? (
@@ -695,6 +697,7 @@ export default component$(() => {
                           : list.value.empty
                       }
                       description={list.value.emptyDetail}
+                      headingLevel="h3"
                     />
                   ) : null
                 ) : selecting.value ? (
@@ -751,10 +754,13 @@ export default component$(() => {
                       aria-labelledby={section.id || undefined}
                     >
                       {section.title && (
-                        // e-store ContactsShell's section heading (label-medium).
+                        // A heading over a list: title-small, on-surface-variant (m3-hierarchy
+                        // B2; 2026-12-11, was e-store ContactsShell's label-medium), on the
+                        // pane's content column, the margin line the rows' content starts on
+                        // (2026-12-13), as Messages details.
                         <h3
                           id={section.id}
-                          class="m-0 px-4 pt-3 pb-1 text-label-medium text-on-surface-variant"
+                          class="m-0 pt-3 pb-1 text-title-small text-on-surface-variant"
                         >
                           {section.title}
                         </h3>

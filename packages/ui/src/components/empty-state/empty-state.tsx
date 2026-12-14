@@ -15,16 +15,19 @@ import { Icon, type IconName } from "../icon";
  */
 export const emptyStateVariants = tv({
   slots: {
-    root: "flex flex-col items-center justify-center py-16 text-center",
+    // Padding and type scale live in `size` only (e-store's fix, 2026-11-25, ported 2026-12-11):
+    // `tailwind-variants/lite` does not merge, so a base `py-16` / `text-title-large` beside
+    // `sm`'s `py-8` / `text-title-medium` left both on the element, decided by CSS order.
+    root: "flex flex-col items-center justify-center text-center",
     iconWrapper: "mb-4 text-on-surface-variant",
-    headline: "text-title-large text-on-surface",
+    headline: "text-on-surface",
     description: "mt-2 max-w-md text-body-medium text-on-surface-variant",
     actions: "mt-6 flex items-center gap-3 empty:hidden",
   },
   variants: {
     size: {
       sm: { root: "py-8", headline: "text-title-medium" },
-      md: {},
+      md: { root: "py-16", headline: "text-title-large" },
       lg: { root: "py-24", headline: "text-headline-small" },
     },
   },

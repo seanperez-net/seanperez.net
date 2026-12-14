@@ -29,13 +29,10 @@ test("conversation header: two icon buttons, none duplicated", async ({
     });
     await expect(details).toBeVisible();
     await expect(header.getByRole("button", { name: "Full screen" })).toBeHidden();
-    // The details open as the modal side sheet.
+    // The details take the primary pane's cell (2026-12-11; was the modal side sheet).
     await details.click();
-    await expect
-      .poll(() =>
-        page.locator("#layout-support").evaluate((el) => el.matches(":popover-open")),
-      )
-      .toBe(true);
+    await expect(page.locator("#layout-support")).toBeVisible();
+    await expect(page.locator("main")).toBeHidden();
   } else {
     await expect(header.getByRole("button", { name: "Contact me" })).toBeHidden();
     await expect(
@@ -126,19 +123,22 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
     ).toHaveCount(1);
     await expect(appBarOpener).toHaveAttribute("aria-expanded", "false");
     await appBarOpener.click();
+    // Since 2026-12-11 the panel takes the primary pane's cell (not a sheet).
     const sheet = page.locator("#layout-support");
-    await expect.poll(() => sheet.evaluate((el) => el.matches(":popover-open"))).toBe(true);
+    await expect(sheet).toBeVisible();
+    await expect(page.locator("main")).toBeHidden();
     await expect(appBarOpener).toHaveAttribute("aria-expanded", "true");
     // Closing gives focus back to it.
-    await page.keyboard.press("Escape");
-    await expect.poll(() => sheet.evaluate((el) => el.matches(":popover-open"))).toBe(false);
+    await sheet.getByRole("button", { name: /^Close/ }).first().click();
+    await expect(page.locator("main")).toBeVisible();
     await expect(appBarOpener).toBeFocused();
     await expect(appBarOpener).toHaveAttribute("aria-expanded", "false");
   } else {
     // From 600px the companion rail holds the toggle: the app bar action is hidden.
     await expect(appBarOpener).toBeHidden();
+    // Both sit on the rails' bottom margin (owner 2026-12-11: the toggle "can go down more").
     const theme = (await page.getByRole("button", { name: "Swap light and dark" }).boundingBox())!;
-    expect(Math.round(a.y + a.height / 2)).toBe(Math.round(theme.y + theme.height / 2));
+    expect(Math.round(a.y + a.height)).toBe(Math.round(theme.y + theme.height));
     // Also at 700 and on a phone on its side.
     for (const size of [{ width: 700, height: 600 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(size);
@@ -147,7 +147,7 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
         .poll(async () => {
           const t = (await page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true }).first().boundingBox())!;
           const s2 = (await page.getByRole("button", { name: "Swap light and dark" }).boundingBox())!;
-          return Math.round(t.y + t.height / 2) - Math.round(s2.y + s2.height / 2);
+          return Math.round(t.y + t.height) - Math.round(s2.y + s2.height);
         })
         .toBe(0);
     }
@@ -241,10 +241,9 @@ test("phone browser tab: buttons stay 56px clear of the bottom edge, text may si
   };
   await page.goto("/messages/sean-perez/");
   expect(await gap(page.locator("main").getByRole("button", { name: /^Send/ }))).toBeGreaterThanOrEqual(56);
+  // Contacts: the create action sits at the top, in the pane header (owner 2026-12-12).
   await page.goto("/contacts/");
-  expect(
-    await gap(page.locator("main").getByRole("link", { name: /new contact|create contact/i }).or(page.locator("main").getByRole("button", { name: /new contact|create contact/i })).first()),
-  ).toBeGreaterThanOrEqual(56);
+  await expect(page.locator("main header").getByRole("link", { name: "Create contact" })).toBeVisible();
   // Maps: the credits sit low, their info button above them.
   await page.goto("/maps/");
   const info = page.locator(".maplibregl-ctrl-attrib-button");
@@ -254,10 +253,10 @@ test("phone browser tab: buttons stay 56px clear of the bottom edge, text may si
   expect(await gap(credits)).toBeLessThan(await gap(info));
 });
 
-// Owner 2026-12-01 (after a RULE 3 panel): no FAB on the rail; from 600px the app's create action
-// tops its drawer while docked, and the list pane's FAB takes over when the drawer is not docked.
-// Never both on screen.
-test("create action: in the docked drawer, the pane's FAB when undocked, never on the rail", async ({
+// Owner 2026-12-12 (e-store Calendar's create button): the app's create action is EXTENDED in the
+// drawer's header while docked, and COLLAPSED in the list pane header's leading slot while the
+// drawer is not docked. Never both, never on the rail.
+test("create action: extended in the docked drawer, collapsed in the pane header otherwise", async ({
   page,
   isMobile,
 }) => {
@@ -275,9 +274,42 @@ test("create action: in the docked drawer, the pane's FAB when undocked, never o
   await page.goto("/maps/");
   expect(await top()).toBe(contactsTop);
   await page.goto("/contacts/");
-  await page.locator("#layout-rail button[aria-expanded='true']").click();
+  // Undocked: the collapsed FAB in the list pane header's leading slot, centred in the header row.
+  await page.locator("#layout-rail").getByRole("button", { name: "Undock drawer" }).click();
+  await expect(page.locator(".layout-scaffold")).not.toHaveAttribute("data-nav", /.*/);
   await expect(paneCreate).toBeVisible();
-  await expect(drawerCreate).toBeHidden();
+  const header = (await page.locator("[data-qds-list-pane] header").first().boundingBox())!;
+  const fab = (await paneCreate.boundingBox())!;
+  expect(Math.abs(fab.y - header.y - (header.height - fab.height) / 2)).toBeLessThanOrEqual(1);
+  // One lead line (owner 2026-12-13: "the margin is worked out by the main grid"): the pane's
+  // margin (24 from 600px). The collapsed create, the rows' avatars and the floating card's
+  // create start on it; the list spans the pane; the header's last action ends on the far one.
+  // Measured together, polled: the pane's track slides for 300ms after undocking.
+  const lines = () =>
+    page.evaluate(() => {
+      const box = (el: Element | null | undefined) => el!.getBoundingClientRect();
+      const pane = box(document.querySelector("[data-qds-list-pane]"));
+      const header = document.querySelector("[data-qds-list-pane] header")!;
+      const actions = header.querySelectorAll("button, a");
+      const last = box(actions[actions.length - 1]);
+      const list = box(document.querySelector("[data-qds-list-pane] [data-qds-list]"));
+      const r = (n: number) => Math.round(n);
+      return {
+        fab: r(box(header.querySelector("[data-qds-fab]")).x - pane.x),
+        avatar: r(box(document.querySelector("[data-qds-list-pane] [data-qds-list] .item-start")).x - pane.x),
+        listStart: r(list.x - pane.x),
+        listEnd: r(pane.right - list.right),
+        lastEnd: r(pane.right - last.right),
+      };
+    });
+  await expect.poll(lines).toEqual({ fab: 24, avatar: 24, listStart: 0, listEnd: 0, lastEnd: 24 });
+  await page.locator("#layout-rail a[href='/contacts/']").first().hover();
+  await expect(drawerCreate).toBeVisible();
+  await expect
+    .poll(async () => Math.round((await drawerCreate.boundingBox())!.x - (await paneCreate.boundingBox())!.x))
+    .toBe(0);
+  const pane = (await page.locator("[data-qds-list-pane]").first().boundingBox())!;
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height - 10);
   await paneCreate.click();
   await expect(page).toHaveURL(/\/contacts\/new\/$/);
 });
@@ -331,7 +363,20 @@ test("below 840px the drawer floats by itself; the transcript never scrolls side
   await page.goto("/messages/sean-perez/");
   const scaffold = page.locator(".layout-scaffold");
   await expect(scaffold).toHaveAttribute("data-nav-effective", "floating");
+  // The drawer's own decision, with the side panel closed (since 2026-12-12 an open side panel
+  // keeps its 320px beside the pane at every width from 600px).
+  if ((await scaffold.getAttribute("data-support")) === "expanded") {
+    await page
+      .locator("#layout-support")
+      .getByRole("button", { name: "Close side panel" })
+      .click();
+    await expect(scaffold).toHaveAttribute("data-support", "collapsed");
+  }
+  await expect(scaffold).toHaveAttribute("data-nav-effective", "floating");
   const t = page.locator("[data-chat-transcript]");
+  await expect
+    .poll(async () => (await t.boundingBox())!.width)
+    .toBeGreaterThan(500);
   await expect(t).toBeVisible();
   expect(await t.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -340,33 +385,23 @@ test("below 840px the drawer floats by itself; the transcript never scrolls side
   await expect(page.locator("#layout-drawer").getByRole("link", { name: "Create contact" })).toBeVisible();
 });
 
-test("phone landscape: the list pane's FAB stays 56px clear of the bottom edge", async ({
+test("phone landscape: the create action is in the pane header and the floating card", async ({
   page,
   isMobile,
 }) => {
   test.skip(!isMobile, "a touch phone in a browser tab");
-  // Under 840px, so the drawer floats and the pane's FAB is the create action.
+  // Under 840px the drawer floats: collapsed in the pane header, extended in the card.
   await page.setViewportSize({ width: 800, height: 390 });
   await page.goto("/contacts/");
-  const fab = page.locator("[data-qds-list-detail-fab]");
-  await expect(fab).toBeVisible();
-  const b = (await fab.boundingBox())!;
-  expect(page.viewportSize()!.height - (b.y + b.height)).toBeGreaterThanOrEqual(56);
-  // Scrolled to the end, no control in the list is under the FAB (the list pads its end).
-  const covered = await page.locator("[data-qds-list-pane]").evaluate((pane, f) => {
-    if (pane.scrollHeight <= pane.clientHeight) return -1; // the padding must make it scroll
-    pane.scrollTop = 1e6;
-    return [...pane.querySelectorAll("button, a")].filter((e) => {
-      const r = e.getBoundingClientRect();
-      return r.width > 0 && r.right > f.x && r.left < f.x + f.width && r.bottom > f.y && r.top < f.y + f.height;
-    }).length;
-  }, b);
-  expect(covered).toBe(0);
+  await expect(page.locator("main header").getByRole("link", { name: "Create contact" })).toBeInViewport({ ratio: 1 });
+  await page.locator("#layout-rail").getByRole("button", { name: "Open menu" }).click();
+  const create = page.locator("#layout-drawer").getByRole("link", { name: "Create contact" });
+  await expect(create).toBeInViewport({ ratio: 1 });
 });
 
 // Owner 2026-12-01: full screen keeps the side pane. The scaffold goes full screen without the
-// app bar, rail and drawer; a companion opens in it; with the drawer docked, the list pane's FAB
-// takes over the create action on the LIST only (review panel 2026-12-02: never over a record).
+// app bar, rail and drawer; a companion opens in it. With the drawer hidden, the create action is
+// the pane header's collapsed FAB (2026-12-12).
 // Chromium only (`@chromium`): headless WebKit has no element full screen. No skip in Chromium,
 // so a missing button fails.
 test("full screen keeps the supporting pane and the create action @chromium", async ({
@@ -376,7 +411,7 @@ test("full screen keeps the supporting pane and the create action @chromium", as
   test.skip(browserName !== "chromium", "element full screen: Chromium only");
   await page.setViewportSize({ width: 1400, height: 800 });
   const inFullScreen = () => page.evaluate(() => document.fullscreenElement?.id ?? null);
-  const fab = page.locator("[data-qds-list-detail-fab]");
+  const paneCreate = page.locator("main").getByRole("link", { name: "Create contact" });
 
   await page.goto("/messages/sean-perez/");
   await page.locator("main header").getByRole("button", { name: "Full screen" }).click();
@@ -393,24 +428,19 @@ test("full screen keeps the supporting pane and the create action @chromium", as
   // Contacts, drawer docked: the create action is the drawer's until full screen hides it.
   await page.goto("/contacts/");
   await expect(page.locator(".layout-scaffold")).toHaveAttribute("data-nav", "");
-  await expect(fab).toBeHidden();
+  await expect(paneCreate).toBeHidden();
   await page.locator("main header").getByRole("button", { name: "Full screen" }).click();
   await expect.poll(inFullScreen).toBe("layout-scaffold");
   await expect(page.locator(".scaffold-nav")).toBeHidden();
-  await expect(fab).toBeVisible();
-  // A person page in full screen (one pane, detail view): no FAB over the record.
-  await page.locator("[data-qds-list-pane]").getByRole("link", { name: /Sean Perez/ }).first().click();
-  await expect(page).toHaveURL(/\/contacts\/sean-perez\//);
-  expect(await inFullScreen()).toBe("layout-scaffold");
-  await expect(fab).toBeHidden();
+  await expect(paneCreate).toBeVisible();
   await page.evaluate(() => document.exitFullscreen());
 });
 
 // 2026-12-09 (e-store's supporting pane: `panel` + `content`): the side panel does not scroll; its
 // header is the title row and its content the ONLY scroller below it, so the scrollbar starts under
-// the header and the header never moves. Wide only (Contact me is open beside the page from 840px).
+// the header and the header never moves. Wide only (Contact me is open beside the page from 600px).
 test("side panel: header is its own row, only the content scrolls", async ({ page, isMobile }) => {
-  test.skip(isMobile, "below 840px the side panel is a closed sheet");
+  test.skip(isMobile, "below 600px the side panel is closed");
   await page.goto("/");
   const content = page.locator("[data-qds-support-content]");
   await expect(content).toBeVisible();
@@ -443,4 +473,72 @@ test("side panel: header is its own row, only the content scrolls", async ({ pag
   // The scroller starts below the header and runs to the panel's bottom edge.
   expect(m.contentTop).toBeGreaterThanOrEqual(m.headerBottom);
   expect(Math.round(m.contentBottom)).toBe(Math.round(m.panelBottom));
+});
+
+// 2026-12-09 (owner: the app bar's trailing icons "correctly spaced"): every trailing icon button
+// has its own 48dp cell (M3 target) with 0dp between cells (M3 app bar icon spacing), so the 40dp
+// buttons sit exactly 48px apart, centre to centre, on one line; the last one keeps its place
+// (8px from the edge on a phone, centred on the companion rail's column from 600px).
+// FIXME (2026-12-11): the fix for this request is in `git stash` stash@{0} (the layout patches
+// the owner had stashed to redo one at a time); not redone yet.
+test.fixme("app bar: trailing icons on M3's 48dp pitch", async ({ page, isMobile }) => {
+  await page.goto("/contacts/");
+  const bar = page.locator(".scaffold-appbar");
+  const names: (string | RegExp)[] = isMobile
+    ? ["Search contacts", "Show side panel", /^Account/]
+    : ["Search contacts", /^Account/];
+  const boxes = [];
+  for (const name of names) {
+    const box = await bar.getByRole("button", { name }).boundingBox();
+    expect(box).not.toBeNull();
+    boxes.push(box!);
+  }
+  const centre = (b: { x: number; width: number }) => b.x + b.width / 2;
+  for (let i = 1; i < boxes.length; i++) {
+    expect(Math.round(centre(boxes[i]) - centre(boxes[i - 1]))).toBe(48);
+    expect(Math.round(boxes[i].y + boxes[i].height / 2)).toBe(
+      Math.round(boxes[0].y + boxes[0].height / 2),
+    );
+  }
+  const width = page.viewportSize()!.width;
+  const last = boxes[boxes.length - 1];
+  expect(Math.round(width - (last.x + last.width))).toBe(8);
+});
+
+// RULE 3 pre-push panel (2026-12-13, all three): the lead line was tested only on Contacts at
+// 1920px. On a phone it is the 16px margin (create, avatars); on /search/ a title with no leading
+// button, the filter chips, the section headings and the rows' icons share it, and the list
+// reaches the pane's edges (a subgrid wrapper's own gap must not shift them).
+test("one lead line: a phone's 16px margin, and /search/'s title, headings and rows", async ({ page, isMobile }) => {
+  test.skip(isMobile, "sizes set here");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/contacts/");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const pane = document.querySelector("[data-qds-list-pane]")!.getBoundingClientRect();
+        const x = (sel: string) => Math.round(document.querySelector(sel)!.getBoundingClientRect().x - pane.x);
+        return { fab: x("[data-qds-list-pane] header [data-qds-fab]"), avatar: x("[data-qds-list-pane] [data-qds-list] .item-start") };
+      }),
+    )
+    .toEqual({ fab: 16, avatar: 16 });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/search/?q=a");
+  await expect(page.locator("main [data-qds-list]").first()).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const main = document.querySelector("main")!;
+        const pane = (main.querySelector(".layout-pane-rulers") ?? main).getBoundingClientRect();
+        const x = (el: Element | null) => Math.round(el!.getBoundingClientRect().x - pane.x);
+        return {
+          title: x(main.querySelector("header h1, header h2")),
+          heading: x(main.querySelector("h3")),
+          icon: x(main.querySelector("[data-qds-list] .item-start")),
+          list: x(main.querySelector("[data-qds-list]")),
+        };
+      }),
+    )
+    .toEqual({ title: 24, heading: 24, icon: 24, list: 0 });
 });

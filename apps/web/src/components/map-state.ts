@@ -57,9 +57,10 @@ export type MapsState = {
   /** The next map click sets this stop (a "Choose on map" button), or null. */
   pick: "from" | "to" | null;
   /**
-   * Below 840px a pick steps the side sheet aside (it makes the map inert) and shows a snackbar
-   * (Maps audit 2026-12-02). The sheet's content unmounts when it closes, so the map view, which
-   * stays mounted, ends the pick: it closes this snackbar and reopens the sheet if `pickReopen`.
+   * Below 600px a pick steps the side panel aside (it fills the page over the map) and shows a
+   * snackbar (Maps audit 2026-12-02). The panel's content unmounts when it closes, so the map
+   * view, which stays mounted, ends the pick: it closes this snackbar and reopens the panel if
+   * `pickReopen`.
    */
   pickHint: number | null;
   pickReopen: boolean;

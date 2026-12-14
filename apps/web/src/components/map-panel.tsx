@@ -172,8 +172,8 @@ const DirectionsTab = component$(() => {
     mode.value = track(() => state.mode);
   });
 
-  // "Choose on map" (Maps audit 2026-12-02, all three reviewers): below 840px the panel is a
-  // modal sheet that makes the map inert, so a pick closes it and says what to do in a snackbar
+  // "Choose on map" (Maps audit 2026-12-02, all three reviewers): below 600px the panel
+  // fills the page over the map, so a pick closes it and says what to do in a snackbar
   // (with Cancel). The map view ends the pick (`MapView`): this panel unmounts with the sheet.
   const togglePick = $(async (which: "from" | "to", label: string) => {
     if (state.pick === which) {
@@ -181,7 +181,7 @@ const DirectionsTab = component$(() => {
       return;
     }
     state.pick = which;
-    if (!matchMedia("(max-width: 839.98px)").matches) return;
+    if (!matchMedia("(max-width: 599.98px)").matches) return;
     state.pickReopen = support.value;
     support.value = false;
     if (state.pickHint !== null) void closeSnackbar$(state.pickHint);
@@ -384,7 +384,9 @@ const DirectionsTab = component$(() => {
               {MODES.find((m) => m.value === state.route?.mode)?.label}
             </Card.Description>
           </Card.Header>
-          <Card.Content>
+          {/* A list goes edge to edge (card.md: `full`), so its rows' own 16dp inset is the only
+              one (2026-12-11: the default 16dp padding inset them twice). */}
+          <Card.Content variant="full">
             <List.Root aria-label="Steps" padding="none">
               {state.route.steps.map((step, i) => (
                 <List.Item

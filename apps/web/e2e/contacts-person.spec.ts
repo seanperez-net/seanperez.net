@@ -132,7 +132,13 @@ test("closing Create contact leaves no placeholder over the next contact", async
   await page.goto("/contacts/");
   // Client navigations only: a full load would start from a clean DOM.
   for (let i = 0; i < 2; i++) {
-    await page.getByRole("link", { name: "Create contact" }).first().click();
+    // The create action (owner 2026-12-12): the docked drawer's, else the list pane header's.
+    await page
+      .locator("main header, #layout-drawer")
+      .getByRole("link", { name: "Create contact" })
+      .filter({ visible: true })
+      .first()
+      .click();
     await expect(page.locator("dialog[open]")).toBeVisible();
     await page.goBack();
     await expect(page.locator("dialog[open]")).toHaveCount(0);

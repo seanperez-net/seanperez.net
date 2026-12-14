@@ -1,7 +1,7 @@
 import { component$, useComputed$ } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { useLocation } from "@qwik.dev/router";
-import { Avatar, EmptyState, FAB, IconButton, Layout, List } from "../../index";
+import { Avatar, EmptyState, IconButton, Layout, List } from "../../index";
 
 const PEOPLE = [
   { id: "ada", name: "Ada Lovelace", line: "Mathematician" },
@@ -23,7 +23,6 @@ export default component$(() => {
   return (
     <Layout.ListDetail
       view={person.value ? "detail" : "list"}
-      fab={<FAB icon="person_add" aria-label="Create contact" />}
     >
       <Layout.ListPane aria-labelledby="ld-title">
         <Layout.PaneHeader title="List-detail panes" titleId="ld-title" />

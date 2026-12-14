@@ -95,9 +95,9 @@ export default component$(() => {
           only Contact me can be removed.
         </p>
 
-        <h2 id="remove" class="text-title-large">
+        <h3 id="remove" class="text-title-large">
           Remove an app: Contact me
-        </h2>
+        </h3>
         <ol class="grid list-decimal gap-2 ps-6">
           <li>
             Open Contact me: the waving hand button beside the page. On a narrow
@@ -138,9 +138,9 @@ export default component$(() => {
           </div>
         )}
 
-        <h2 id="add" class="text-title-large">
+        <h3 id="add" class="text-title-large">
           Add an app back
-        </h2>
+        </h3>
         <p>
           A removed app is never gone. Bring it back with Undo in the message
           that confirms the removal, with “Add it back” above, from{" "}
@@ -151,9 +151,9 @@ export default component$(() => {
           while it is removed.
         </p>
 
-        <h2 id="where" class="text-title-large">
+        <h3 id="where" class="text-title-large">
           Where this is kept
-        </h2>
+        </h3>
         <p>
           Which apps you removed is a small list saved in this browser (a
           document named <code>apps.local</code>, in the browser's own site
@@ -172,9 +172,9 @@ export default component$(() => {
           .
         </p>
 
-        <h2 id="other-apps" class="text-title-large">
+        <h3 id="other-apps" class="text-title-large">
           Other apps
-        </h2>
+        </h3>
         <p>
           Contact me is the only removable app today. When more are added, they
           will work the same way: each one listed in{" "}

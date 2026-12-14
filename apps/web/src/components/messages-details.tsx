@@ -74,10 +74,11 @@ export const MessagesDetailsPanel = component$(() => {
             />
           </List.Root>
           <section aria-labelledby="messages-members-title">
-            {/* A section heading over a list, not a card (m3-hierarchy B5, B10). */}
+            {/* A section heading over a list, not a card (m3-hierarchy B5, B10), on the pane's
+                content column: the margin line the rows' content starts on. */}
             <h3
               id="messages-members-title"
-              class="px-4 pb-1 text-title-small text-on-surface-variant"
+              class="pb-1 text-title-small text-on-surface-variant"
             >
               Members ({thread.value.members.length})
             </h3>
@@ -122,6 +123,7 @@ export const MessagesDetailsPanel = component$(() => {
           size="sm"
           icon={MESSAGES_DETAILS_COMPANION.icon}
           headline="Open a conversation to see its details."
+          headingLevel="h3"
           live={false}
         />
       )}

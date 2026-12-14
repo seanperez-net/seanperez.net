@@ -11,7 +11,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
  * - account calls are never gated: Profile's Delete my account still works;
  * - added back, Sean's thread goes through Contact me again.
  *
- * Wide only: below 840px Contact me is a sheet (as `contact-verify.spec.ts`). A session comes from
+ * Wide only: below 600px Contact me fills the page (as `contact-verify.spec.ts`). A session comes from
  * Contact me's own form on `pnpm dev` (Turnstile's always-pass TEST keys, the dev mail log at
  * `/api/dev-mail`), as in `contact-verify.spec.ts`; its `e2e-...@example.com` rows are deleted
  * from the LOCAL D1 before and after.
@@ -39,7 +39,7 @@ test.beforeAll(clearE2eRows);
 test.afterEach(clearE2eRows);
 
 test.beforeEach(({ isMobile }) => {
-  test.skip(isMobile, "Contact me is a sheet below 840px");
+  test.skip(isMobile, "Contact me fills the page below 600px");
 });
 
 const address = (tag: string) => `e2e-apps-${tag}-${Date.now()}@example.com`;
@@ -56,7 +56,7 @@ const isContactCall = (r: Request) =>
   new URL(r.url()).pathname === "/api/me" ||
   (r.method() === "POST" && r.url().includes("qaction="));
 
-/** Contact me's form (open on the first load from 840px): send, so this browser has a session. */
+/** Contact me's form (open on the first load from 600px): send, so this browser has a session. */
 async function signIn(page: Page, tag: string, verify = false) {
   const email = address(tag);
   await page.goto("/privacy/");

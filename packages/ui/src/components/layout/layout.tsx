@@ -3,7 +3,6 @@ import {
   Slot,
   component$,
   isServer,
-  sync$,
   useComputed$,
   useContext,
   useContextProvider,
@@ -13,7 +12,7 @@ import {
   useTask$,
 } from "@qwik.dev/core";
 import type { JSXOutput, PropsOf, QRL, Signal } from "@qwik.dev/core";
-import { Link } from "@qwik.dev/router";
+import { Link, useLocation } from "@qwik.dev/router";
 import type { PrefetchStrategy } from "@qwik.dev/router";
 import { tv } from "tailwind-variants/lite";
 import { useBoundSignal } from "../../utils/use-bound-signal";
@@ -33,11 +32,8 @@ import { TooltipProvider } from "../tooltip/tooltip-provider";
 import { TopAppBar } from "../top-app-bar";
 import type { TopAppBarProps } from "../top-app-bar";
 import { rovingKeys } from "../../utils/roving-focus";
-import {
-  CLOSING_ATTR,
-  closeAnimated,
-  openPopover,
-} from "../../utils/top-layer";
+import { revealFocusedField } from "../../utils/keyboard-reveal";
+import { openPopover } from "../../utils/top-layer";
 import { useThemeProvider } from "../../theme/theme-context";
 import type { ThemeProps } from "../../theme/theme-context";
 import { layoutContextId } from "./layout-context";
@@ -169,7 +165,10 @@ export const layoutVariants = tv({
       "data-[docked=false]:fixed",
       "data-[docked=false]:inset-auto",
       "data-[docked=false]:w-(--layout-drawer-panel-width)",
-      "data-[docked=false]:h-[calc(100dvh-var(--safe-top)-var(--layout-app-bar-height)-max(var(--layout-margin),var(--safe-bottom)))]",
+      // Top layer: from the app bar's foot (inline `top`) to the scaffold's bottom row, the
+      // panes' own edges; in a short window the full height (`layout.css`).
+      "data-[docked=false]:h-auto",
+      "data-[docked=false]:bottom-[var(--layout-scaffold-bottom,var(--layout-edge-bottom))]",
     ],
     // The card: e-store's `--layout-drawer-bg`, floating with a shadow (ours: level 2, as a menu).
     drawerCard: [
@@ -302,18 +301,23 @@ export const layoutVariants = tv({
     // scrolling `<nav>`; e-store's divider under it is left out (our pane header has none).
     drawerHeader: [
       "layout-drawer-header-rulers",
+      // The create FAB at its own width in the leading area (M3 extended FABs are 56 tall).
+      "*:data-qds-fab:col-[leading]",
+      // Navigation's own FAB rests at level 0, as the rail's (`railFab`): the card is the
+      // floating surface (level 2), its FAB does not float above it again.
+      "**:data-qds-fab:shadow-none",
+      "**:data-qds-fab:hover:shadow-1",
+      "**:data-qds-fab:focus-visible:shadow-none",
+      "**:data-qds-fab:active:shadow-none",
       "text-title-small",
       "text-on-surface-variant",
     ],
-    drawerHeaderTitle: ["min-w-0", "truncate"],
-    // The section's create action (`LayoutDrawerItem.create`) under its title, on the rows'
-    // inset (Google's web apps put it at the top of their sidebar). Fixed, as the header.
-    drawerCreate: ["px-(--layout-drawer-inset)", "pb-3"],
+    drawerHeaderTitle: ["col-[title]", "min-w-0", "truncate"],
     // The modal navigation drawer (below 600px only): a `Modal` on the start edge. Its bar's
     // inset puts the close button exactly where the app bar's menu button that opened it is.
     drawerModal: [
       "[--modal-sheet-width:min(var(--layout-drawer-width),85vw)]",
-      "[--modal-bar-inset:calc(var(--layout-margin)-var(--layout-icon-button-overhang))]",
+      "[--modal-bar-inset:var(--layout-margin)]",
     ],
     // Under the modal's fixed header row (`Modal.CloseTitleAction`, 64dp): the scrollbar track
     // starts at that row's edge, as the card's and a pane's do (2026-11-25).
@@ -388,6 +392,10 @@ export const layoutVariants = tv({
       // Square below 600px: nothing to clear there.
       "scrollbar-pane",
       "max-sm:[--scrollbar-track-margin:0px]",
+      // Below 600px the supporting pane fills this cell while open (`supportingPane`). Invisible,
+      // not `display: none`: the pane keeps its box, so its visible tasks still start (the map filling
+      // Devices, 2026-12-11) and its scroll position is kept (m3-hierarchy H3).
+      "support-sheet:in-data-[support=expanded]:invisible",
     ],
     // List-detail (NEW 2026-11-24): `Layout.ListDetail` is the container the two-pane switch
     // reads (43rem: the list's 360 + the 24 spacer + a 304 detail; the primary track at an 840px
@@ -419,7 +427,6 @@ export const layoutVariants = tv({
       "bg-surface",
       "rounded-(--layout-pane-radius)",
       "@max-[43rem]/list-detail:group-data-[view=detail]/ld:hidden",
-      // Shares its cell with the pane FAB (`listDetailFab`).
       "col-start-1",
       "row-start-1",
     ],
@@ -434,34 +441,25 @@ export const layoutVariants = tv({
       "rounded-(--layout-pane-radius)",
       "@max-[43rem]/list-detail:group-data-[view=list]/ld:hidden",
     ],
-    // 16px from the end and bottom edges (M3 FAB on compact; until 2026-11-29 it sat 72px up, over
-    // the side-sheet tab that is now an app bar action), above the home indicator when the pane
-    // meets the screen's bottom edge (`--layout-pane-safe-bottom`). Below 600px, list view only.
-    // 2026-12-01: in the LIST PANE's own cell (its lower end corner), not the whole element's, so
-    // with two panes it never sits on the detail pane (its composer). Shown wherever the list
-    // is; from 600px only while the drawer is not docked (`layout.css` "Pane FAB"): the docked
-    // drawer holds the section's create action (`LayoutDrawerItem.create`).
-    listDetailFab: [
-      "col-start-1",
-      "row-start-1",
-      "self-end",
-      "justify-self-end",
-      "z-1",
-      "me-4",
-      // 16px above the pane's edge, and on a touch phone in a browser tab at least 16px above
-      // the 40px tap floor at EVERY width (`--safe-tap-bottom`, global.css): from 600px the pane
-      // sits `--layout-edge-bottom` above the screen's edge, so that much less (2026-12-01,
-      // owner: a landscape phone's FAB "should be high enough that it doesn't trigger the iOS"
-      // toolbar).
-      "mb-[max(calc(--spacing(4)+var(--layout-pane-safe-bottom,0px)),calc(--spacing(4)+var(--safe-tap-bottom,0px)-var(--layout-edge-bottom,0px)))]",
-      "@max-[43rem]/list-detail:group-data-[view=detail]/ld:hidden",
-    ],
     paneHeader: ["pane-header-bleed", "bg-surface"],
+    // The header row is a grid of three areas, the app bar's line names (`layout-appbar-rulers`):
+    // leading (Back, an image, the collapsed create FAB) | title | trailing (the actions). It sits
+    // on the pane's content column, so its ends are the pane's margins (owner 2026-12-13: "the
+    // leading area is for the buttons, the middle one for the title; if there is no button you
+    // put it on the title"; RULE 3 audit, all three agents). An empty leading area is 0 wide, so
+    // the title starts on the margin line. Gaps are the items' own end / start margin, so a part
+    // the page hides (Back in two-pane mode, a leading image by container query) leaves none.
     paneHeaderRow: [
-      "flex",
+      "grid",
+      "grid-cols-[[leading-start]_auto_[leading-end_title-start]_minmax(0,1fr)_[title-end_trailing-start]_auto_[trailing-end]]",
       "min-w-0",
       "items-center",
-      "gap-2",
+      // A create FAB among the actions (the drawer's, collapsed) rests at level 0, as the rail's
+      // and the drawer header's (`railFab`, `drawerHeader`): the pane header does not float.
+      "**:data-qds-fab:shadow-none",
+      "**:data-qds-fab:hover:shadow-1",
+      "**:data-qds-fab:focus-visible:shadow-none",
+      "**:data-qds-fab:active:shadow-none",
       // On paper the title stays, its controls (Back, actions) go (2026-11-25).
       "print:[&_:is(button,a)]:hidden",
     ],
@@ -469,38 +467,45 @@ export const layoutVariants = tv({
     // characters of title-large): actions that do not fit are the host's to move into an overflow
     // menu (M3 app bars), never the title's to absorb down to one letter (2026-11-25, owner).
     paneTitle: [
+      "col-[title]",
       "min-w-24",
-      "flex-1",
       "truncate",
       "text-title-large",
       "text-on-surface",
+      // `Layout.PaneHeader hideTitle`: named for screen readers only.
+      "data-hide-title:sr-only",
+      "data-hide-title:min-w-0",
     ],
-    // `Layout.PaneHeader leading` (an avatar or image after Back; M3 app bar "image").
-    // `display: contents` (second agent, 2026-11-25): the caller's element is the flex item, so
-    // when the caller hides it (by a container query) no empty item leaves an extra gap.
-    paneLeading: ["contents", "*:shrink-0"],
+    // The leading area: Back, then `Layout.PaneHeader leading` (an avatar or image, M3 app bar
+    // "image"; or the drawer's create FAB, collapsed). It starts on the margin line, as the list
+    // rows' leading element and the drawer header's create (owner 2026-12-13: one lead line).
+    paneLeading: ["col-[leading]", "flex", "items-center", "*:shrink-0", "*:me-2"],
+    // The trailing area: the actions (the default slot) and the full-screen button.
+    paneTrailing: ["col-[trailing]", "flex", "items-center", "*:shrink-0", "*:ms-2"],
     // Title over subtitle (M3 small app bar with subtitle: still 64dp).
-    paneTitleBlock: ["flex", "min-w-24", "flex-1", "flex-col"],
+    paneTitleBlock: [
+      "col-[title]",
+      "flex",
+      "min-w-24",
+      "flex-col",
+      "data-hide-title:sr-only",
+      "data-hide-title:min-w-0",
+    ],
     paneTitleInBlock: ["truncate", "text-title-large", "text-on-surface"],
     // M3 app bar subtitle: label-medium (12/16, 500, 0.5 tracking), on-surface-variant.
     paneSubtitle: ["truncate", "text-label-medium", "text-on-surface-variant"],
 
-    // The supporting pane is ONE `<aside popover="auto">` (e-store's sheet, `layout.tsx`
-    // `[data-qds-support-sheet]`): from 840px a pane in the support track, below 840px a modal
-    // side sheet in the top layer. The browser's popover box (fixed, inset 0, fit-content size,
-    // margin, border, padding, Canvas) is reset here; a closed popover is `display: none`
-    // unless a class below shows it.
+    // The supporting pane is ONE `<aside>`: from 600px a pane in the support track, below 600px
+    // the primary pane's cell while open (`display: none` while closed there).
     supportingPane: [
       "scaffold-support",
+      "hidden",
       "flex-col",
       "min-w-0",
       "overflow-hidden",
-      "m-0",
-      "border-0",
-      "p-0",
       "text-on-surface",
       "outline-none",
-      // From 840px: a pane in the support track. Slide, not reflow (`layout.css`, NEW
+      // From 600px: a pane in the support track. Slide, not reflow (`layout.css`, NEW
       // 2026-11-24): the `<aside>` only clips; its panel (below) is the 320dp surface, riding on
       // the track's moving START edge, so it slides in from behind the companion rail. It is
       // laid out at every state and HIDDEN while collapsed with `visibility`, delayed by the
@@ -508,79 +513,21 @@ export const layoutVariants = tv({
       // the pane stays on show while its track closes and turns hidden after, in every engine
       // (no `display` / `overlay` discrete transition, rule L26). Hidden, it is out of the
       // focus order and the accessibility tree.
-      "support-pane:relative",
-      "support-pane:inset-auto",
-      "support-pane:h-auto",
-      "support-pane:w-auto",
+      "relative",
       "support-pane:layout-slide",
       "support-pane:[--layout-slide-size:var(--layout-support-expanded)]",
       // `--field-bg` (the floated label's patch) follows the fill. The `.bg-surface*` rules in
       // `tokens/utilities.css` match the plain class only, not `md:` / `max-md:` variants.
       "support-pane:[--field-bg:var(--color-surface)]",
-      // The popover UA style paints `Canvas` (white) on the <aside>; since the rounded surface
-      // moved onto the panel, that square white box showed at the panel's corners (owner,
-      // 2026-11-24: "put the corners back on the sub-rails Pane"). The <aside> paints nothing.
-      "support-pane:bg-transparent",
       "support-pane:flex",
       "support-pane:data-[expanded=false]:invisible",
       "support-pane:transition-[visibility]",
       "support-pane:duration-medium-2",
       "support-pane:motion-reduce:transition-none",
-      // Below 840px: an M3 modal side sheet on the end edge, shown while open (`open:` is
-      // `:popover-open`; a bare `flex` would show the closed popover). Surface
-      // `surface-container-low`, elevation level 1, 16dp inner corners, at most 400dp.
-      "support-sheet:open:flex",
-      "support-sheet:inset-y-0",
-      "support-sheet:inset-s-auto",
-      "support-sheet:inset-e-0",
-      // Safe areas (2026-11-29): clear of the end edge's notch and the home indicator; the
-      // sheet grows by the inset so its content keeps its width.
-      "support-sheet:pt-(--safe-top)",
-      "support-sheet:pe-(--safe-inline-end)",
-      // max(margin, inset), never both (review panel 2026-11-29): the panel's ruler grid gives up
-      // the end inset the sheet's padding already covers, and its bottom inset becomes
-      // max(margin, home indicator) (`--layout-pane-safe-bottom`, read by the rulers).
-      "support-sheet:[--layout-pane-rulers-inset-end:max(0px,var(--layout-margin)-var(--safe-inline-end))]",
-      "support-sheet:[--layout-pane-safe-bottom:var(--safe-tap-bottom)]",
-      "support-sheet:h-dvh",
-      "support-sheet:max-h-none",
-      "support-sheet:w-[min(var(--layout-side-sheet-max)+var(--safe-inline-end),100vw)]",
-      "support-sheet:max-w-none",
-      "support-sheet:rounded-s-lg",
-      "support-sheet:bg-surface-container-low",
-      "support-sheet:[--field-bg:var(--color-surface-container-low)]",
-      "support-sheet:shadow-1",
-      // M3: the page behind a modal sheet is dimmed with scrim at 32%.
-      "backdrop:bg-scrim/32",
-      // Motion below 840px (`layout.md` "Sheet motion"), as `Modal position="right"`: in from
-      // the end edge, 500ms Emphasized; out, 200ms, played while it is still open
-      // (`data-closing`) and only then `hidePopover()` (`closeAnimated`), so the sheet and its
-      // scrim stay in the top layer in every browser. Mirrored in right-to-left (L10).
-      "support-sheet:transition-[translate]",
-      "support-sheet:duration-long-2",
-      "support-sheet:ease-emphasized",
-      "support-sheet:translate-x-full",
-      "support-sheet:rtl:-translate-x-full",
-      "support-sheet:open:translate-x-0",
-      "support-sheet:starting:open:translate-x-full",
-      "support-sheet:rtl:starting:open:-translate-x-full",
-      "support-sheet:open:data-closing:translate-x-full",
-      "support-sheet:rtl:open:data-closing:-translate-x-full",
-      "support-sheet:open:data-closing:duration-short-4",
-      "backdrop:opacity-0",
-      "backdrop:transition-opacity",
-      "backdrop:ease-linear",
-      "backdrop:duration-long-2",
-      "open:backdrop:opacity-100",
-      "starting:open:backdrop:opacity-0",
-      "open:data-closing:backdrop:opacity-0",
-      "open:data-closing:backdrop:duration-short-4",
-      "motion-reduce:transition-none",
-      // Tailwind sorts the breakpoint variant AFTER `motion-reduce:`, so the plain
-      // `motion-reduce:transition-none` above lost to `max-md:transition-[translate]` (read in
-      // the playground's stylesheet, 2026-11-24): the sheet still slid under reduced motion.
-      "support-sheet:motion-reduce:transition-none",
-      "motion-reduce:backdrop:transition-none",
+      // Below 600px it fills the primary pane's cell while open, and the primary pane comes
+      // back when it closes. Same cell as `scaffold-body`.
+      "support-sheet:data-[expanded=true]:flex",
+      "support-sheet:col-[frame-start/frame-end]",
     ],
     // The part that scrolls: the pane's header and its body, on the pane ruler grid.
     // FROM E-STORE (`panel` + `content`, aligned 2026-12-08, owner): the panel is the ruler grid
@@ -594,10 +541,10 @@ export const layoutVariants = tv({
       "overflow-hidden",
       "[--layout-pane-rulers-body:minmax(0,1fr)]",
       "pb-0!",
-      // From 840px the panel is the pane's surface, of its final width (see `supportingPane`).
+      // From 600px the panel is the pane's surface, of its final width (see `supportingPane`).
       "support-pane:layout-slide-content",
-      "support-pane:rounded-(--layout-pane-radius)",
-      "support-pane:bg-surface",
+      "rounded-(--layout-pane-radius)",
+      "bg-surface",
     ],
     // The body row: inset to inset on the panel's columns (subgrid), each child on the content
     // column; the bottom inset inside the scroller, so the last row scrolls clear of the edge.
@@ -606,24 +553,21 @@ export const layoutVariants = tv({
       // the content column; the body row runs inset to inset, as the header does.
       "col-[inset-start/inset-end]!",
       "grid",
-      "grid-cols-subgrid",
+      // The ruler grid's own columns, inherited, not `subgrid`: WebKit drops a subgrid's tracks
+      // once it scrolls (the panel's body ran flush to its edges whenever its content overflowed,
+      // measured 2026-12-12 at 1280 x 746). It spans inset to inset, so the tracks are the same.
+      "[grid-template-columns:inherit]",
       "content-start",
       "min-h-0",
       "min-w-0",
       "overflow-y-auto",
       "overscroll-contain",
       "scrollbar-pane",
-      // Below 840px only the start-side corners are round; the bar is on the square end side.
-      "support-sheet:[--scrollbar-track-margin:0px]",
       "pb-[max(var(--layout-margin),var(--layout-pane-safe-bottom,0px))]",
       "*:col-[pane-start/pane-end]",
       "*:min-w-0",
     ],
-    // The pane header takes the sheet's surface below 840px.
-    supportHeader: [
-      "support-sheet:bg-surface-container-low",
-      "support-sheet:[--field-bg:var(--color-surface-container-low)]",
-    ],
+    // The pane header takes the panel's surface.
     // Below 600px, where the companion rail is hidden: the companions as a tab row at the top
     // of the sheet (e-store's `CompanionTabs`). Hidden from 600px, where the rail is shown.
     sheetTabs: [
@@ -660,7 +604,24 @@ export const layoutVariants = tv({
       "hidden",
       "w-(--layout-trail-width)",
       "layout-trail-rulers",
-      "sm:data-[shown=true]:grid",
+      // From 600px always laid out (its toggle lives in it); hidden, the column is 0 wide and
+      // only the toggle shows, as the peeking tab at the screen's edge.
+      "sm:grid",
+      "data-[shown=false]:w-0",
+    ],
+    // The companions: the rows between the inset and the toggle; they scroll when the window is
+    // short (a phone on its side), as the rail's destinations do.
+    companionList: [
+      "row-[tabs]",
+      "grid",
+      "auto-rows-max",
+      "justify-items-center",
+      "content-start",
+      "min-h-0",
+      "overflow-y-auto",
+      "overscroll-contain",
+      "[scrollbar-width:none]",
+      "in-data-[shown=false]:invisible",
     ],
     // The side panel's ONE toggle, fixed at the bottom end (e-store's, after Google Calendar).
     // Rail shown: a 40dp circle on the rail's column. Rail hidden: a 48 x 40 tab on the
@@ -668,12 +629,12 @@ export const layoutVariants = tv({
     sideToggle: [
       "group/side",
       "print:hidden",
+      // Fixed in both states (so it slides between them): over the companion rail's bottom row
+      // (`layout-trail-rulers` row `toggle`, kept clear of the companions), on the rail's
+      // bottom margin, as light / dark is in the main rail.
       "fixed",
       "inset-e-(--safe-inline-end)",
-      // Its centre on the rail's light / dark switch's line (owner 2026-11-29: "the light dark
-      // switch in the rail should match the toggle on the sub rail"): the switch is 48dp tall on
-      // the bottom edge, max(margin, inset); this tab is 40dp, so 4dp above that edge.
-      "bottom-[calc(max(var(--layout-margin),var(--safe-bottom))+(--spacing(1)))]",
+      "bottom-[var(--layout-rail-margin-bottom,max(var(--layout-margin),var(--safe-bottom)))]",
       "z-(--z-scaffold-side-toggle)",
       "h-10",
       "w-12",
@@ -769,9 +730,10 @@ export const layoutVariants = tv({
     ],
     // `LayoutCompanion.iconSelected`: both icons are rendered, CSS shows one, from the same
     // `aria-pressed` (rail) / `aria-selected` (compact sheet tabs) the pill's colours follow.
+    // Hidden for the selected icon only when there is one after it (`not-only`).
     companionIconRest: [
-      "group-aria-pressed/companion:hidden",
-      "group-aria-selected/companion:hidden",
+      "group-aria-pressed/companion:not-only:hidden",
+      "group-aria-selected/companion:not-only:hidden",
     ],
     companionIconSelected: [
       "hidden",
@@ -841,9 +803,6 @@ export const layoutVariants = tv({
   },
   defaultVariants: { emphasis: "none" },
 });
-
-/** Material 3 expanded window size: from here there are two panes. */
-const EXPANDED_QUERY = "(min-width: 840px)";
 
 /** Material 3 compact window size: no rails; the app bar's menu button and the modal drawer. */
 const COMPACT_QUERY = "(width < 600px)";
@@ -1015,6 +974,11 @@ const LayoutRoot = component$<LayoutRootProps>(
     // Short of room, whatever the choice: the rail's button then acts on the floating card
     // (floating) or the modal drawer (standard / modal) instead of the track.
     const navForced = useComputed$(() => hasDrawer.value && !navRoom.value);
+    // iOS: keep a focused field above the on-screen keyboard (`utils/keyboard-reveal.ts`).
+    useOnDocument(
+      "focusin",
+      $((event: Event) => revealFocusedField(event)),
+    );
     // One observer on the probe, set up when the page starts (qwik-v2 skill: `qinit`, not
     // `useVisibleTask$`). It fires on observe, then only when the probe's width flips between 0
     // and the drawer's, so it does no work while the window is dragged inside one state.
@@ -1031,31 +995,15 @@ const LayoutRoot = component$<LayoutRootProps>(
         }).observe(probe);
       }),
     );
-    // Supporting-pane squeeze (2026-11-29, e-store's `supportPaneSqueezed`): from 840px the pane
-    // is the modal side sheet while the body could not keep its minimum beside it. CSS decides
-    // (`--layout-support-squeeze` on the `[data-layout-support-fit]` probe); the same kind of
-    // observer hands it over. False until measured, as the server renders.
-    const supportSheet = useSignal(false);
-    const supportSheetOpen = useSignal(false);
+    const supportExpanded = useBoundSignal(givenSupportExpanded, false);
+    // Below 600px an open supporting pane fills the primary pane's cell: start collapsed there,
+    // so the page shows on load (a pane left expanded is server-rendered).
     useOnDocument(
       "qinit",
       $(() => {
-        const probe = document.querySelector<HTMLElement>(
-          `[data-layout-support-fit="${supportId}"]`,
-        );
-        if (!probe || typeof ResizeObserver === "undefined") return;
-        new ResizeObserver(() => {
-          const squeezed = probe.getBoundingClientRect().width > 0;
-          if (supportSheet.value === squeezed) return;
-          // At once on the element too: `isSheetWidth` reads it, before the re-render.
-          probe
-            .closest(".layout-scaffold")
-            ?.toggleAttribute("data-support-sheet", squeezed);
-          supportSheet.value = squeezed;
-        }).observe(probe);
+        if (matchMedia(COMPACT_QUERY).matches) supportExpanded.value = false;
       }),
     );
-    const supportExpanded = useBoundSignal(givenSupportExpanded, false);
     const activeCompanion = useBoundSignal<string | null>(
       givenActiveCompanion,
       null,
@@ -1082,8 +1030,6 @@ const LayoutRoot = component$<LayoutRootProps>(
       navForced,
       drawerModalOpen,
       supportExpanded,
-      supportSheet,
-      supportSheetOpen,
       activeCompanion,
     });
     const styles = layoutVariants();
@@ -1107,7 +1053,6 @@ const LayoutRoot = component$<LayoutRootProps>(
           }
           data-layout-mode={layoutMode}
           data-support={supportExpanded.value ? "expanded" : "collapsed"}
-          data-support-sheet={supportSheet.value ? "" : undefined}
           data-trail={trailShown.value ? undefined : "hidden"}
           // The compact modal drawer left open while the window grows past 600px would keep the page
           // inert behind a rail that is now on show.
@@ -1134,12 +1079,6 @@ const LayoutRoot = component$<LayoutRootProps>(
               class="layout-nav-fit"
             />
           )}
-          {/* Supporting-pane squeeze: the probe that shows JavaScript what CSS decided. */}
-          <span
-            aria-hidden="true"
-            data-layout-support-fit={supportId}
-            class="layout-support-fit"
-          />
           {/* The plain tooltip of every `data-tooltip` control (e.g. IconButton). */}
           <TooltipProvider />
         </div>
@@ -1269,7 +1208,7 @@ const LayoutAppBar = component$<LayoutAppBarProps>(
             icon={sidePanelIcon}
             label={sidePanelLabel}
             aria-controls={layout.supportId}
-            aria-expanded={layout.supportSheetOpen.value}
+            aria-expanded={layout.supportExpanded.value}
             onClick$={(_, element) => {
               const list = layout.config.value.companions ?? [];
               if (!list.some((c) => c.id === layout.activeCompanion.value)) {
@@ -1959,44 +1898,34 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
             <div class={styles.drawerCard()}>
               {shownSection.value && (
                 <>
-                  {/* e-store's `DrawerPanel` header: the section's name as the drawer's
-                      headline, FIXED above the scrolling list (2026-11-25). The visible title
-                      names the `<nav>` (`aria-labelledby`, reviewer 2026-11-25). */}
+                  {/* The card's 64dp header row, as tall as the panes' headers: the
+                      section's create action (e-store Calendar's create button at the top of
+                      its nav column, with no title row above it; owner 2026-12-11: "remove
+                      the titles ... put the New * in a header"). A section without one keeps
+                      its name there. Optional chains: Qwik keeps a child's props live, so they
+                      re-run for the NEW section before a guard unmounts them (2026-12-02). */}
                   <div class={styles.drawerHeader()} data-qds-drawer-header="">
-                    <span
-                      id={`${drawerId}-title`}
-                      class={styles.drawerHeaderTitle()}
-                    >
-                      {shownSection.value?.label}
-                    </span>
+                    {shownSection.value.create?.href ? (
+                      <FAB
+                        type="link"
+                        href={shownSection.value?.create?.href}
+                        icon={shownSection.value?.create?.icon}
+                        label={shownSection.value?.create?.label ?? ""}
+                      />
+                    ) : shownSection.value.create ? (
+                      <FAB
+                        icon={shownSection.value?.create?.icon}
+                        label={shownSection.value?.create?.label ?? ""}
+                        onClick$={() =>
+                          onCreate$?.(shownSection.value?.href ?? "")
+                        }
+                      />
+                    ) : (
+                      <span class={styles.drawerHeaderTitle()}>
+                        {shownSection.value?.label}
+                      </span>
+                    )}
                   </div>
-                  {/* Optional chains on every read below: Qwik keeps a child's props as live
-                      expressions, so on a section switch they re-run for the NEW section before
-                      this guard unmounts them (a section without `create` threw "reading
-                      'create'" on every Contacts <-> Messages hop, 2026-12-02). */}
-                  {shownSection.value.create && (
-                    <div
-                      class={styles.drawerCreate()}
-                      data-qds-drawer-create=""
-                    >
-                      {shownSection.value.create.href ? (
-                        <FAB
-                          type="link"
-                          href={shownSection.value?.create?.href}
-                          icon={shownSection.value?.create?.icon}
-                          label={shownSection.value?.create?.label ?? ""}
-                        />
-                      ) : (
-                        <FAB
-                          icon={shownSection.value?.create?.icon}
-                          label={shownSection.value?.create?.label ?? ""}
-                          onClick$={() =>
-                            onCreate$?.(shownSection.value?.href ?? "")
-                          }
-                        />
-                      )}
-                    </div>
-                  )}
                   <div
                     class={[styles.drawerBody(), styles.drawerCardBody()]}
                     data-roving="vertical"
@@ -2004,7 +1933,7 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
                   >
                     <nav
                       class={styles.drawerList()}
-                      aria-labelledby={`${drawerId}-title`}
+                      aria-label={shownSection.value?.label}
                     >
                       {rows(shownSection.value?.items ?? [], false)}
                     </nav>
@@ -2052,6 +1981,33 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
                 closeLabel={closeLabel}
                 namesDialog
               />
+              {/* The current section's create action, as at the top of the docked drawer and
+                  the floating card: the app's ONE create button (owner 2026-12-12: never in a
+                  pane). Following it closes the drawer. */}
+              {activeSection.value?.create && (
+                <div
+                  class={styles.drawerHeader()}
+                  data-qds-drawer-header=""
+                  onClick$={() => (drawerModalOpen.value = false)}
+                >
+                  {activeSection.value?.create?.href ? (
+                    <FAB
+                      type="link"
+                      href={activeSection.value?.create?.href}
+                      icon={activeSection.value?.create?.icon}
+                      label={activeSection.value?.create?.label ?? ""}
+                    />
+                  ) : (
+                    <FAB
+                      icon={activeSection.value?.create?.icon}
+                      label={activeSection.value?.create?.label ?? ""}
+                      onClick$={() =>
+                        onCreate$?.(activeSection.value?.href ?? "")
+                      }
+                    />
+                  )}
+                </div>
+              )}
               <div
                 class={[styles.drawerBody(), styles.drawerModalBody()]}
                 data-roving="vertical"
@@ -2203,23 +2159,26 @@ const LayoutPaneHeader = component$<LayoutPaneHeaderProps>(
     return (
       <header {...rest} class={[styles.paneHeader(), className]}>
         <div class={styles.paneHeaderRow()}>
-          {backHref && (
-            <IconButton
-              type="link"
-              href={backHref}
-              icon={backIcon}
-              label={backLabel}
-              flipIconInRtl
-              data-pane-header-back=""
-            />
-          )}
-          {leading && (
+          {(backHref || leading) && (
             <div data-pane-header-leading="" class={styles.paneLeading()}>
-              {freshJsx(leading)}
+              {backHref && (
+                <IconButton
+                  type="link"
+                  href={backHref}
+                  icon={backIcon}
+                  label={backLabel}
+                  flipIconInRtl
+                  data-pane-header-back=""
+                />
+              )}
+              {leading && freshJsx(leading)}
             </div>
           )}
           {subtitle ? (
-            <div class={hideTitle ? "sr-only" : styles.paneTitleBlock()}>
+            <div
+              class={styles.paneTitleBlock()}
+              data-hide-title={hideTitle ? "" : undefined}
+            >
               <Heading id={titleId} class={styles.paneTitleInBlock()}>
                 {title}
               </Heading>
@@ -2228,20 +2187,21 @@ const LayoutPaneHeader = component$<LayoutPaneHeaderProps>(
           ) : (
             <Heading
               id={titleId}
-              class={hideTitle ? "sr-only" : styles.paneTitle()}
+              class={styles.paneTitle()}
+              data-hide-title={hideTitle ? "" : undefined}
             >
               {title}
             </Heading>
           )}
-          {/* The hidden title's place: the actions stay at the end. */}
-          {hideTitle && <span class="flex-1" />}
-          <Slot />
-          {fullscreen && (
-            <FullscreenButton
-              targetId={layout.scaffoldId}
-              label={fullscreenLabel}
-            />
-          )}
+          <div class={styles.paneTrailing()}>
+            <Slot />
+            {fullscreen && (
+              <FullscreenButton
+                targetId={layout.scaffoldId}
+                label={fullscreenLabel}
+              />
+            )}
+          </div>
         </div>
       </header>
     );
@@ -2265,13 +2225,6 @@ export type LayoutListDetailProps = PropsOf<"div"> & {
    * person replaces it, with a back arrow). `view` picks the pane, the back arrow always shows.
    */
   panes?: "one" | "two";
-  /**
-   * The app's key action as a FAB (JSX, e.g. an M3 `FAB`), at the lower end corner of the list
-   * pane below 600px, on the list view only (M3: the FAB sits at the lower end corner on compact;
-   * from 600px it belongs in the rail, `Layout.Rail fab`). Placed above the compact side-sheet
-   * opener. Placement only: the FAB is the caller's.
-   */
-  fab?: JSXOutput;
 };
 
 /**
@@ -2295,7 +2248,7 @@ export type LayoutListDetailProps = PropsOf<"div"> & {
  * radius is 0 there).
  */
 const LayoutListDetail = component$<LayoutListDetailProps>(
-  ({ view = "list", panes = "two", fab, class: className, ...rest }) => {
+  ({ view = "list", panes = "two", class: className, ...rest }) => {
     const styles = layoutVariants();
     return (
       <div
@@ -2306,11 +2259,6 @@ const LayoutListDetail = component$<LayoutListDetailProps>(
         class={[styles.listDetail(), className]}
       >
         <Slot />
-        {fab && (
-          <div data-qds-list-detail-fab="" class={styles.listDetailFab()}>
-            {freshJsx(fab)}
-          </div>
-        )}
       </div>
     );
   },
@@ -2381,14 +2329,18 @@ export type LayoutSupportingPaneProps = Omit<
   companionTabsLabel?: string;
 };
 
-/**
- * Below 840px (not the expanded window size) the supporting pane is a modal side sheet, and from
- * 840px while the scaffold is squeezed (`data-support-sheet`, set by `Layout.Root`'s probe at
- * once, before its signal re-renders: `layout.css` "Supporting-pane squeeze", 2026-11-29).
- */
-const isSheetWidth = () =>
-  !matchMedia(EXPANDED_QUERY).matches ||
-  !!document.querySelector(".layout-scaffold[data-support-sheet]");
+/** Focuses the pane's first control once it is shown (it renders on the next frames). From
+ * 600px a collapsed pane is laid out and only `visibility: hidden`, so laid out is not shown. */
+function focusWhenShown(pane: HTMLElement, frames = 20) {
+  if (
+    pane.getClientRects().length > 0 &&
+    getComputedStyle(pane).visibility !== "hidden"
+  ) {
+    (firstSheetControl(pane) ?? pane).focus();
+  } else if (frames > 0) {
+    requestAnimationFrame(() => focusWhenShown(pane, frames - 1));
+  }
+}
 
 /**
  * Calls `done` once the scaffold's track transition (`grid-template-columns`, 300ms, `layout.css`)
@@ -2457,76 +2409,32 @@ const firstSheetControl = (sheet: HTMLElement) => {
 };
 
 /**
- * Opens the sheet (below 840px) and makes it modal: every other region of the scaffold is
- * `inert` while it is open (a popover alone neither traps focus nor hides the page), focus moves
- * to its first control, and on close it goes back to the control that opened it. A popover
- * opened from script has no invoker, so the browser would leave focus on `<body>`. After
- * e-store's `openSupportSheet`; the `inert` and the recorded opener are ours.
- */
-function openSupportSheet(sheet: HTMLElement) {
-  if (!sheet.isConnected || !isSheetWidth()) return;
-  // Opened again while its exit plays: it never left the top layer; the exit is dropped and the
-  // enter transition runs back from where it is.
-  sheet.removeAttribute(CLOSING_ATTR);
-  if (!sheet.matches(":popover-open")) {
-    const doc = sheet.ownerDocument;
-    const opener =
-      sheetOpeners.get(sheet) ??
-      (doc.activeElement !== doc.body
-        ? (doc.activeElement as HTMLElement | null)
-        : null);
-    sheetOpeners.delete(sheet);
-    const others = Array.from(sheet.parentElement?.children ?? []).filter(
-      (element) => element !== sheet && !element.hasAttribute("inert"),
-    );
-    const restore = (event: Event) => {
-      if ((event as ToggleEvent).newState !== "closed") return;
-      sheet.removeEventListener("toggle", restore);
-      for (const element of others) element.removeAttribute("inert");
-      // Closed because the window grew past 840px: the pane is on show beside the primary
-      // one, and focus stays where it is.
-      if (!isSheetWidth()) return;
-      const focus = doc.activeElement;
-      if (
-        opener?.isConnected &&
-        (!focus || focus === doc.body || sheet.contains(focus))
-      ) {
-        opener.focus();
-      }
-    };
-    sheet.addEventListener("toggle", restore);
-    // `inert` only when the sheet did open, or the page would be left inert behind nothing.
-    if (openPopover(sheet)) {
-      for (const element of others) element.setAttribute("inert", "");
-    } else {
-      sheet.removeEventListener("toggle", restore);
-    }
-  }
-  (firstSheetControl(sheet) ?? sheet).focus();
-}
-
-/**
- * Opens the supporting pane on a companion, at any width: below 840px that is the sheet. When
- * `supportExpanded` is already true but the sheet is closed (a pane rendered expanded on a
- * narrow window), the state does not change, so the sheet is opened here directly.
+ * Opens the supporting pane on a companion and moves focus into it (its `data-autofocus` control,
+ * else its first one: memory "focus first field on open"); the opener is noted so focus goes back
+ * to it on close.
  */
 function showSupport(
   layout: { supportId: string; supportExpanded: Signal<boolean> },
   opener: HTMLElement,
 ) {
   rememberSheetOpener(layout.supportId, opener);
-  if (layout.supportExpanded.value && isSheetWidth()) {
-    const sheet = document.getElementById(layout.supportId);
-    if (sheet) openSupportSheet(sheet);
-  }
+  const wasOpen = layout.supportExpanded.value;
   layout.supportExpanded.value = true;
+  const pane = document.getElementById(layout.supportId);
+  if (!pane) return;
+  // Already open on another companion: it is shown at once, so wait two frames for the new
+  // companion's content to render, or focus lands in the old one (RULE 3 panel, 2026-12-13).
+  if (wasOpen) {
+    requestAnimationFrame(() => requestAnimationFrame(() => focusWhenShown(pane)));
+  } else {
+    focusWhenShown(pane);
+  }
 }
 
 /**
  * Opens the supporting pane on companion `id`, from a page's own control (a list row, a card),
- * the way the companion rail's buttons do: it notes `opener` so focus goes back to it when the
- * sheet (below 840px) closes, and opens the sheet even when `supportExpanded` is already true.
- * Setting `activeCompanion` / `supportExpanded` by hand does neither. Call it from an event
+ * the way the companion rail's buttons do: focus moves into the pane, and back to `opener` when
+ * it closes. Setting `activeCompanion` / `supportExpanded` by hand does neither. Call it from an event
  * handler (browser only); read `layout` with `useContext(layoutContextId)`. NEW 2026-11-24, not
  * in e-store (its companion panels open only from its companion rail).
  */
@@ -2548,64 +2456,11 @@ export function openCompanion(
 }
 
 /**
- * Whether the supporting pane is on show to the visitor: from 840px the expanded state, below
- * that the sheet being open (the two can disagree after a server render; see `showSupport`).
- */
-function supportShown(layout: {
-  supportId: string;
-  supportExpanded: Signal<boolean>;
-}) {
-  if (!isSheetWidth()) return layout.supportExpanded.value;
-  return !!document.getElementById(layout.supportId)?.matches(":popover-open");
-}
-
-/**
- * Notes on the sheet, at once (a `sync$`: a lazy handler runs after the browser has acted), that
- * it was asked to close: Escape with no menu or other popup open inside it (that Escape is the
- * popup's), or a press that began AND ended on its scrim (outside it; a drag out of the sheet
- * is not a dismissal). Listens on the document for presses. Serialized as text: everything it uses is inline.
- */
-const markSheetDismiss = sync$((event: Event, sheet: HTMLElement) => {
-  if (event.type === "keydown") {
-    const key = (event as KeyboardEvent).key;
-    if (key !== "Escape") return;
-    const inner = Array.from(
-      sheet.querySelectorAll(":popover-open, dialog[open]"),
-    );
-    if (inner.length === 0) sheet.setAttribute("data-dismiss", "");
-    return;
-  }
-  if (!sheet.matches(":popover-open")) return;
-  const pointer = event as PointerEvent;
-  const target = pointer.target as Element | null;
-  const box = sheet.getBoundingClientRect();
-  // On the sheet itself (a browser that hit-tests its `::backdrop` to it): outside its box.
-  // Elsewhere: not in it, and not in another top-layer popup (a snackbar, a tooltip).
-  const outside =
-    target === sheet
-      ? !(
-          pointer.clientX >= box.left &&
-          pointer.clientX <= box.right &&
-          pointer.clientY >= box.top &&
-          pointer.clientY <= box.bottom
-        )
-      : !!target && !target.closest(":popover-open, dialog[open]");
-  if (event.type === "pointerdown") {
-    sheet.toggleAttribute("data-scrim-down", outside);
-    return;
-  }
-  const began = sheet.hasAttribute("data-scrim-down");
-  sheet.removeAttribute("data-scrim-down");
-  if (began && outside) sheet.setAttribute("data-dismiss", "");
-});
-
-/**
  * The supporting pane: the second pane, opened and closed from `Layout.CompanionRail` (or a
- * `Layout.SupportToggle`). Beside the primary pane from 840px; a modal side sheet below that
- * (a `popover="manual"`: top layer, `::backdrop`; Escape and the scrim press are ours, so the
- * exit can play: see `markSheetDismiss`).
+ * `Layout.SupportToggle`). From 600px always beside the primary pane at its own width; below
+ * 600px it fills the primary pane's cell while open (2026-12-12, owner, Google Calendar's way).
  * Below 600px, where the companion rail is hidden, `Layout.AppBar` holds its opener (2026-11-29),
- * and with two or more companions the sheet starts with a tab row, one tab per companion.
+ * and with two or more companions the pane starts with a tab row, one tab per companion.
  * Give it ONE element as its body.
  */
 const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
@@ -2620,11 +2475,32 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
     const layout = useContext(layoutContextId);
     const { supportExpanded, activeCompanion } = layout;
     const styles = layoutVariants();
-    const sheetRef = useSignal<HTMLElement>();
-    // Whether the sheet is open (below 840px): its openers' `aria-expanded` (context).
-    const sheetOpen = layout.supportSheetOpen;
-    // Whether the tab row is on show (the sheet open below 600px): only then is the panel a
-    // `tabpanel` (ARIA, not visible layout, so a client value is fine here: rule L19).
+    const paneRef = useSignal<HTMLElement>();
+    const loc = useLocation();
+    // The companion (and so the page's panel content) is cleared only once the track has closed,
+    // so the content slides out with it (2026-11-24). Focus that was in the pane goes back to
+    // the control that opened it (the close button it was on is gone). Every close takes this
+    // path: Close, a navigation below 600px, a window crossing below 600px.
+    const close$ = $(() => {
+      const pane = paneRef.value;
+      const opener = pane ? sheetOpeners.get(pane) : undefined;
+      const hadFocus = !!pane?.contains(document.activeElement);
+      supportExpanded.value = false;
+      if (hadFocus && opener?.isConnected) opener.focus();
+      afterTrackTransition(pane ?? null, () => {
+        if (!supportExpanded.value) activeCompanion.value = null;
+      });
+    });
+    // Below 600px an open pane fills the page's cell, so the page is hidden behind it: a
+    // navigation there (a drawer row, Create contact's dialog) closes it, or the new page would
+    // be invisible (RULE 3 pre-push panel, 2026-12-13).
+    useTask$(async ({ track }) => {
+      track(() => loc.url.pathname);
+      if (isServer) return;
+      if (supportExpanded.value && matchMedia(COMPACT_QUERY).matches) await close$();
+    });
+    // Whether the tab row is on show (open below 600px): only then is the panel a `tabpanel`
+    // (ARIA, not visible layout, so a client value is fine here: rule L19).
     const tabsShown = useSignal(false);
     const companions = useComputed$(() => layout.config.value.companions ?? []);
     // The open companion, when it is one of the list.
@@ -2640,110 +2516,31 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
     const titleId = `${layout.supportId}-title`;
     const tabId = (id: string) => `${layout.supportId}-tab-${id}`;
 
-    // Below 840px the expanded state is the sheet: follow it. A `useTask$` re-runs on the client
-    // only when `supportExpanded` changes; its first run is on the server, where it does nothing,
-    // so a pane rendered expanded never pops up as a modal on load (e-store's).
     useTask$(({ track }) => {
       const expanded = track(() => supportExpanded.value);
       if (isServer) return;
-      const sheet = sheetRef.value;
-      if (!sheet || !isSheetWidth()) return;
-      if (expanded) openSupportSheet(sheet);
-      else if (sheet.matches(":popover-open")) {
-        // The exit plays, then `hidePopover()`; not awaited (the task must not hold the render).
-        void closeAnimated(sheet, () => {
-          if (sheet.matches(":popover-open")) sheet.hidePopover();
-        });
-      }
-    });
-
-    // The squeeze turning on or off (no window resize: a companion opened, the trail shown):
-    // the same as crossing 840px in `window:onResize$` below. Squeezed with the pane expanded
-    // but no sheet: collapse rather than pop a modal up; un-squeezed with the sheet open: it
-    // turns back into the pane (it stays expanded).
-    useTask$(({ track }) => {
-      const squeezed = track(() => layout.supportSheet.value);
-      if (isServer) return;
-      const sheet = sheetRef.value;
-      if (!sheet) return;
-      const open = sheet.matches(":popover-open");
-      if (!isSheetWidth()) {
-        sheet.removeAttribute(CLOSING_ATTR);
-        if (open) sheet.hidePopover();
-      } else if (squeezed && supportExpanded.value && !open) {
-        // The companion is kept (as in `window:onResize$` below): only a pane that was on show
-        // clears it, after its exit (`onSheetToggle$`, `close$`).
-        supportExpanded.value = false;
-      }
-    });
-
-    // Escape, a press on the scrim or `hidePopover()`: a sheet that closes collapses the pane,
-    // as the close button does. Not when it closed because the window grew past 840px, where
-    // the pane stays expanded beside the primary one.
-    const onSheetToggle$ = $((event: ToggleEvent) => {
-      const open = event.newState === "open";
-      sheetOpen.value = open;
-      tabsShown.value = open && matchMedia(COMPACT_QUERY).matches;
-      if (open || !isSheetWidth()) return;
-      supportExpanded.value = false;
-      activeCompanion.value = null;
-    });
-
-    // The companion (and so the page's panel content) is cleared only once the pane is gone, so
-    // the content slides out with it (2026-11-24): below 840px by the sheet's `toggle` after its
-    // exit (`onSheetToggle$`), from 840px when the support track has closed.
-    const close$ = $(() => {
-      supportExpanded.value = false;
-      if (isSheetWidth()) return;
-      afterTrackTransition(sheetRef.value ?? null, () => {
-        if (!supportExpanded.value) activeCompanion.value = null;
-      });
-    });
-
-    // The sheet is `popover="manual"`: a `popover="auto"` closes itself on Escape and on a press
-    // outside, at once and uncancellably (HTML spec: light dismiss), which skipped the exit. So
-    // those two are ours: both noted at once by `markSheetDismiss`, acted on here.
-    const dismiss$ = $((_: Event, sheet: HTMLElement) => {
-      const asked = sheet.hasAttribute("data-dismiss");
-      sheet.removeAttribute("data-dismiss");
-      if (asked && isSheetWidth() && sheet.matches(":popover-open")) close$();
+      tabsShown.value = expanded && matchMedia(COMPACT_QUERY).matches;
     });
 
     return (
       <>
         <aside
           {...rest}
-          ref={sheetRef}
+          ref={paneRef}
           id={layout.supportId}
-          popover="manual"
           tabIndex={-1}
           aria-labelledby={titleId}
           data-expanded={supportExpanded.value ? "true" : "false"}
           class={[styles.supportingPane(), className]}
-          onToggle$={onSheetToggle$}
-          onKeyDown$={[markSheetDismiss, dismiss$]}
-          // On the document: a press on a popover's `::backdrop` is not hit-tested to the
-          // popover (Chrome, 2026-11-24: it lands on the scaffold), unlike a dialog's.
-          document:onPointerDown$={markSheetDismiss}
-          document:onPointerUp$={[markSheetDismiss, dismiss$]}
-          // Crossing 840px: a sheet left open turns back into the pane (it stays expanded); a
-          // pane left expanded when the window narrows collapses instead of popping up as a modal.
-          // Crossing 600px with the sheet open shows or hides the tab row.
           window:onResize$={() => {
-            const sheet = sheetRef.value;
-            if (!sheet) return;
-            const open = sheet.matches(":popover-open");
-            tabsShown.value = open && matchMedia(COMPACT_QUERY).matches;
-            if (!isSheetWidth()) {
-              sheet.removeAttribute(CLOSING_ATTR);
-              if (open) sheet.hidePopover();
-            } else if (supportExpanded.value && !open) {
-              // Collapsed, never shown as a sheet: KEEP the chosen companion, so the opener
-              // opens it (a page's `?node=` choice). Clearing it here sent a resize after load
-              // (iOS toolbar, rotation, WebKit's own first resize) to the first companion
-              // (RULE 3 panel 2026-11-30, measured: 4 of 45 iPhone runs).
-              supportExpanded.value = false;
+            const compact = matchMedia(COMPACT_QUERY).matches;
+            // Crossing below 600px with the pane open beside the page (a phone rotated to
+            // portrait): close it, so the page shows (the popover sheet did, before 2026-12-12).
+            if (supportExpanded.value && compact && !tabsShown.value) {
+              close$();
+              return;
             }
+            tabsShown.value = supportExpanded.value && compact;
           }}
         >
           {/* Below 600px, two or more companions: WAI-ARIA tabs, manual activation (arrows move
@@ -2780,11 +2577,7 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
                     >
                       <Icon
                         name={app.icon}
-                        class={
-                          app.iconSelected
-                            ? styles.companionIconRest()
-                            : undefined
-                        }
+                        class={styles.companionIconRest()}
                       />
                       {app.iconSelected && (
                         <Icon
@@ -2813,7 +2606,7 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
             }
             class={styles.supportPanel()}
           >
-            <header class={[styles.paneHeader(), styles.supportHeader()]}>
+            <header class={styles.paneHeader()}>
               <div class={styles.paneHeaderRow()}>
                 <h2 id={titleId} class={styles.paneTitle()}>
                   {heading.value}
@@ -2821,12 +2614,14 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
                 {/* The open companion's own actions (a "more" menu), before Close. FROM E-STORE
                     (`Layout.SupportingPane` `header-actions` slot, 2026-11-25): projected
                     children, never a JSX prop. */}
-                <Slot name="header-actions" />
-                <IconButton
-                  icon={closeIcon}
-                  label={closeLabel}
-                  onClick$={close$}
-                />
+                <div class={styles.paneTrailing()}>
+                  <Slot name="header-actions" />
+                  <IconButton
+                    icon={closeIcon}
+                    label={closeLabel}
+                    onClick$={close$}
+                  />
+                </div>
               </div>
             </header>
             <div class={styles.supportContent()} data-qds-support-content="">
@@ -2891,68 +2686,63 @@ const LayoutCompanionRail = component$<LayoutCompanionRailProps>(
           data-roving=""
           onKeyDown$={[rovingKeys]}
         >
-          {(apps ?? layout.config.value.companions ?? []).map((app) => (
+          <div class={styles.companionList()}>
+            {(apps ?? layout.config.value.companions ?? []).map((app) => (
+              <button
+                key={app.id}
+                type="button"
+                aria-label={app.label}
+                data-tooltip=""
+                aria-controls={layout.supportId}
+                aria-pressed={
+                  supportExpanded.value && activeCompanion.value === app.id
+                }
+                class={styles.companionTab()}
+                onClick$={(_, element) => {
+                  const pane = { supportId: layout.supportId, supportExpanded };
+                  const isOpen =
+                    supportExpanded.value && activeCompanion.value === app.id;
+                  activeCompanion.value = isOpen ? null : app.id;
+                  if (isOpen) supportExpanded.value = false;
+                  else showSupport(pane, element);
+                }}
+              >
+                <span class={styles.companionPill({ emphasis: app.emphasis })}>
+                  <Icon name={app.icon} class={styles.companionIconRest()} />
+                  {app.iconSelected && (
+                    <Icon
+                      name={app.iconSelected}
+                      class={styles.companionIconSelected()}
+                    />
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+          {hideButton && (
             <button
-              key={app.id}
               type="button"
-              aria-label={app.label}
+              aria-label={trailShown.value ? hideLabel : showLabel}
               data-tooltip=""
-              aria-controls={layout.supportId}
-              aria-pressed={
-                supportExpanded.value && activeCompanion.value === app.id
-              }
-              class={styles.companionTab()}
-              onClick$={(_, element) => {
-                const pane = { supportId: layout.supportId, supportExpanded };
-                // What the visitor sees, not only the state: below 840px a pane rendered
-                // expanded on the server has no sheet open yet (see `showSupport`).
-                const isOpen =
-                  supportShown(pane) && activeCompanion.value === app.id;
-                activeCompanion.value = isOpen ? null : app.id;
-                if (isOpen) supportExpanded.value = false;
-                else showSupport(pane, element);
+              aria-expanded={trailShown.value}
+              aria-controls={layout.trailId}
+              class={[styles.sideToggle(), styles.sideToggleRail()]}
+              onClick$={() => {
+                // Hiding the rail also closes the pane it controls.
+                if (trailShown.value) {
+                  activeCompanion.value = null;
+                  supportExpanded.value = false;
+                }
+                trailShown.value = !trailShown.value;
               }}
             >
-              <span class={styles.companionPill({ emphasis: app.emphasis })}>
-                <Icon
-                  name={app.icon}
-                  class={
-                    app.iconSelected ? styles.companionIconRest() : undefined
-                  }
-                />
-                {app.iconSelected && (
-                  <Icon
-                    name={app.iconSelected}
-                    class={styles.companionIconSelected()}
-                  />
-                )}
+              <span class={styles.sideToggleShape()} />
+              <span class={styles.sideToggleIcon()}>
+                <Icon name={hideIcon} size="sm" />
               </span>
             </button>
-          ))}
+          )}
         </nav>
-        {hideButton && (
-          <button
-            type="button"
-            aria-label={trailShown.value ? hideLabel : showLabel}
-            data-tooltip=""
-            aria-expanded={trailShown.value}
-            aria-controls={layout.trailId}
-            class={[styles.sideToggle(), styles.sideToggleRail()]}
-            onClick$={() => {
-              // Hiding the rail also closes the pane it controls.
-              if (trailShown.value) {
-                activeCompanion.value = null;
-                supportExpanded.value = false;
-              }
-              trailShown.value = !trailShown.value;
-            }}
-          >
-            <span class={styles.sideToggleShape()} />
-            <span class={styles.sideToggleIcon()}>
-              <Icon name={hideIcon} size="sm" />
-            </span>
-          </button>
-        )}
       </>
     );
   },
@@ -2988,7 +2778,7 @@ const LayoutSupportToggle = component$<LayoutSupportToggleProps>(
         aria-expanded={supportExpanded.value}
         onClick$={(_, element) => {
           const pane = { supportId: layout.supportId, supportExpanded };
-          const expanded = !supportShown(pane);
+          const expanded = !supportExpanded.value;
           if (expanded && app) activeCompanion.value = app;
           if (expanded) showSupport(pane, element as HTMLElement);
           else supportExpanded.value = false;

@@ -15,7 +15,7 @@ button (`Menu.Trigger`) opening a `role="menu"` popover in the top layer.
 | `Menu.Root`       | `<div>`                          | Context: ids, refs, `open`                                                                              |
 | `Menu.Trigger`    | `<button>`                       | `aria-haspopup="menu"`, `aria-expanded`, `aria-controls`, `popovertarget`                               |
 | `Menu.Content`    | `<div>`                          | `role="menu"`, `popover="auto"`, `aria-labelledby` the trigger                                          |
-| `Menu.Item`       | `<div>` / `<a>`                  | `role="menuitem"`, `tabindex="-1"`; `href` makes a real link                                            |
+| `Menu.Item`       | `<div>` / `<a>`                  | `role="menuitem"`, `tabindex="-1"`; `href` makes a real link, `type="link"` the router's `<Link>`                                            |
 | `Menu.RadioGroup` | `<div>`                          | `role="group"` (name it with `aria-label`), shared value                                                |
 | `Menu.RadioItem`  | `<div>` / `<button type=submit>` | `role="menuitemradio"`, `aria-checked`; `name` makes a no-JS submit                                     |
 | `Menu.Separator`  | `<hr>`                           | implicit `separator`                                                                                    |
@@ -39,7 +39,8 @@ button (`Menu.Trigger`) opening a `role="menu"` popover in the top layer.
   trigger, flipping when it would leave the window; the last fallback scrolls
   (`tokens/components/menu.css`).
 - `Menu.Item`: `size` `default` (min 48dp) / `dense` (min 32dp), `disabled`, `closeOnSelect`
-  (default `true`), `href`, `target`, `onClick$`, `onKeyDown$` (run after the menu's keys).
+  (default `true`), `href`, `type` (`"link"`: a client-side navigation through the router's `<Link>`;
+  NEW 2026-12-11, not in e-store), `target`, `onClick$`, `onKeyDown$` (run after the menu's keys).
 - `Menu.RadioGroup`: `value?: Signal<string>`, `onValueChange$`.
 - `Menu.RadioItem`: `value` (required), `disabled`, `closeOnSelect` (default `true`), `name`,
   `checkedHighlight` (default `true`: `surface-container-highest` fill when checked).

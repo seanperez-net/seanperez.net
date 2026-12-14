@@ -43,7 +43,9 @@ export const turnstileVariants = tv({
   slots: {
     root: "flex flex-col gap-2",
     widget: "max-w-full",
-    noscript: "text-body-medium text-error",
+    // Out of the layout when scripts run (`scripting: enabled`, Media Queries 5): an empty frame
+    // still took the root's 8px gap, which showed as dead space above a form's Send (2026-12-09).
+    noscript: "text-body-medium text-error [@media(scripting:enabled)]:hidden",
   },
   variants: {
     appearance: {

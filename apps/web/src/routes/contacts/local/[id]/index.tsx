@@ -74,6 +74,7 @@ export default component$(() => {
             size="sm"
             icon="person_search"
             headline="This contact isn't in this browser"
+            headingLevel="h3"
             description="Your contacts are kept only in the browser you made or imported them in, and ones deleted forever are gone."
             live={false}
           />

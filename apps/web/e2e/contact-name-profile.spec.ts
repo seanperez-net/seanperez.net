@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
  * ONE NAME (owner, 2026-11-25): the Contact me form's Name and the guest's profile name are the
  * same value (`profile.local` through the seam). Typing a name in Contact me (committed: blur)
  * makes it the profile's; editing the profile fills Contact me's Name. The email is never kept.
- * Wide only: from 840px Contact me is open beside every page (the compact sheet is covered by
+ * Wide only: from 600px Contact me is open beside every page (the compact pane is covered by
  * the other specs' iPhone runs).
  */
 const trigger = (page: Page) => page.locator('[aria-label^="Account:"]').first();
@@ -12,7 +12,7 @@ const contactName = (page: Page) =>
   page.locator("aside").getByRole("textbox", { name: "Name" });
 
 test("Contact me Name and the profile name are one value", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Contact me is a closed sheet below 840px");
+  test.skip(isMobile, "Contact me fills the page, closed, below 600px");
   const posted: string[] = [];
   page.on("request", (r) => {
     if (r.method() !== "GET") posted.push(r.url());

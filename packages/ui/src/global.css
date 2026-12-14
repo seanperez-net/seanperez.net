@@ -43,8 +43,10 @@
  * 56px, over every reported zone. Text may sit lower; buttons may not. Research and proof:
  * `.claude/notes/browser-bottom-bar-2026-11-29.md`. Support: `display-mode` iOS Safari 12.2,
  * `pointer` Chrome Android 50 (MDN browser-compat-data). Measured on the owner's iPhone, Safari,
- * 2026-11-30: taps reached the page from 12px (bar small) and 48px (bar full), so 56 clears both. */
-@media (pointer: coarse) and (display-mode: browser) {
+ * 2026-11-30: taps reached the page from 12px (bar small) and 48px (bar full), so 56 clears both.
+ * Not in a short window (a phone on its side, under 480px tall): Safari's bars are at the TOP
+ * there (owner, iOS simulator, 2026-12-11), so nothing takes taps at the bottom edge. */
+@media (pointer: coarse) and (display-mode: browser) and (height >= 480px) {
   :root {
     --safe-tap-bottom: max(var(--safe-bottom), 40px);
   }
@@ -54,23 +56,18 @@
   --safe-inline-end: var(--safe-left);
 }
 
-/* The supporting pane's two modes (2026-11-29, e-store's `global.css`, ported): a modal side
- * sheet below 840px AND from 840px while the scaffold has `data-support-sheet` (squeezed:
- * `layout.css` "Supporting-pane squeeze"); side by side otherwise. e-store's
- * `support-side-sheet` is not needed: ours is a side sheet at every sheet width. */
+/* The supporting pane's two modes (names from e-store's `global.css`): below 600px it fills the
+ * primary pane's cell while open; from 600px it is always beside the primary pane at its own
+ * width (2026-12-12, owner, Google Calendar's side panel; the 840px line and the squeeze into a
+ * sheet are gone). */
 @custom-variant support-sheet {
-  @media (width < 840px) {
-    @slot;
-  }
-  &:where(.layout-scaffold[data-support-sheet] *) {
+  @media (width < 600px) {
     @slot;
   }
 }
 @custom-variant support-pane {
-  @media (width >= 840px) {
-    &:not(:where(.layout-scaffold[data-support-sheet] *)) {
-      @slot;
-    }
+  @media (width >= 600px) {
+    @slot;
   }
 }
 
@@ -108,6 +105,19 @@
     background: var(--color-surface-container);
     color: var(--color-on-surface);
     font-family: var(--font-plain);
+  }
+
+  /* WebKit: a popover placed by a `@position-try` fallback (a menu with no room below its button,
+     as on a phone on its side) loses the INITIAL values of registered, non-inheriting custom
+     properties. Tailwind's `shadow-*` builds `box-shadow` from four of them, so the declaration
+     became invalid and the menu drew no shadow (measured 2026-12-12: Playwright WebKit iPhone
+     landscape and the iOS simulator; owner: "fine in chrome but not in the device view").
+     Declared values survive, so declare them; utilities (`ring-*`) still win over this layer. */
+  [popover] {
+    --tw-inset-shadow: 0 0 #0000;
+    --tw-inset-ring-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
   }
 
   /* Every scroll area's bar is the main pane's: e-store's `global.css` rule (owner there,

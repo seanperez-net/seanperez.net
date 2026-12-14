@@ -133,10 +133,10 @@ export const MessagesThread = component$<{
       hasApp(apps, "contact"),
   );
   return (
-    <section
-      aria-labelledby={HEADING_ID}
-      class="layout-pane-rulers h-full min-h-0 [--layout-pane-rulers-body:minmax(0,1fr)]"
-    >
+    // The header and the body are the rows of `Layout.DetailPane bleed` itself (its pane-rulers
+    // grid with a `minmax(0, 1fr)` body row, layout.css), projected straight in (2026-12-11:
+    // this built a second rulers grid by hand, against layout.md "no classes on the parts").
+    <>
       {/* M3's app bar inside the pane (rule H5). M3 app bars (read 2026-11-29): "Up to two icon
           buttons can be placed after the headline", one style ("If changing the icon button
           color style to filled or tonal, only use one icon button"), and no overflow menu
@@ -203,6 +203,7 @@ export const MessagesThread = component$<{
               size="sm"
               icon="article"
               headline="No updates yet"
+              headingLevel="h3"
               live={false}
             />
           </div>
@@ -239,7 +240,7 @@ export const MessagesThread = component$<{
         />
       </div>
       <DeleteMessageDialog open={confirmOpen} onConfirm$={confirmDelete$} />
-    </section>
+    </>
   );
 });
 

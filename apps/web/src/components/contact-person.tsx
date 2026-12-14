@@ -687,22 +687,26 @@ export const ContactPerson = component$<ContactPersonProps>(
                   </Dropdown.Trigger>
                 )}
                 <Dropdown.Content aria-label="Manage labels">
-                  <Dropdown.GroupLabel>Manage labels</Dropdown.GroupLabel>
-                  {choices.value.map((l) => (
-                    <Dropdown.CheckboxItem
-                      key={l.id}
-                      checked={record.labels.includes(l.id)}
-                      onCheckedChange$={(on) => label$(l.id, on)}
-                    >
-                      <Icon name="label" />
-                      {l.name}
-                      <Dropdown.ItemIndicator>
-                        {record.labels.includes(l.id) && (
-                          <Icon name="check" size="sm" />
-                        )}
-                      </Dropdown.ItemIndicator>
-                    </Dropdown.CheckboxItem>
-                  ))}
+                  {/* The label names the checkbox rows' group (dropdown.md: `Group` is
+                      role="group", named by its `GroupLabel`). */}
+                  <Dropdown.Group>
+                    <Dropdown.GroupLabel>Manage labels</Dropdown.GroupLabel>
+                    {choices.value.map((l) => (
+                      <Dropdown.CheckboxItem
+                        key={l.id}
+                        checked={record.labels.includes(l.id)}
+                        onCheckedChange$={(on) => label$(l.id, on)}
+                      >
+                        <Icon name="label" />
+                        {l.name}
+                        <Dropdown.ItemIndicator>
+                          {record.labels.includes(l.id) && (
+                            <Icon name="check" size="sm" />
+                          )}
+                        </Dropdown.ItemIndicator>
+                      </Dropdown.CheckboxItem>
+                    ))}
+                  </Dropdown.Group>
                   <Dropdown.Separator />
                   <Dropdown.Item
                     aria-haspopup="dialog"

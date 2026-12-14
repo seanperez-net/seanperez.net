@@ -376,11 +376,8 @@ export default component$(() => {
             {act.value?.message && (
               <div
                 role={act.value.failed ? "alert" : "status"}
-                class={
-                  act.value.failed
-                    ? "text-body-medium text-error grid gap-1"
-                    : "text-body-medium text-on-surface"
-                }
+                // Its look from its role (rule U11): an alert is the error.
+                class="text-body-medium text-on-surface [&[role=alert]]:grid [&[role=alert]]:gap-1 [&[role=alert]]:text-error"
               >
                 <p>{act.value.message}</p>
                 {issues?.map((line) => (

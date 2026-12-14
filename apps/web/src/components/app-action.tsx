@@ -6,16 +6,11 @@ import { DEMO } from "../demo/demo";
 import { WIP } from "../demo/wip";
 
 /**
- * Each app's KEY ACTION (owner, 2026-11-24: "we have a create button in the estore and we have
- * fabs etc for all of the packages ... maybe we need that fab here"), shown as a FAB:
- * - from 600px at the top of the navigation rail (`Layout.Rail fab`, e-store's prop; e-store's
- *   `apps/master` puts its "New project" FAB there), placed by `routes/layout.tsx`;
- * - below 600px (no rail) at the lower end corner of the app's pane, on its list view only
- *   (e-store mail's compose FAB, `mail-app-shell.tsx` ~391-402), placed by the app's layout.
- * M3, read 2026-11-24 (m3.material.io/components/floating-action-button/guidelines): "In
- * compact and medium breakpoints, the best place for the FAB is typically the lower right
- * corner"; "In expanded breakpoints, consider placing the FAB in the upper left corner, like in
- * the navigation rail". Medium (600-839) has the rail here, so the rail FAB from 600px.
+ * Each app's KEY ACTION (owner, 2026-11-24: "we have a create button in the estore"), as e-store
+ * Calendar's create button (`FABMenu extended="nav"`): EXTENDED in the drawer's header row
+ * (`LayoutDrawerItem.create`: the docked drawer, the floating card, the phone's modal drawer), and
+ * COLLAPSED to a 56dp icon FAB in the list pane header's leading slot (where a back arrow sits)
+ * while the drawer is not docked; CSS decides (`layout.css`, owner 2026-12-12). Never on the rail.
  *
  * Contacts' Create contact is REAL and local (2026-11-24): a link to `/contacts/new/`. Messages'
  * New chat still starts nothing and shows the demo snackbar (the site-wide `Snackbar.Root` in
@@ -66,9 +61,8 @@ export const appActionFor = (pathname: string): AppAction | null => {
 };
 
 /**
- * The FAB itself: icon only (a collapsed rail has room for a 56dp FAB, e-store's note), named by
- * `aria-label` and the site's plain tooltip (`data-tooltip`, as `IconButton`). `color="primary"`
- * (M3's primary container, the FAB default).
+ * The collapsed form: icon only, named by `aria-label` and the site's plain tooltip
+ * (`data-tooltip`, as `IconButton`). For `Layout.PaneHeader leading`.
  */
 export const AppActionFab = component$<{ action: AppAction }>(({ action }) => {
   const { showSnackbar$ } = useSnackbar();

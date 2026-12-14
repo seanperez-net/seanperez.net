@@ -101,7 +101,9 @@ export const LabelNameDialog = component$<LabelNameDialogProps>(
       }
     });
     return (
-      <Modal.Root bind:open={open} position="center">
+      // `adaptive` (modal.md: "for a dialog that holds a form"): full screen below 600px, where
+      // the keyboard needs the room, a basic dialog from 600px (2026-12-11, was `center`).
+      <Modal.Root bind:open={open} position="adaptive">
         <Modal.Content onClose$={() => onClosed$?.()}>
           <form
             class="contents"
@@ -110,6 +112,13 @@ export const LabelNameDialog = component$<LabelNameDialogProps>(
             preventdefault:submit
             onSubmit$={save$}
           >
+            {/* Compact only: the full-screen bar; the Title below names it from 600px. */}
+            <Modal.CloseTitleAction
+              title={title}
+              closeLabel="Cancel"
+              actionLabel={saveLabel}
+              actionType="submit"
+            />
             <Modal.Header>
               <Modal.Title>{title}</Modal.Title>
             </Modal.Header>
@@ -272,7 +281,8 @@ export const LinkProfileDialog = component$<LinkProfileDialogProps>(
       }
     });
     return (
-      <Modal.Root bind:open={open} position="center">
+      // `adaptive`: a form (modal.md), as the label dialog above (2026-12-11, was `center`).
+      <Modal.Root bind:open={open} position="adaptive">
         <Modal.Content>
           <form
             class="contents"
@@ -281,6 +291,12 @@ export const LinkProfileDialog = component$<LinkProfileDialogProps>(
             preventdefault:submit
             onSubmit$={save$}
           >
+            <Modal.CloseTitleAction
+              title={current ? "Change profile" : "Add profile"}
+              closeLabel="Cancel"
+              actionLabel="Save"
+              actionType="submit"
+            />
             <Modal.Header>
               <Modal.Title>
                 {current ? "Change profile" : "Add profile"}

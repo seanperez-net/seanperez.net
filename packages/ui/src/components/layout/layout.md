@@ -29,8 +29,8 @@ is 0px wide (a page with only an app bar, a pane and a footer just has margins).
 
 | Width      | Rail   | Drawer                                               | Supporting pane                                   | Companion rail |
 | ---------- | ------ | ---------------------------------------------------- | ------------------------------------------------- | -------------- |
-| under 600  | hidden | modal sheet (app bar button), every destination      | modal side sheet (its own opener, companion tabs) | hidden         |
-| 600 and up | shown  | per `drawerType` (below); none without `drawerItems` | modal side sheet below 840, beside the pane above | shown          |
+| under 600  | hidden | modal sheet (app bar button), every destination      | fills the pane's cell (app bar opener, tabs)      | hidden         |
+| 600 and up | shown  | per `drawerType` (below); none without `drawerItems` | beside the primary pane at 320dp (2026-12-12)    | shown          |
 
 ## The drawer and the rail's menu button (2026-11-23, ported from e-store)
 
@@ -178,39 +178,33 @@ min-w-0 overflow-hidden`; its comment: a tinted docked slab was rejected by the 
     passes none. Checked in Chrome 2026-11-24 (site at 1000 / 700 / 390 in iframes, light and
     dark; playground Overview disabled, categories enabled).
 
-## Supporting-pane squeeze (2026-11-29, from e-store's `supportPaneSqueezed`)
+## Supporting pane: beside the primary pane from 600px (2026-12-12, owner)
 
-Owner 2026-11-29 ("look at the small screen ... landscape"): at 844 x 390 (a phone on its side)
-the rail, the docked drawer, the primary pane and the 320dp supporting pane all sat side by side
-and the primary pane was ~90px wide.
+Owner 2026-12-12, after Google Calendar's side panel was measured in Chrome at 765px wide (Tasks /
+Contacts open): "everything maintains its size just the companion pane goes over the main pane".
+Calendar keeps its side panel at its own 320px beside the main pane, and the main pane takes
+what is left (its week grid keeps its column width and scrolls sideways inside it).
 
-- From 840px the supporting pane is side by side ONLY while the body keeps `--layout-body-min`
-  (360px) beside it with the drawer floated: room = scaffold - rail - spacer -
-  `--layout-support-expanded` - the end edge (companion rail or margin). Short of that it stays the
-  modal side sheet it is below 840px.
-- Decided in CSS (`layout.css` "Supporting-pane squeeze": `--layout-support-squeeze`, 0 or 1px),
-  open or closed, so the mode is known before the pane opens; every term is the pane's own width,
-  never its track, so the answer cannot flip itself. A 0px-high probe
-  (`[data-layout-support-fit]`) and one ResizeObserver at `qinit` set `data-support-sheet` on the
-  scaffold (at once on the element, then the `supportSheet` context signal).
-- First paint (second agent 2026-11-29): the support track, its spacer and the drawer's
-  need-support read `--layout-support-squeeze` themselves (`max(0px, x - squeeze * 100000)`),
-  so a pane the server rendered expanded takes no room before the probe has run. The attribute
-  then switches the pane's styling to the sheet. Second agent's alternative, NOT built (owner):
-  with today's tokens the squeeze only happens at 840-847px with the companion rail shown, so
-  the whole thing could be one media query; kept the general form because the tokens (support
-  width, body minimum) are settings.
-- Styling: the `support-sheet:` / `support-pane:` variants (`global.css`, e-store's) replace
-  `max-md:` / `md:` on the supporting pane, its panel and header. While squeezed the support track
-  is 0 and the drawer's auto-float no longer counts the supporting-pane pair.
-- Behaviour: a pane left expanded when the squeeze turns on (page load, a resize) collapses, as
-  below 840px; opening it then shows the sheet (focus in, page inert, scrim). The squeeze turning
-  off with the sheet open turns it back into the pane.
-- Differs from e-store: e-store measures in JavaScript with the docked drawer; ours decides in CSS
-  with the drawer floated, then the drawer re-decides with the room the squeeze gave back.
-- Checked in Chrome 2026-11-29: 844 x 390 Contacts (squeezed, drawer docked, body 460px, Contact
-  me opens as a 400px sheet, focus on Name, `main` inert); 1000 x 600 Messages (not squeezed,
-  drawer floats, pane beside a 512px body).
+- From 600px the supporting pane always has its track: `--layout-support-expanded` (320dp) plus
+  the 24dp spacer, beside the primary pane. The primary pane takes what is left (212px at 700,
+  277px at 765, 356px at 844 with the companion rail shown). CSS only.
+- Below 600px it has no track: while open it fills the primary pane's cell (`support-sheet:`) and
+  the primary pane is `invisible` under it (not `display: none`: its visible tasks still start
+  and its scroll position is kept, m3-hierarchy H3). A pane left expanded is collapsed at `qinit`
+  on a phone, so the page shows on load.
+- `support-sheet:` / `support-pane:` (`global.css`, e-store's names) are now plain `< 600px` /
+  `>= 600px` media variants.
+- Opening (companion rail, app bar opener, `Layout.SupportToggle`, `openCompanion`) moves focus to
+  the pane's `data-autofocus` control, else its first control; Close gives it back to the opener.
+- REMOVED 2026-12-11 / 12: the 840px line, the squeeze into a sheet (e-store's
+  `supportPaneSqueezed`, ported 2026-11-29: `--layout-support-squeeze`, the
+  `[data-layout-support-fit]` probe, `data-support-sheet`, the `supportSheet` / `supportSheetOpen`
+  context signals), the `popover="manual"` modal side sheet (scrim, `inert`, Escape / scrim
+  dismiss, exit motion) and the 2026-12-11 "take the primary pane's place" mode between 600 and
+  840px. Differs from e-store, which still squeezes into a sheet.
+- Measured in WebKit 2026-12-12: 390 (pane fills the screen, focus Name, Close returns to "Show
+  side panel"), 700 x 800, 765 x 746 `/maps/`, 874 x 294 `/maps/`, 1280 x 800 (pane 320 beside
+  main, focus Name, Close returns to the rail button, no page overflow).
 
 ## Safe areas (NEW 2026-11-29, not in e-store)
 
@@ -281,7 +275,7 @@ pane can float when switching breakpoint or orientation").
   docking it would leave a pair of panes under its minimum while floating it would not:
   - a two-pane `ListDetail` needs `--layout-list-detail-min` (43rem, paired by a spec with the
     container query literal);
-  - the primary pane beside an expanded supporting pane (from 840px) needs `--layout-body-min`
+  - the primary pane beside an expanded supporting pane (from 600px) needs `--layout-body-min`
     (360px, e-store's token).
     When even the floating drawer cannot keep a pair, the drawer stays docked (owner). Server-rendered
     pages are right at every width before JavaScript.
@@ -387,7 +381,7 @@ Owner: "the drawer should match ... the same as the panes ... if its compact its
 - `--layout-pane-radius` (`tokens/layout/layout.css`), from e-store
   `packages/ui/src/tokens/layout/layout.css` lines 1181-1199: `0px` below 600px, `--radius-xl`
   (28px) from 600px, `--radius-lg` (16px) in `[data-layout-mode="compact"]`. The primary pane,
-  the supporting pane (from 840px), the floating drawer card and
+  the supporting pane (from 600px), the floating drawer card and
   `Card rounded="pane"` all read it, so their corners always match. e-store's `data-pref-rounded`
   user preferences are not ported.
 - `Layout.Root layoutMode="default" | "compact"` (e-store's prop, `data-layout-mode` on the
@@ -492,8 +486,7 @@ site uses it on Contacts. e-store's layout has no pane maximise or full screen (
 - The pane in full screen: the UA box (fixed, inset 0, 100%), `bg-surface`, square corners
   (`[&:fullscreen]:rounded-none` in `pane`).
 - No button where the browser cannot (iPhone, a refusing iframe). No button on the supporting
-  pane: below 840px it is a showing popover, which the Fullscreen spec's ready check refuses, and
-  a second agent advised against a desktop-only one (2026-11-24). Panes without a header (Home,
+  pane: a second agent advised against a desktop-only one (2026-11-24). Panes without a header (Home,
   Maps) have none; the map has MapLibre's own control instead (one button per action).
 - Overlays: see `fullscreen-button.md`.
 
@@ -501,9 +494,8 @@ site uses it on Contacts. e-store's layout has no pane maximise or full screen (
 
 `openCompanion(layout, id, opener?)`, exported beside `layoutContextId`: from a page's own
 control (a list row), open the supporting pane on companion `id` the way the companion rail's
-buttons do. It notes `opener` for focus to return to when the sheet (below 840px) closes, and
-opens the sheet even when `supportExpanded` is already true (setting the signals by hand does
-neither). Browser only, in an event handler: `const layout = useContext(layoutContextId)`, then
+buttons do. It moves focus into the pane and notes `opener` for focus to return to when the
+pane closes (setting the signals by hand does neither). Browser only, in an event handler: `const layout = useContext(layoutContextId)`, then
 `openCompanion(layout, "contact", element)`. Used by `/contacts/` on the site.
 
 ## State and context
@@ -628,7 +620,7 @@ no fixed-width content, and its docked drawer also disappears at once on close. 
 How (`layout.css` "Slide, not reflow"):
 
 - `layout-slide` on the region in the track (the docked / standard drawer, the supporting pane
-  from 840px): `overflow: clip`. It clips like `hidden` but is not a scroll container (MDN
+  from 600px): `overflow: clip`. It clips like `hidden` but is not a scroll container (MDN
   `overflow`; Chrome 90, Firefox 81, Safari 16), so no scrollbar and nothing a focused row can
   scroll sideways.
 - `layout-slide-content` on its one content box (the drawer card, the supporting pane's panel):
@@ -638,7 +630,7 @@ How (`layout.css` "Slide, not reflow"):
 - It rides on the moving edge: the drawer's card on the track's END (`justify-end`), so it slides
   out from behind the rail; the supporting pane's panel on its START, so it slides in from beside
   the companion rail. Logical alignment, so right-to-left mirrors (checked in Chrome).
-- From 840px the panel, not the `<aside>`, is the pane's `surface` with the pane radius, so the
+- From 600px the panel, not the `<aside>`, is the pane's `surface` with the pane radius, so the
   rounded surface slides in whole.
 - Exits keep the content while the track closes:
   - Drawer: `LayoutDrawer`'s `inTrack` stays true (with the docked section in `trackSection`)
@@ -647,14 +639,13 @@ How (`layout.css` "Slide, not reflow"):
     motion). The scaffold's `data-nav` follows `docked` at once. Meanwhile the `<aside>` is
     `data-closing` and `inert`. Re-docking mid-exit cancels it (task `cleanup`). Leaving the
     docked section by a link plays the same exit with that section's rows.
-  - Supporting pane from 840px: always laid out (`md:flex`), hidden while collapsed with
+  - Supporting pane from 600px: always laid out (`md:flex`), hidden while collapsed with
     `visibility`, transitioned over the track's 300ms. Visibility interpolates as visible until
     the end (CSS Transitions), in every engine, so no `display` / `overlay` discrete transition
     (rule L26; Firefox cannot transition `display`, MDN BCD). Hidden, it leaves the focus order
     and the accessibility tree.
   - `close$` clears `activeCompanion` (which the app's slot content follows) only after the exit:
-    from 840px after the track transition, below 840px by the sheet's `toggle` after
-    `closeAnimated` (before, the sheet slid out empty).
+    after the track transition (below 600px there is none, so at once).
 - Groups: the row wrapper is `overflow: clip` (no scroll container), and the drawer's scroll body
   (`drawerBody`, also the floating card and the compact modal) has `scrollbar-gutter: stable`
   (Tailwind `scrollbar-gutter-stable`; MDN: Chrome 94, Firefox 97, Safari 18.2; no effect with
@@ -705,14 +696,23 @@ No layout part has a side padding or a margin. Every inset and gap is a TRACK of
 | Grid                          | Tracks                                                                     |
 | ----------------------------- | -------------------------------------------------------------------------- |
 | `layout-appbar-rulers`        | inset, leading, 12, title, 20, pane, 8, trailing, inset (`appbar-*` place) |
-| `layout-pane-rulers`          | inset, content, 8 (`action-end`, the header's close button), rest of inset |
-| `layout-drawer-header-rulers` | 28, title, action, 20                                                      |
+| `layout-pane-rulers`          | inset, content, inset (e-store's three tracks)                             |
+| `layout-drawer-header-rulers` | margin, leading, title, trailing, margin                                   |
 | `layout-drawer-rulers`        | 12, rows, 12                                                               |
 | `layout-footer-rulers`        | margin, content, margin                                                    |
 | `layout-trail-rulers`         | an 8px top row, then one row per button                                    |
 
-A 40px icon button at a bar's edge sits in a track that reaches 8px into the margin
-(`--layout-icon-button-overhang`), so its 24px icon is on the margin line. What is left as
+Headers (2026-12-13, owner: "the leading area grid is for the buttons the middle one is for the
+title ... the margin is worked out by the main grid"; RULE 3 audit). The pane header's row, the
+supporting pane's header and the drawer header are three areas with the app bar's names,
+`[leading-start] auto [leading-end title-start] minmax(0,1fr) [title-end trailing-start] auto
+[trailing-end]`, on the pane's content column: Back, a leading image or the collapsed create FAB
+in leading, the title in title, the actions in trailing. An empty leading area is 0 wide, so the
+title starts on the margin line. ONE lead line (owner): the pane margin. The title, Back, both
+create buttons and the list rows' leading element start on it; a pane-level list reaches the
+pane's edges by subgrid (wrappers take the pane's columns, `layout.css`) and its rows pad by
+`--layout-item-ps` / `--layout-item-pe` (e-store's names) = the pane's insets. No overhang
+(owner, as e-store): a button's BOX sits on the margin line at both ends. What is left as
 padding is INSIDE a control (a drawer row's 16px, the skip link's pill), which is the control's
 own shape, not layout. The app bar's controls never move: its end inset does not change when
 the drawer, the supporting pane or the companion rail opens or closes.
@@ -763,43 +763,9 @@ Ported from e-store (`layout.md` "Companion tabs in the compact sheet (owner 202
 "Focus returns to the opener (2026-11-20)"; `layout.tsx` `LayoutSupportingPane`,
 `companion-rail.tsx` `CompanionTabs`).
 
-- Below 840px the supporting pane has no track. `Layout.SupportingPane` is ONE
-  `<aside popover="manual">` (`"auto"` until 2026-11-24): from 840px a pane in the support track
-  (the browser's popover box is reset by classes), below 840px an M3 modal side sheet on the end
-  edge, in the top layer, with `::backdrop` as the 32% scrim. Escape and a press on the scrim are
-  ours since 2026-11-24 (`markSheetDismiss`, a `sync$`, then `dismiss$`): a `popover="auto"`
-  closes itself on them at once and uncancellably (HTML light dismiss), which skipped the exit
-  animation. Escape is left to a menu or dialog open inside the sheet. The press is read on the
-  document: a press on a popover's `::backdrop` is NOT hit-tested to the popover (Chrome
-  2026-11-24: it landed on the scaffold), unlike a dialog's. It replaced a `position: fixed`
-  aside, a scrim `<div>` and the root's own Escape handler.
-- Sheet motion (2026-11-24, as `Modal position="right"`, see `modal.md` "Motion"): in from the
-  end edge, 500ms Emphasized; out, 200ms Emphasized, played with `data-closing` while it is
-  still open and only then `hidePopover()` (`closeAnimated`); scrim linear, same durations;
-  mirrored in right-to-left; none under reduced motion. Crossing 840px with the sheet open
-  hides it at once. PROOFED in Chrome (rAF samples): out by Escape and by a scrim press at 700px,
-  200ms, in the top layer to the last frame, `inert` cleared and focus back on the opener. NOT
-  PROOFED: Safari / iOS, right-to-left, reduced motion live.
-- `supportExpanded` is the one state. Below 840px a `useTask$` on it opens or closes the sheet
-  (its first run is on the server, so a pane rendered expanded never pops up on load); the
-  sheet's `toggle` event writes it back (Escape, scrim) and clears `activeCompanion`, as the close
-  button does. Crossing 840px upwards closes the sheet and the pane stays expanded beside the
-  primary pane; crossing downwards with the pane expanded collapses it.
-  That collapse (and the squeeze's) KEEPS `activeCompanion`: the pane was never on show, and the
-  next open shows the companion the page chose (2026-11-30: a resize after load, from WebKit's
-  first resize, the iOS toolbar or a rotation, cleared a `/maps/?node=` choice and the opener fell
-  back to the first companion; RULE 3 panel, reproduced by dispatching `resize`).
-- Modal: while the sheet is open every other child of the scaffold is `inert` (the rest of the
-  page leaves the tab order and the accessibility tree; the scrim blocks the pointer). Opening
-  moves focus to the sheet's first control on show (the selected tab, else the close button).
-  Closing gives it back to the control that opened it, recorded by the click handlers (Safari does
-  not focus a clicked button, so `document.activeElement` was `<body>` there); not when the sheet
-  closed because the window grew past 840px. A press on the scrim leaves focus where the pointer
-  put it.
-- The pane is named by its heading (`aria-labelledby`).
-- The rail's buttons and `Layout.SupportToggle` decide "open or close" from what is on show (the
-  sheet below 840px, the state from 840px), so a pane rendered expanded on a narrow window opens
-  on the first click instead of needing two.
+- HISTORY: until 2026-12-11 the supporting pane was a `popover="manual"` M3 modal side sheet below
+  840px (scrim, `inert`, Escape / scrim dismiss, exit motion, focus return). Removed 2026-12-12:
+  see "Supporting pane: beside the primary pane from 600px".
 - Below 600px, where the companion rail is hidden, the opener is `Layout.AppBar`'s trailing
   "Show side panel" action (`sidePanelIcon` `right_panel_open`, `sidePanelLabel`; driven by
   `Layout.Root companions`, no page markup), since 2026-11-29 (owner: "move the side panel tab
@@ -808,7 +774,7 @@ Ported from e-store (`layout.md` "Companion tabs in the compact sheet (owner 202
   at 390px (measured 8 x 28px over it). It opens the active companion, or the first, and focus
   returns to it on close. `aria-controls` = the pane. M3 app bars: an avatar and up to two icons
   on mobile (search, this). The supporting pane's `showLabel` / `showIcon` props are gone. It carries
-  `aria-expanded` from the context's `supportSheetOpen` (written by the sheet's `toggle`). The
+  `aria-expanded` from the context's `supportExpanded`. The
   list-detail FAB sits 16dp from the bottom (it sat 72px up, over the old tab), and Maps' bottom
   controls no longer keep 48px clear for it (review panel 2026-11-29: opus, sonnet, fable).
 - With two or more companions the sheet starts with a tab row (`[data-layout-companion-tabs]`,
@@ -820,69 +786,15 @@ Ported from e-store (`layout.md` "Companion tabs in the compact sheet (owner 202
   the tab row is on show (the sheet open below 600px); from 600px it is a plain pane.
   With one companion there is no tab row (the playground has one: "Theme").
 
-Where it differs from e-store:
+Where it differs from e-store (2026-12-12): no sheet at all. Below 600px the open pane fills the
+primary pane's cell (e-store: a bottom sheet there); from 600px it is always beside the primary
+pane (e-store squeezes it into a side sheet where the body would be too narrow). The panel is a
+`tabpanel` labelled by its tab while the tabs show (APG requires it; e-store's CompanionTabs has
+none). The opener is recorded by the click handlers (Safari does not focus a clicked button).
 
-- Side sheet at every width below 840px; e-store uses a bottom sheet below 600px. M3 allows both
-  (see the proof). Owner to decide; kept the side sheet as the smaller change.
-- The opener is the rail's own collapsed tab (no new look), fixed, at the bottom end; e-store's is
-  an `IconButton look="elevated"` in a `popover="manual"` shown by a `useVisibleTask$` on every
-  page load. Ours needs no eager JavaScript.
-- The panel is a `tabpanel` labelled by its tab while the tabs show (APG requires it; e-store's
-  CompanionTabs has none).
-- The sheet is modal (`inert` on the rest); e-store's popover is not. The opener is recorded by
-  the click handlers, and focus goes to the first control, not the bare sheet.
-- One element (`<aside popover>`) instead of e-store's aside (`display: contents`) wrapping a
-  popover `<div>`: we have no resize handle or toggles inside the aside to keep out of the sheet.
-- No `compactSheet={false}`, no squeezed-pane sheet from 840px (`data-support-sheet`).
-
-Proof:
-
-- PROOFED 2026-11-23, m3.material.io/components/side-sheets/guidelines (read in Chrome): "Modal
-  side sheets are preferred in compact breakpoints, like mobile"; they "must be dismissed in
-  order to interact with the underlying content"; a close icon button "is highly recommended".
-- PROOFED 2026-11-23, m3.material.io/components/bottom-sheets/guidelines: modal bottom sheets
-  are "used in mobile apps only" and a bottom sheet "can be swapped for a side sheet" on larger
-  screens, so e-store's bottom sheet is also allowed; neither page requires it.
-- PROOFED 2026-11-23, m3.material.io/components/navigation-rail/guidelines: no rail in compact
-  windows ("Compact windows should always use a navigation bar"), which is why the companion rail
-  is hidden below 600px and the sheet needs its own way to switch apps.
-- PROOFED 2026-11-23, WAI-ARIA APG tabs pattern (w3.org/WAI/ARIA/apg/patterns/tabs): roles,
-  `aria-selected`, `aria-controls`, `tabpanel` + `aria-labelledby`, roving tab stop, arrow keys,
-  manual activation with Enter / Space.
-- PROOFED 2026-11-23, installed Qwik 2.0.0-rc.5: `popover?: 'manual' | 'auto'` on HTML attributes
-  and `CorrectedToggleEvent` (`newState`) in `core-internal.d.ts`; `onToggle$` on a popover already
-  used by `Menu`. Tailwind 4.3.5 `open:` is `:is([open], :popover-open, :open)` (`dist/lib.js`).
-- PROOFED in Chrome 2026-11-23: `inert` on the other regions while open (12 of 12 siblings),
-  removed on close; focus to the close button on open and back to the opener on Escape.
-- OPEN (L22, OWNER TO DECIDE, 2026-11-25): the sheet is announced as "complementary", not as a
-  dialog. `<aside>` may not take `role="dialog"` (ARIA in HTML: aside allows only `doc-*`,
-  `feedback`, `none`, `note`, `presentation`, `region`, `search`). A `<dialog>` cannot be both
-  the in-grid pane and the sheet (a Qwik `<Slot/>` projects once). Options, second agent's review
-  2026-11-25:
-  1. RECOMMENDED: render the pane as a `<div>` and set `role="complementary"` (server, and from
-     840px) / `role="dialog"` + `aria-modal="true"` (set in `openSupportSheet` BEFORE
-     `showPopover()` and focus, removed on close), `aria-labelledby` = the h2 in both. ARIA only,
-     so rule L19 holds; the tablist / tabpanel inside a dialog is a normal APG shape. COST: the
-     element is no longer `<aside>`, and `apps/web/e2e/contact-verify.spec.ts` locates the pane
-     with `page.locator("aside")` (about 10 uses): those must move to
-     `getByRole("complementary")` / the pane id in the same change (another team's folder).
-  2. An inner `<div>` wrapping the tab row and the panel with `role="dialog"` + `aria-modal`
-     while the sheet is open: no tag change, but announced "complementary" AND "dialog", and a new
-     wrapper under the slide / surface classes.
-  3. Keep `<aside>` and set `role="none"` on it while open: not workable, because the aside is
-     focusable (`tabindex="-1"`) and named (`aria-labelledby`), which makes browsers ignore
-     `none` (ARIA presentational-role conflict resolution).
-     Not checked in a screen reader.
-- The opener tab is `position: fixed` over the bottom end of the primary pane and the footer
-  (z-index under the top layer). Logical since 2026-11-24 (`inset-e-0`); its chevron (and the
-  rail's hide button's) is mirrored in right-to-left since 2026-11-25 (`rtl:-scale-x-100` on
-  `sideToggleIcon`: in RTL the rail sits on the left and the chevron pointed into the page; checked
-  in Chrome, shown `<` at the left edge, hidden `>`). Not checked at 360px.
-- Run in Chrome 2026-11-23 inside same-origin iframes of 412, 700 and 1280px (the window would
-  not resize): opener, Escape, close button, scrim, focus return, `inert`, rail from 600px,
-  crossing 840px both ways, dark mode, the tab row with a temporary second companion, no console
-  errors.
-  NOT run on a phone or in Safari / Firefox.
+HISTORY: the modal side sheet's proof (m3 side-sheets guidelines, `inert`, Escape, scrim, focus
+return; PROOFED in Chrome 2026-11-23) and the OPEN L22 item (the sheet announced as
+"complementary", not "dialog") are moot since 2026-12-12: there is no modal sheet any more.
 
 ## Each app's side panel: the supporting pane follows the route (2026-11-24)
 
@@ -919,8 +831,9 @@ and renders the pane's content by `activeCompanion` (`apps/web/src/routes/layout
   every route. When a route change drops the open companion (the Map panels leaving /maps/), the
   pane switches to the new route's first one; Contact stays open across routes. The pane has no
   `header`: it titles itself with the open companion's label.
-- NOT PROOFED: M3 puts the compact / medium supporting pane BELOW the focus pane; ours stays a
-  modal side sheet below 840px (see "Compact screens").
+- NOT PROOFED: M3 puts the compact / medium supporting pane BELOW the focus pane; ours sits
+  beside it from 600px and fills its cell below (owner 2026-12-12, "Supporting pane: beside the
+  primary pane from 600px").
 
 ### Overlay app bar: NOT ported (2026-11-24)
 

@@ -60,6 +60,21 @@
 [data-map-view] .maplibregl-ctrl-bottom-right {
   inset-block-end: calc(var(--map-ctrl-inset) + var(--map-safe-bottom, 0px));
 }
+/* The bottom-end corner is a ROW on the map's foot: the scale beside the credits, both on the
+ * bottom line (owner 2026-12-11: stacked, the open credits pushed the scale and the info button
+ * up the map). */
+[data-map-view] .maplibregl-ctrl-bottom-right {
+  flex-direction: row;
+  align-items: end;
+}
+/* A phone on its side: the credits on the rails' bottom margin, level with light / dark and the
+   side toggle (owner 2026-12-11). */
+@media (width >= 600px) and (height < 480px) {
+  [data-map-view] .maplibregl-ctrl-bottom-left,
+  [data-map-view] .maplibregl-ctrl-bottom-right {
+    inset-block-end: var(--layout-rail-margin-bottom, var(--map-ctrl-inset));
+  }
+}
 [data-map-view] .maplibregl-ctrl {
   margin: 0;
   float: none;
@@ -76,6 +91,9 @@
 }
 [data-map-view] .maplibregl-ctrl.maplibregl-ctrl-attrib {
   @apply text-body-small;
+  /* The info button is placed in THIS box (it was placed in the whole corner). */
+  position: relative;
+  min-inline-size: 0;
   margin: 0;
   padding-block: 2px;
   padding-inline: 8px;
@@ -116,7 +134,8 @@
 [data-map-view] .maplibregl-ctrl-attrib-button {
   @apply touch-target focus-ring;
   inset: auto;
-  inset-block-start: 0;
+  /* At the box's bottom end: beside the credits' last line while open, the pill's end folded. */
+  inset-block-end: 0;
   inset-inline-end: 0;
   inline-size: 32px;
   block-size: 32px;
@@ -151,7 +170,8 @@
    the info button leaves the credits pill and floats a gap ABOVE it, its bottom edge at least
    `--safe-tap-bottom` + 16px up (global.css). Folded, the pill keeps its text box (hidden) so the
    button stays at the same height; installed apps (no browser bar) keep the button in the pill. */
-@media (pointer: coarse) and (display-mode: browser) {
+@media (pointer: coarse) and (display-mode: browser) and (height >= 480px) {
+  /* Not on a phone on its side: the browser's bars are at the top there (global.css). */
   [data-map-view] .maplibregl-ctrl-attrib-button {
     inset-block-start: auto;
     inset-block-end: max(

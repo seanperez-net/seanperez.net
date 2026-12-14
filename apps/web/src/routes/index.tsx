@@ -44,6 +44,7 @@ export default component$(() => {
           // under the pane's sr-only `h2`; `live={false}`: the state IS the page on load.
           <EmptyState
             icon="article"
+            size="sm"
             headline="No posts yet"
             description="New posts will show up here."
             headingLevel="h3"

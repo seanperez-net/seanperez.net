@@ -171,8 +171,8 @@ export default component$(() => {
   // pane's own opener does).
   // Every page opens with Contact beside it (owner, 2026-11-24: "the contact pane should always
   // be open on every route just for this demo so people see it except on small screens").
-  // Server-rendered expanded: from 840px the pane shows in the grid; below 840px it is a sheet
-  // that stays closed until asked for (`layout.md`, compact screens). Only the first load: a
+  // Server-rendered expanded: from 600px the pane shows beside the page; below 600px it fills
+  // the page and stays closed until asked for (`layout.md`, compact screens). Only the first load: a
   // visitor who closes it keeps it closed while navigating.
   // DEMO: Contact me open on the first load is the showcase; with the layer off the pane starts
   // closed and nothing is chosen (`demo/demo.ts`).
@@ -289,7 +289,7 @@ export default component$(() => {
   );
   // Contact me removed while its panel was the open one (2026-11-25, `/docs/apps/`): set when it
   // goes, so that adding it back (Undo, "Add it back", Profile) leaves the pane as it was. Only a
-  // pane ON SHOW beside the page reopens (from 840px); below 840px the pane is a modal sheet,
+  // pane ON SHOW beside the page reopens (from 600px); below 600px the pane fills the page,
   // which the visitor had closed to reach the button, so it stays closed.
   const contactRestore = useSignal<{ expanded: boolean } | null>(null);
   // Client navigation with the pane open on a panel the new route does not have (a Maps panel
@@ -312,12 +312,10 @@ export default component$(() => {
     if (active === null || ids.includes(active)) return;
     if (active === CONTACT_PANEL.id && !isServer)
       contactRestore.value = {
-        // Beside the content only: from 840px AND not squeezed into the sheet (second agent,
-        // 2026-11-29: at 844 x 390 a sheet opened there popped open again on the next route).
+        // Beside the content only, from 600px (2026-12-12: no sheet there any more); below 600px
+        // the pane fills the page, which the visitor closed to reach the button.
         expanded:
-          supportExpanded.value &&
-          matchMedia("(min-width: 840px)").matches &&
-          !document.querySelector(".layout-scaffold[data-support-sheet]"),
+          supportExpanded.value && matchMedia("(min-width: 600px)").matches,
       };
     activeCompanion.value = ids[0] ?? null;
     // DEMO: only with the layer off can a route have no panels (no Contact me): close the pane

@@ -147,6 +147,7 @@ export const ContactsTrash = component$<{ site: TrashSiteRow[] }>(
             size="sm"
             icon="delete"
             headline="No contacts in Trash"
+            headingLevel="h3"
             description={`Contacts you delete stay here for ${TRASH_DAYS} days.`}
           />
         ) : (
@@ -269,6 +270,7 @@ export const ContactsMerge = component$(() => {
       size="sm"
       icon="auto_fix_high"
       headline="No duplicates"
+      headingLevel="h3"
       description="Contacts with the same name, email or phone show up here to merge."
     />
   ) : (

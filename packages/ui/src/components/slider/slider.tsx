@@ -418,7 +418,7 @@ const indicatorStyle = (fraction: string): CSSProperties => ({
 const MID = "calc((var(--start) + var(--end)) / 2 * (100% - 48px) + 24px)";
 const rangeInputClass = {
   start: `[clip-path:inset(0_calc(100%-var(--slider-mid))_0_0)] rtl:[clip-path:inset(0_0_0_calc(100%-var(--slider-mid)))]`,
-  end: `[clip-path:inset(0_0_0_var(--slider-mid))] rtl:[clip-path:inset(0_var(--slider-mid)_0_0)]`,
+  end: `data-range:[clip-path:inset(0_0_0_var(--slider-mid))] rtl:data-range:[clip-path:inset(0_var(--slider-mid)_0_0)]`,
 };
 
 /** More stops than this are not drawn (M3: "avoid too many"). */
@@ -714,11 +714,9 @@ export const Slider = component$<SliderProps>(
             aria-orientation={
               orientation.value === "vertical" ? "vertical" : undefined
             }
-            class={[
-              "peer/end",
-              styles.value.input,
-              isRange.value && rangeInputClass.end,
-            ]}
+            // A range's end input is clipped to its half (`data-range`, `rangeInputClass.end`).
+            data-range={isRange.value ? "" : undefined}
+            class={["peer/end", styles.value.input, rangeInputClass.end]}
             onInput$={(_, input) => {
               if (variant === "range") {
                 // The end never passes the start.

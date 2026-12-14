@@ -632,11 +632,13 @@ export const MapView = component$<MapViewProps>(
       if (initial.to)
         state.to = { label: pointLabel(initial.to), lngLat: initial.to };
       state.mode = initial.mode;
-      // `?node=<id>` (the Devices page): that node selected, the Nodes panel open.
+      // `?node=<id>` (the Devices page): that node selected, the Nodes panel chosen, and open
+      // where it sits beside the map (from 600px). On a phone the map stays on show, flown to
+      // the node, and the side panel button opens the panel on it.
       if (initial.node) {
         state.selectedNode = initial.node;
         companion.value = "nodes";
-        support.value = true;
+        if (matchMedia("(width >= 600px)").matches) support.value = true;
       }
       // A link with both stops AND `?at=`: keep its camera on the first route (Maps audit).
       keepUrlCamera.value = !!(initial.camera && initial.from && initial.to);
@@ -683,7 +685,10 @@ export const MapView = component$<MapViewProps>(
             layers: [...styled.layers, ...own.layers],
           };
         },
-        attributionControl: { customAttribution: CREDITS },
+        // Always the compact pill with its info button (MapLibre otherwise shows it only while
+        // the map is 640px wide or less, so the button came and went as the side rail hid;
+        // owner 2026-12-11). Still open at load and folded on the first drag.
+        attributionControl: { compact: true, customAttribution: CREDITS },
         locale: { "Map.Title": label },
       });
       // Zoom, north, my location and full screen are OUR controls (`map-controls.tsx`, the

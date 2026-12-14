@@ -52,7 +52,7 @@ test("a shared link loads its route: announced, steps listed, its camera and sto
   page,
   isMobile,
 }) => {
-  test.skip(isMobile, "the Directions panel is beside the map from 840px");
+  test.skip(isMobile, "the Directions panel is beside the map from 600px");
   await page.setViewportSize({ width: 1280, height: 800 });
   await stubServices(page);
   await page.goto(LINK);
@@ -74,7 +74,7 @@ test("quick mode changes never call the router more than once a second", async (
   page,
   isMobile,
 }) => {
-  test.skip(isMobile, "the Directions panel is beside the map from 840px");
+  test.skip(isMobile, "the Directions panel is beside the map from 600px");
   await page.setViewportSize({ width: 1280, height: 800 });
   const calls = await stubServices(page);
   await page.goto(LINK);
@@ -93,7 +93,7 @@ test("quick mode changes never call the router more than once a second", async (
 });
 
 test("?node= follows the device card: Clear removes it", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the Devices panel is beside the map from 840px");
+  test.skip(isMobile, "the Devices panel is beside the map from 600px");
   await page.setViewportSize({ width: 1280, height: 800 });
   await stubServices(page);
   await page.route("**/api/here", (route) =>
@@ -113,7 +113,7 @@ test("a route is kept in the browser: after a reload it shows without the router
   page,
   isMobile,
 }) => {
-  test.skip(isMobile, "the Directions panel is beside the map from 840px");
+  test.skip(isMobile, "the Directions panel is beside the map from 600px");
   await page.setViewportSize({ width: 1280, height: 800 });
   const calls = await stubServices(page);
   await page.goto(LINK);

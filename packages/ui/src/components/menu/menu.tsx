@@ -17,6 +17,7 @@ import { chooseMenuItem, navigateMenuItems } from "../../utils/menu-keys";
 import { openPopover } from "../../utils/top-layer";
 import { Icon } from "../icon";
 import type { IconName } from "../icon";
+import { Link } from "@qwik.dev/router";
 import { safeHref } from "../../utils/safe-href";
 import { useBoundSignal } from "../../utils/use-bound-signal";
 
@@ -525,6 +526,13 @@ export type MenuItemProps = Omit<PropsOf<"div">, "onClick$" | "onKeyDown$"> &
      * keyboard model. A disabled link drops its `href`.
      */
     href?: string;
+    /**
+     * `"link"` with an `href`: the router's `<Link>` (a client-side navigation, no page load), as
+     * `Button` / `UnstyledButton type="link"` and `Card.Root as="link"`. NEW 2026-12-11, not in
+     * e-store (its `Menu.Item href` is a plain `<a>` too); the site's Contact me menu worked
+     * around its absence in the app. Ignored with `target="_blank"` or without an `href`.
+     */
+    type?: "link";
     /** `_blank` opens a new tab; `rel="noopener noreferrer"` is added. */
     target?: string;
     onClick$?: QRL<(event: PointerEvent, element: HTMLElement) => void>;
@@ -538,6 +546,7 @@ const Item = component$<MenuItemProps>(
     disabled,
     closeOnSelect = true,
     href,
+    type,
     target,
     onClick$,
     onKeyDown$,
@@ -554,6 +563,26 @@ const Item = component$<MenuItemProps>(
     });
 
     const classes = [menuItemVariants({ size, checkedHighlight }), className];
+
+    // A router link: the same menuitem, rendered by `<Link>` (it composes its own click and
+    // key handlers with ours, `@qwik.dev/router` rc.5 `Link`). A disabled row renders the plain
+    // anchor below (no href), never a Link.
+    if (href && type === "link" && target !== "_blank" && !disabled) {
+      return (
+        <Link
+          {...(rest as PropsOf<"a">)}
+          data-qds-menu-item=""
+          role="menuitem"
+          tabIndex={-1}
+          href={safeHref(href)}
+          onClick$={[handleClick$, onClick$]}
+          onKeyDown$={[navigateMenuItems, chooseMenuItem, onKeyDown$]}
+          class={classes}
+        >
+          <Slot />
+        </Link>
+      );
+    }
 
     if (href) {
       return (

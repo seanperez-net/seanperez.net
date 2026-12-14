@@ -1,4 +1,4 @@
-import { Slot, component$ } from "@qwik.dev/core";
+import { $, Slot, component$, useId, useOnDocument } from "@qwik.dev/core";
 import type { PropsOf } from "@qwik.dev/core";
 import { Link } from "@qwik.dev/router";
 import type { PrefetchStrategy } from "@qwik.dev/router";
@@ -48,7 +48,8 @@ export const navigationRailVariants = tv({
       "[--scrollbar-track-margin:0px]",
       "has-[[data-layout-rail-fab]]:scroll-pt-20",
     ],
-    footer: ["row-start-3", "grid", "justify-items-center", "gap-2"],
+    // By its row's name: the rail's rows have a gap row before it (`layout-rail-rulers`).
+    footer: ["row-[rail-footer]", "grid", "justify-items-center", "gap-2"],
     item: [
       "group/rail-item",
       "flex",
@@ -108,6 +109,18 @@ const NavigationRailRoot = component$<NavigationRailRootProps>(
     ...rest
   }) => {
     const styles = navigationRailVariants();
+    // A short window: the current destination may start below the fold of the scrolling body
+    // (Maps in landscape, owner 2026-12-11): bring it into view once, when the page starts.
+    const bodyId = useId();
+    useOnDocument(
+      "qinit",
+      $(() => {
+        document
+          .getElementById(bodyId)
+          ?.querySelector<HTMLElement>('[aria-current="page"]')
+          ?.scrollIntoView({ block: "nearest" });
+      }),
+    );
     return (
       <nav
         {...rest}
@@ -121,7 +134,7 @@ const NavigationRailRoot = component$<NavigationRailRootProps>(
         <div class={styles.header()}>
           <Slot name="header" />
         </div>
-        <div class={styles.body()}>
+        <div id={bodyId} class={styles.body()}>
           <Slot />
         </div>
         <div class={styles.footer()}>

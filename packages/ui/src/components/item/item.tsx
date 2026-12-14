@@ -201,8 +201,9 @@ export const itemVariants = tv({
       class: "data-selected:bg-secondary-container",
     },
     // Side padding only while `inset` is `default` (lite tv does not merge classes).
-    { inset: "default", density: "default", class: "ps-4 pe-6" },
-    { inset: "default", density: "compact", class: "ps-4 pe-2" },
+    // In a pane the list sets them to the pane's margins (`layout-pane-rulers`).
+    { inset: "default", density: "default", class: "ps-(--layout-item-ps,1rem) pe-(--layout-item-pe,1.5rem)" },
+    { inset: "default", density: "compact", class: "ps-(--layout-item-ps,1rem) pe-2" },
     // M3 heights: 56 / 72 / 88dp. Padding (m3.material.io lists specs, baseline measurement
     // diagrams, read 2026-11-25): 8dp top / bottom on one- and two-line rows, 12dp on three-line.
     // With 12dp everywhere a 40dp checkbox made a one-line row 64 and a 56dp image a two-line
@@ -396,15 +397,17 @@ export const Item = component$<ItemElementProps>(
             link or option would be named only by what sat outside them (e-store, 2026-11-04). */}
         <Part
           {...textProps}
+          // Columns: start 1, text 2, trailing text 3, end 4; the text takes the columns of the
+          // parts the row does not have (read from these attributes, rule U11).
+          data-start={hasStart ? "" : undefined}
+          data-end={hasEnd ? "" : undefined}
+          data-trailing={trailingSupportingText ? "" : undefined}
           class={[
             "item-text",
-            !hasStart ? "col-start-1" : "col-start-2",
-            // Columns: start 1, text 2, trailing text 3, end 4.
-            trailingSupportingText
-              ? "col-end-3"
-              : !hasEnd
-                ? "-col-end-1"
-                : "col-end-4",
+            "col-start-2 not-data-start:col-start-1",
+            "data-trailing:col-end-3",
+            "not-data-trailing:data-end:col-end-4",
+            "not-data-trailing:not-data-end:-col-end-1",
             textProps?.class,
           ]}
         >
@@ -422,10 +425,11 @@ export const Item = component$<ItemElementProps>(
         {trailingSupportingText && (
           <span
             {...trailingSupportingTextProps}
+            data-end={hasEnd ? "" : undefined}
             class={[
               "item-trailing-supporting-text",
               "col-start-3",
-              !hasEnd ? "-col-end-1" : "col-end-4",
+              "not-data-end:-col-end-1 data-end:col-end-4",
               trailingSupportingTextProps?.class,
             ]}
           >

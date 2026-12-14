@@ -66,8 +66,11 @@ test("guest account, Sean's welcome deleted locally, Contact me removed and back
   await expect(page.getByRole("button", { name: "Add back" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Add back" })).toBeVisible();
-  await trigger(page).click();
-  await expect(page.getByRole("menuitem", { name: "Add Contact me back" })).toBeVisible();
+  // As above: a click right after the reload can be lost before the page resumes (WebKit).
+  await expect(async () => {
+    if (!(await page.getByRole("menuitem").count())) await trigger(page).click({ timeout: 2_000 });
+    await expect(page.getByRole("menuitem", { name: "Add Contact me back" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Add back" }).click();
   await expect(page.getByRole("link", { name: "Remove", exact: true })).toBeVisible();

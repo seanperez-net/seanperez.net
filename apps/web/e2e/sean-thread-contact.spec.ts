@@ -5,10 +5,10 @@ import { expect, test } from "@playwright/test";
  * me and not logged in ... it should pop that contact me window and ... auto focus the name").
  * Sending in his thread moves the text into Contact me's Message field, opens Contact me and
  * focuses Name; nothing is posted and no "Not sent" bubble is left in the thread. Wide only:
- * below 840px Contact me is a sheet (covered by the window spec's iPhone run for the thread).
+ * below 600px Contact me fills the page (covered by the window spec's iPhone run for the thread).
  */
 test("Send in Sean's thread opens Contact me with Name focused", async ({ page, isMobile }) => {
-  test.skip(isMobile, "Contact me is a sheet below 840px");
+  test.skip(isMobile, "Contact me fills the page below 600px");
   const posted: string[] = [];
   page.on("request", (r) => {
     if (r.method() !== "GET") posted.push(r.url());

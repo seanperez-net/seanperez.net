@@ -6,7 +6,7 @@ import {
   useSignal,
 } from "@qwik.dev/core";
 import { routeLoader$, useNavigate, type DocumentHead } from "@qwik.dev/router";
-import { Button, Icon, Layout, List, TextField } from "@seanperez/ui";
+import { Button, EmptyState, Layout, List, TextField } from "@seanperez/ui";
 import { GROUP_ICONS, ScopeChips } from "../../components/site-search";
 import { ownContacts, type LocalBook } from "../../contacts/local-book";
 import { loadBook, onBookChange } from "../../contacts/local-book-store";
@@ -188,14 +188,14 @@ export default component$(() => {
             ))}
           </>
         ) : (
-          // Empty state, as Home's: an icon, what is missing, what to try.
-          <div class="grid justify-items-center gap-2 py-16 text-center text-on-surface-variant">
-            <Icon name="search" size="xl" aria-hidden="true" />
-            <p class="text-title-medium text-on-surface">
-              No results for “{results.value.q}”
-            </p>
-            <p class="text-body-medium">Try another word, or All.</p>
-          </div>
+          // No results: the library's EmptyState (announced as a status, B8), h3 under the
+          // pane's h2.
+          <EmptyState
+            icon="search"
+            headline={`No results for “${results.value.q}”`}
+            description="Try another word, or All."
+            headingLevel="h3"
+          />
         )}
       </div>
     </Layout.Pane>

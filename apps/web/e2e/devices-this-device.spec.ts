@@ -135,7 +135,7 @@ test("a resize after load keeps the ?node= companion for the opener", async ({ p
 test.describe("directions to a device", () => {
   test.use({ serviceWorkers: "block" });
   test("device card Directions, and devices in the stop search", async ({ page, isMobile }) => {
-    test.skip(isMobile, "the side panel is in the grid from 840px");
+    test.skip(isMobile, "the side panel is beside the page from 600px");
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.route("**/api/here", (route) =>
       route.fulfill({
@@ -156,7 +156,7 @@ test.describe("directions to a device", () => {
     const panel = page.locator("#layout-support");
     await expect(panel.getByRole("button", { name: "Directions" })).toBeVisible({ timeout: 30_000 });
     await panel.getByRole("button", { name: "Directions" }).click();
-    // From 840px the companions are rail buttons: the open panel's heading names it.
+    // From 600px the companions are rail buttons: the open panel's heading names it.
     await expect(panel.getByRole("heading", { name: "Directions" })).toBeVisible();
     const stops = panel.getByRole("list", { name: "Stops" });
     // Placed from the network: the stop says it is approximate (Maps audit 2026-12-02).
@@ -187,8 +187,8 @@ test.describe("directions to a device", () => {
   });
 });
 
-// 2026-12-02 (Maps audit, all three reviewers): "Choose on map" never ended, and below 840px the
-// side sheet made the map inert, so a pick could not be made on a phone.
+// 2026-12-02 (Maps audit, all three reviewers): "Choose on map" never ended, and on a phone the
+// side panel covered the map, so a pick could not be made (below 600px since 2026-12-12).
 test.describe("choose a stop on the map", () => {
   test.use({ serviceWorkers: "block" });
   test.beforeEach(async ({ page }) => {
@@ -202,7 +202,7 @@ test.describe("choose a stop on the map", () => {
     page,
     isMobile,
   }) => {
-    test.skip(!isMobile, "the side panel is a sheet below 840px");
+    test.skip(!isMobile, "the side panel fills the page below 600px");
     await page.goto("/maps/?at=25.9,-80.25,14z");
     await page.waitForLoadState("networkidle");
     const open = page.getByRole("button", { name: "Show side panel" });

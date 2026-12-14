@@ -385,21 +385,24 @@ export const IconButton = component$<IconButtonProps>((props) => {
         <Icon
           name={iconSelected}
           size={iconSizeFor[size]}
-          class={flipIconInRtl ? "rtl:-scale-x-100" : undefined}
+          data-flip={flipIconInRtl ? "" : undefined}
+          class="rtl:data-flip:-scale-x-100"
         />
       ) : typeof icon === "string" ? (
         <Icon
           name={icon as IconName}
           size={iconSizeFor[size]}
-          class={flipIconInRtl ? "rtl:-scale-x-100" : undefined}
+          data-flip={flipIconInRtl ? "" : undefined}
+          class="rtl:data-flip:-scale-x-100"
         />
       ) : (
         // Your own icon (as Button's `leadingIcon`): the Icon's box and color.
         <span
+          data-flip={flipIconInRtl ? "" : undefined}
           class={[
             ownIconBoxFor[size],
             "inline-flex shrink-0 *:size-full *:fill-current",
-            flipIconInRtl && "rtl:-scale-x-100",
+            "rtl:data-flip:-scale-x-100",
           ]}
         >
           {icon}
@@ -421,5 +424,11 @@ export const IconButton = component$<IconButtonProps>((props) => {
 
 /** `showLabel`'s cell: the button over its caption, 62px wide (Google's quick actions). */
 const captionVariants = tv({
-  base: ["inline-flex", "min-w-15.5", "flex-col", "items-center", "text-center"],
+  base: [
+    "inline-flex",
+    "min-w-15.5",
+    "flex-col",
+    "items-center",
+    "text-center",
+  ],
 });

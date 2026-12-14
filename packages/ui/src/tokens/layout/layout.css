@@ -14,7 +14,7 @@
  *     rail     the navigation rail (leading), full height
  *     nav      the rail's docked drawer; 0px while closed; a track from 600px
  *     body     the primary pane, <main>
- *     support  the supporting pane, <aside>; 0px while collapsed; a track from 840px
+ *     support  the supporting pane, <aside>; 0px while collapsed; a track from 600px
  *     trail    the companion rail (trailing); 0px without one
  *
  *   rows: bar (the top app bar) | body | bottom (the bottom margin; the footer sits in it)
@@ -79,6 +79,19 @@
    * up"; WebKit: backgrounds to the edge, content inside the safe area). */
   @media (min-width: 600px) {
     padding-bottom: var(--safe-bottom);
+  }
+  /* A short window (M3's compact HEIGHT class: "most phones in landscape", as `dialog-full` in
+   * global.css): the bottom as below 600px wide. No bottom margin row, the panes meet the edge
+   * and pad their own content (`scaffold-body`); the rail keeps max(margin, inset) under its
+   * footer. Owner 2026-12-11: the margin wasted the little height a phone has on its side. */
+  @media (width >= 600px) and (height < 480px) {
+    padding-bottom: 0;
+    --layout-scaffold-bottom: 0px;
+    --layout-pane-safe-bottom: var(--safe-bottom);
+    /* Light / dark as low as it can sit: 12px, the menu button's gap above it at the top
+     * ((64 - 40) / 2). Not the home-indicator inset: on a phone on its side the indicator is a
+     * short bar in the screen's middle, never under the rails at its ends (owner 2026-12-11). */
+    --layout-rail-margin-bottom: 0.75rem;
   }
   --layout-edge-start: max(0px, var(--layout-margin) - var(--safe-inline-start));
   --layout-edge-end: max(0px, var(--layout-margin) - var(--safe-inline-end));
@@ -160,22 +173,13 @@
  *   no supporting pane, no trail   margin-end = the page margin
  *   supporting pane expanded       margin-end 0, spacer, the pane, then a trailing margin
  *   trail (companion rail)         margin-end 0: the primary pane runs up to the rail
- * The supporting pane has a track from 840px (Material 3: two panes from the expanded window
- * size). Below that its track is 0px and the pane is a modal side sheet. */
-@media (min-width: 840px) {
-  .layout-scaffold[data-support="expanded"]:not([data-support-sheet]) {
-    /* Squeezed (below), the track and spacer are 0 even before `data-support-sheet` is set:
-     * the server renders a pane left expanded, and at 844 x 390 the first paint showed it beside
-     * a ~90px body until the probe ran (second agent, 2026-11-29). `--layout-support-squeeze` is
-     * 0px or 1px, so `x - squeeze * 100000` is x or negative, and `max(0px, ...)` makes it 0. */
-    --layout-scaffold-support: max(
-      0px,
-      var(--layout-support-expanded) - var(--layout-support-squeeze) * 100000
-    );
-    --layout-scaffold-support-spacer: max(
-      0px,
-      var(--layout-pane-spacer) - var(--layout-support-squeeze) * 100000
-    );
+ * The supporting pane has a track from 600px, always at its own width; the primary pane takes
+ * what is left (2026-12-12, owner, Google Calendar's side panel measured at 765px). Below 600px
+ * its track is 0px and the open pane fills the primary pane's cell. */
+@media (min-width: 600px) {
+  .layout-scaffold[data-support="expanded"] {
+    --layout-scaffold-support: var(--layout-support-expanded);
+    --layout-scaffold-support-spacer: var(--layout-pane-spacer);
     --layout-scaffold-margin-end: 0px;
     --layout-scaffold-trailing: var(--layout-edge-end);
   }
@@ -200,7 +204,7 @@
  *          the nav track out means the answer does not flip when the track opens or closes
  *          (e-store's rule in `supportPaneSqueezed`).
  *   need = what the body must keep, per pair of panes: `--layout-list-detail-min` for a
- *          two-pane `ListDetail`, `--layout-body-min` beside the supporting pane (from 840px);
+ *          two-pane `ListDetail`, `--layout-body-min` beside the supporting pane (from 600px);
  *          0 without that pair. And the body ALONE (2026-12-01, owner: "as the screen size gets
  *          smaller it should switch automatically to the floating mode"): `--layout-body-min`
  *          for the one pane, so a docked drawer never leaves it narrower than that (a 756px
@@ -253,21 +257,17 @@
         var(--layout-drawer-panel-width)
       )
     );
-    --layout-nav-fit-support: max(
-      clamp(
-        0px,
-        (
-            var(--layout-nav-room) - var(--layout-drawer-panel-width) -
-              var(--layout-nav-need-support)
-          ) *
-          10000 + var(--layout-drawer-panel-width),
-        var(--layout-drawer-panel-width)
-      ),
-      clamp(
-        0px,
-        (var(--layout-nav-need-support) - var(--layout-nav-room)) * 10000,
-        var(--layout-drawer-panel-width)
-      )
+    /* Beside the supporting pane the drawer floats whenever docking would leave the body under
+     * its minimum, even where floating cannot give it all back (2026-12-12: the pane now keeps
+     * its track at every width from 600px; at 844px "stay docked" left the body 116px). */
+    --layout-nav-fit-support: clamp(
+      0px,
+      (
+          var(--layout-nav-room) - var(--layout-drawer-panel-width) -
+            var(--layout-nav-need-support)
+        ) *
+        10000 + var(--layout-drawer-panel-width),
+      var(--layout-drawer-panel-width)
     );
     --layout-nav-fit-body: max(
       clamp(
@@ -301,69 +301,18 @@
 /* Below 840px (medium windows: a landscape phone, a narrow window) the drawer always floats
  * (2026-12-01, owner: "as the screen size gets smaller it should switch automatically to the
  * floating mode"; at 756px a docked drawer left the pane 372px). HOUSE: the same line where the
- * supporting pane becomes a sheet (L5). The dock choice is kept and returns from 840px. */
+ * supporting pane used to become a sheet (L5). The dock choice is kept and returns from 840px. */
 @media (min-width: 600px) and (max-width: 839.98px) {
   .layout-scaffold {
     --layout-nav-fit: 0px;
   }
 }
-@media (min-width: 840px) {
-  .layout-scaffold[data-support="expanded"]:not([data-support-sheet]) {
-    /* 0 while squeezed, before the attribute too (see the track rule above). */
-    --layout-nav-need-support: max(
-      0px,
-      var(--layout-body-min) - var(--layout-support-squeeze) * 100000
-    );
+@media (min-width: 600px) {
+  .layout-scaffold[data-support="expanded"] {
+    --layout-nav-need-support: var(--layout-body-min);
   }
 }
 
-/* ── Supporting-pane squeeze (2026-11-29, e-store's `supportPaneSqueezed`, 2026-11-10) ─────────
- * From 840px the supporting pane is side by side only while the body keeps `--layout-body-min`
- * beside it with the drawer floated (the rail, the spacer, the pane and the end edge only).
- * Short of that (an 844px landscape phone: the body was ~90px), it stays the modal side sheet it
- * is below 840px: `Layout.Root` sets `data-support-sheet` from the `[data-layout-support-fit]`
- * probe (1px = squeezed, 0 = room), and the `support-sheet:` / `support-pane:` variants
- * (`global.css`) style both modes. Every term below is independent of the squeeze itself (the
- * pane's own width, not the track's), so setting the attribute cannot flip the answer back.
- * Owner 2026-11-29 ("look at the small screen ... landscape"). Differs from e-store: decided in
- * CSS with the drawer FLOATED (e-store measures with the docked drawer); the drawer's own
- * auto-float then re-decides against the room the squeeze gave back. */
-.layout-scaffold {
-  --layout-support-end: var(--layout-edge-end);
-  --layout-support-squeeze: 0px;
-}
-@media (min-width: 600px) {
-  .layout-scaffold:has([data-layout-trail]):not([data-trail="hidden"]) {
-    --layout-support-end: var(--layout-trail-width);
-  }
-}
-/* Decided whether or not the pane is open, so the mode is known before it opens (opening it at a
- * squeezed width goes straight to the sheet). */
-@media (min-width: 840px) {
-  .layout-scaffold {
-    --layout-support-squeeze: clamp(
-      0px,
-      (
-          var(--layout-body-min) -
-            (
-              100% - var(--layout-nav-rail) - var(--layout-pane-spacer) -
-                var(--layout-support-expanded) - var(--layout-support-end)
-            )
-        ) *
-        10000,
-      1px
-    );
-  }
-}
-.layout-support-fit {
-  grid-row: 1;
-  grid-column: 1 / -1;
-  align-self: start;
-  block-size: 0;
-  inline-size: var(--layout-support-squeeze);
-  visibility: hidden;
-  pointer-events: none;
-}
 .layout-nav-fit {
   grid-row: 1;
   grid-column: 1 / -1;
@@ -438,6 +387,35 @@
     grid-column: body-col-start / body-col-end;
     --layout-pane-safe-bottom: 0px;
   }
+  @media (width >= 600px) and (height < 480px) {
+    --layout-pane-safe-bottom: var(--safe-bottom);
+  }
+}
+
+/* A pane that meets the bottom edge (a short window, above) has square bottom corners: nothing
+ * to round off against. Unlayered, so it beats the panes' `rounded-*` utilities. */
+@media (width >= 600px) and (height < 480px) {
+  /* A phone on its side. While the browser's own bars SHOW (`100lvh - 100dvh` > 0: they take
+   * the height the page would have with them retracted), the floating drawer card runs the
+   * window's full height, over the app bar, 12px (the rails' bottom margin) in from the top so
+   * its shadow shows: the little height there is goes to the list (owner 2026-12-11/12). While
+   * they are retracted or absent (an installed app, desktop: lvh = dvh), the card starts at the
+   * panes' top like every other size, so its create button lines up with the pane header's
+   * (owner 2026-12-13). 64px is `--layout-app-bar-height`'s token value (a property cannot read
+   * itself). Not proofed on a device: `.claude/notes/ios-toolbar-landscape-2026-12-13.md`.
+   * Its foot keeps the 12px margin from the scaffold's bottom row either way. */
+  .layout-scaffold .scaffold-nav[data-docked="false"] {
+    --layout-app-bar-height: max(
+      var(--safe-top),
+      var(--layout-rail-margin-bottom),
+      64px - min(100lvh - 100dvh, 1px) * 64
+    );
+    --layout-scaffold-bottom: var(--layout-rail-margin-bottom);
+  }
+  .layout-scaffold .layout-pane-rulers {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
 }
 
 /* Supporting pane: its own track. */
@@ -448,7 +426,8 @@
 
 /* Companion rail: the trailing track, beside the panes. */
 @utility scaffold-trail {
-  grid-row: body-start / body-end;
+  /* Down through the bottom row, as the rail: its toggle sits on the rail's bottom margin. */
+  grid-row: body-start / -1;
   @media (min-width: 600px) {
     grid-column: trail-start / trail-end;
   }
@@ -465,21 +444,16 @@
 
 /* ── App bar ruler grid ───────────────────────────────────────────────────────
  * The bar IS this grid: every gap in it is a track, so nothing in the bar has a padding or a
- * margin. The side insets are the same margins as a pane, less the 8px a 40px icon button
- * overhangs so its 24px icon sits on the margin line. Beside a rail the start inset is 0.
+ * margin. The side insets are the same margins as a pane: a button's box starts on the margin
+ * line, as in the pane headers (owner 2026-12-13: no overhang). Beside a rail the start inset
+ * is 0.
  *
  *   inset | leading | 12 | title | 12 + 8 | pane (flexible) | 8 | trailing | inset
  */
 @utility layout-appbar-rulers {
   display: grid;
   grid-template-columns:
-    [inset-start] max(
-      0px,
-      calc(
-        var(--layout-appbar-rulers-inset-start, var(--layout-margin)) -
-          var(--layout-icon-button-overhang)
-      )
-    )
+    [inset-start] var(--layout-appbar-rulers-inset-start, var(--layout-margin))
     [leading-start] auto
     [leading-end] var(--layout-app-bar-title-inset)
     [title-start] auto
@@ -489,13 +463,7 @@
     [pane-start] minmax(0, 1fr)
     [pane-end] var(--layout-app-bar-pane-inset)
     [trailing-start] auto
-    [trailing-end] max(
-      0px,
-      calc(
-        var(--layout-appbar-rulers-inset-end, var(--layout-margin)) -
-          var(--layout-icon-button-overhang)
-      )
-    )
+    [trailing-end] var(--layout-appbar-rulers-inset-end, var(--layout-margin))
     [inset-end];
   align-items: center;
   height: var(--layout-app-bar-height);
@@ -516,11 +484,11 @@
   .layout-scaffold:has([data-layout-rail]) .layout-appbar-rulers {
     --layout-appbar-rulers-inset-start: 0px;
   }
-  /* With a companion rail the end inset is 16px, so the bar's last 40px button (hung 8px into
-     the inset) is centred on the rail's 56px column. This holds while the rail is HIDDEN too:
-     the bar's controls must not move when the side panel opens or closes. */
+  /* With a companion rail the end inset is the rail's own (8px), so the bar's last 40px button
+     is centred on the rail's 56px column. This holds while the rail is HIDDEN too: the bar's
+     controls must not move when the side panel opens or closes. */
   .layout-scaffold:has([data-layout-trail]) .layout-appbar-rulers {
-    --layout-appbar-rulers-inset-end: 16px;
+    --layout-appbar-rulers-inset-end: var(--layout-trail-inset);
   }
 }
 
@@ -532,11 +500,7 @@
   grid-template-columns:
     [inset-start] var(--layout-pane-rulers-inset-start, var(--layout-margin))
     [pane-start] var(--layout-pane-rulers-content, minmax(0, 1fr))
-    [pane-end] var(--layout-icon-button-overhang)
-    [action-end] calc(
-      var(--layout-pane-rulers-inset-end, var(--layout-margin)) -
-        var(--layout-icon-button-overhang)
-    )
+    [pane-end] var(--layout-pane-rulers-inset-end, var(--layout-margin))
     [inset-end];
   grid-template-rows:
     [title-start] var(--layout-pane-rulers-title, auto)
@@ -561,6 +525,57 @@
     grid-column: pane-start / pane-end;
     grid-row: body-start / body-end;
   }
+  /* A pane's list spans what the header spans, inset to inset, and its rows' content starts and
+     ends on the pane's margin lines, the header's leading and trailing edges (owner 2026-12-12:
+     "i dont see why it would be any smaller then the header"; 2026-12-13: one lead line, the
+     margin is the pane grid's). All by grid lines: every wrapper between the pane and the list
+     takes the pane's columns (subgrid), its other children sit on `pane-start / pane-end`, the
+     list on `inset-start / inset-end`, and the rows pad by the insets (`--layout-item-ps` /
+     `--layout-item-pe`, e-store's names). Not inside a card, a dialog, a popover or another
+     list, which have their own edges, nor inside a column capped by its own `max-w-*` (its
+     measure is not the pane's: /devices/). A wrapper whose list is in one of those is left
+     alone (a card's `display: contents` wrapper on /profile/ became a grid over its buttons).
+     A wrapper's own column gap is dropped (a subgrid's gap moves its edge items off the lines),
+     its row gap kept. The supporting pane's scroller keeps its own copied columns (WebKit drops
+     a scrolling subgrid's tracks, `supportContent`); the wrappers inside it subgrid from it.
+     RULE 3 panel 2026-12-13 (opus, sonnet, fable). */
+  :is(div, section):has(
+      [data-qds-list]:not(
+          :is([data-card], dialog, [popover], [data-qds-list], [class*="max-w-"]) *
+        )
+    ):not(
+      .layout-pane-rulers,
+      :has(.layout-pane-rulers),
+      [data-qds-support-content],
+      :is([data-card], dialog, [popover], [data-qds-list], [class*="max-w-"]),
+      :is([data-card], dialog, [popover], [data-qds-list], [class*="max-w-"]) *
+    ) {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: inset-start / inset-end;
+    column-gap: 0;
+    > :not(
+        [data-qds-list],
+        :has(
+            [data-qds-list]:not(
+                :is([data-card], dialog, [popover], [data-qds-list], [class*="max-w-"]) *
+              )
+          )
+      ) {
+      grid-column: pane-start / pane-end;
+    }
+  }
+  [data-qds-list]:not(
+      :is([data-card], dialog, [popover], [data-qds-list], [class*="max-w-"]) *
+    ) {
+    grid-column: inset-start / inset-end;
+    --layout-item-ps: var(--layout-pane-rulers-inset-start, var(--layout-margin));
+    --layout-item-pe: var(--layout-pane-rulers-inset-end, var(--layout-margin));
+    :is([data-card], dialog, [popover], [data-qds-list]) {
+      --layout-item-ps: initial;
+      --layout-item-pe: initial;
+    }
+  }
 }
 
 /* Pane header: the title row. Its background runs inset to inset, its content sits on the
@@ -577,38 +592,29 @@
   position: sticky;
   top: 0;
   z-index: var(--z-pane-sticky);
-  /* The title row runs 8px into the end inset (`action-end`), so a close button at its end has
-     its icon on the margin line without a negative margin. */
+  /* The title row sits on the pane's content column: its ends are the pane's margins. */
   > * {
-    grid-column: pane-start / action-end;
+    grid-column: pane-start / pane-end;
   }
 }
 
 /* ── Drawer ruler grids ───────────────────────────────────────────────────────
- * M3 navigation drawer: rows sit 12px from the drawer's edges and have 16px inside, so the
- * heading starts on the rows' text line (12 + 16 = 28px). All of it is tracks. */
+ * The drawer's header is a pane header: the pane's margins as tracks, then the header row's
+ * three areas (leading | title | trailing, the app bar's names). The create FAB is in leading,
+ * the section's name in title, so both start on the margin line, where the pane header's
+ * leading area starts (owner 2026-12-13: "everything should align"). An empty area is 0 wide. */
 @utility layout-drawer-header-rulers {
   display: grid;
   grid-template-columns:
-    [inset-start] calc(
-      var(--layout-drawer-inset) + var(--layout-drawer-row-inset)
-    )
-    [title-start] minmax(0, 1fr)
-    [title-end action-start] auto
-    [action-end] calc(
-      var(--layout-drawer-inset) + var(--layout-drawer-row-inset) -
-        var(--layout-icon-button-overhang)
-    )
+    [inset-start] var(--layout-margin)
+    [leading-start] auto
+    [leading-end title-start] minmax(0, 1fr)
+    [title-end trailing-start] auto
+    [trailing-end] var(--layout-margin)
     [inset-end];
   align-items: center;
   height: var(--layout-pane-header);
   flex-shrink: 0;
-  > :first-child {
-    grid-column: title-start / title-end;
-  }
-  > :last-child:not(:first-child) {
-    grid-column: action-start / action-end;
-  }
 }
 @utility layout-drawer-rulers {
   display: grid;
@@ -627,7 +633,7 @@
 
 /* ── Slide, not reflow (NEW 2026-11-24, not in e-store) ─────────────────────
  * A region that opens and closes by its scaffold track (the docked drawer, the supporting pane
- * from 840px) moves in as a surface of its final size, clipped by the growing track, instead of
+ * from 600px) moves in as a surface of its final size, clipped by the growing track, instead of
  * laying its content out again at every width (owner 2026-11-24: "the text looks like its sliding
  * out of the drawer not apearing in the drawer as it grows"; M3 transition patterns, "Beyond
  * screen bounds": the navigation drawer and sheets "slide on and off screen without changing
@@ -664,16 +670,21 @@
   }
 }
 /* The companion rail's column: an 8px top inset row, then one row per button. */
+/* The companion rail's rows, as the main rail's (`layout-rail-rulers`): the inset, the
+ * companions (they scroll in a short window), the side toggle as the bottom item, its row as
+ * tall as light / dark's (48) so the two centre on one line, and the same bottom margin
+ * (owner 2026-12-11: "the bottom grid item should be the toggle button"). */
 @utility layout-trail-rulers {
-  grid-template-rows: [inset-start] var(--layout-trail-inset) [tabs-start];
-  grid-auto-rows: max-content;
-  justify-items: center;
-  align-content: start;
-  /* The inset row is held by a generated box, so the buttons flow from the row after it. */
-  &::before {
-    content: "";
-    grid-row: inset-start / tabs-start;
-  }
+  grid-template-rows:
+    [inset-start] var(--layout-trail-inset)
+    [inset-end tabs-start] minmax(0, 1fr)
+    [tabs-end toggle-start] 3rem
+    [toggle-end margin-start] var(
+      --layout-rail-margin-bottom,
+      var(--layout-edge-bottom)
+    )
+    [margin-end];
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* ── Rail ruler grid ──────────────────────────────────────────────────────────
@@ -688,7 +699,11 @@
      * dark) stay in place (owner 2026-11-29). Before, the body did not scroll and its items
      * spilled over the footer. */
     [rail-header-end rail-body-start] minmax(0, 1fr)
-    [rail-body-end rail-footer-start] auto
+    /* The destinations' own rhythm above light / dark: each item ends 4px under its label and
+     * the next starts 4px over its indicator, so 4 here gives the same 8 between them (owner
+     * 2026-12-11: "the gap between the rail items ... should be that gap"). */
+    [rail-body-end] 0.25rem
+    [rail-footer-start] auto
     [rail-footer-end rail-margin-start] var(
       --layout-rail-margin-bottom,
       var(--layout-edge-bottom)
@@ -771,8 +786,6 @@
 }
 [data-qds-list-detail][data-panes="one"][data-view="detail"]
   [data-qds-list-pane],
-[data-qds-list-detail][data-panes="one"][data-view="detail"]
-  [data-qds-list-detail-fab],
 [data-qds-list-detail][data-panes="one"][data-view="list"]
   [data-qds-detail-pane] {
   display: none;
@@ -804,33 +817,16 @@
   }
 }
 
-/* Pane FAB (2026-12-01, owner after a RULE 3 panel): an app's create action is the list pane's
- * FAB below 600px; from 600px it is at the top of the drawer (`LayoutDrawerItem.create`), so the
- * pane's FAB shows only while the drawer is NOT docked (closed, floating, or forced to float for
- * lack of room: `data-nav-effective`). Never both on screen. */
-/* While the FAB shows, the list pane ends with room for it (2026-12-01, owner's landscape phone:
- * the FAB covered the last row's More button): the FAB's 56px, its bottom margin (16px, or the
- * phone tap floor less the edge gap, as `listDetailFab`) and 16px more, so the last row can always
- * scroll out from under it. HOUSE (Android's FAB guidance: pad the end of a list it floats over). */
-[data-qds-list-detail]:has(> [data-qds-list-detail-fab]) > [data-qds-list-pane] {
-  padding-block-end: calc(
-    56px + 32px +
-      max(
-        var(--layout-pane-safe-bottom, 0px),
-        var(--safe-tap-bottom, 0px) - var(--layout-edge-bottom, 0px)
-      )
-  );
-}
+/* A create FAB among a pane header's actions is the collapsed form of the drawer header's extended
+ * one (e-store Calendar's `FABMenu extended="nav"`; owner 2026-12-12: the first column, where a
+ * back arrow sits):
+ * shown while the drawer is not docked, hidden while it is (from 600px, not in full screen, where
+ * the drawer is hidden). */
 @media (width >= 600px) {
-  /* Not in full screen: the drawer (and its create action) is hidden there ("Full screen"). */
   .layout-scaffold[data-nav]:not([data-nav-effective]):not(:fullscreen)
-    [data-qds-list-detail-fab] {
+    .pane-header-bleed
+    [data-qds-fab] {
     display: none;
-  }
-  .layout-scaffold[data-nav]:not([data-nav-effective]):not(:fullscreen)
-    [data-qds-list-detail]:has(> [data-qds-list-detail-fab])
-    > [data-qds-list-pane] {
-    padding-block-end: max(var(--layout-margin), var(--layout-pane-safe-bottom, 0px));
   }
 }
 
@@ -881,7 +877,6 @@
       .scaffold-rail,
       .scaffold-trail,
       .scaffold-support,
-      [data-qds-list-detail-fab],
       [data-layout-nav-fit]
     ) {
     display: none !important;
@@ -911,7 +906,7 @@
  * Owner: the side pane must stay available in full screen. A margin row replaces the app bar; the
  * start margin returns with the rail gone. `!important` only because the drawer's width comes
  * from the more specific auto-float rules above; a hidden drawer must take no track. The modal
- * sheets (drawer below 600px, supporting pane below 840px) are top-layer, so they open over it. */
+ * drawer below 600px is top-layer, so it opens over it. */
 .layout-scaffold:fullscreen {
   --layout-scaffold-bar: var(--layout-margin) !important;
   --layout-scaffold-nav: 0px !important;

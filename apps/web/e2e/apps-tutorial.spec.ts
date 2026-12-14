@@ -11,7 +11,7 @@ test("the menu's Remove opens the tutorial; remove and add back work locally", a
   context,
   isMobile,
 }) => {
-  test.skip(isMobile, "Contact me is a closed sheet below 840px");
+  test.skip(isMobile, "Contact me fills the page, closed, below 600px");
   const sent: string[] = [];
   context.on("request", (r) => {
     if (r.method() !== "GET") sent.push(`${r.method()} ${r.url()}`);

@@ -17,7 +17,7 @@ export default component$(() => (
         change here (your name in Profile, contacts, messages to others) stays
         in your own browser.
       </p>
-      <h2 class="text-title-large">When you message Sean</h2>
+      <h3 class="text-title-large">When you message Sean</h3>
       <p>
         Contact me and Sean's thread in Messages keep, on the site's server:
         your name, your email address, your messages, and when they were sent.
@@ -38,14 +38,14 @@ export default component$(() => (
         the code. Messages someone else sent with your address from another
         browser stay unverified and are deleted after 7 days.
       </p>
-      <h2 class="text-title-large">Who else handles it</h2>
+      <h3 class="text-title-large">Who else handles it</h3>
       <p>
         Cloudflare hosts the site and runs Turnstile, the check that stops
         automated messages. Resend sends the confirmation email and keeps its
         own delivery log for 30 days. Your address is used only to confirm it
         and to reply to you: no newsletter, no tracking in the emails.
       </p>
-      <h2 class="text-title-large">Deleting it</h2>
+      <h3 class="text-title-large">Deleting it</h3>
       <p>
         You can delete your account yourself, from a browser where you confirmed
         your address (the link or the code): open{" "}
