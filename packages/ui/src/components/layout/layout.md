@@ -354,6 +354,39 @@ below 600px and, from 600px, whenever the drawer is NOT docked (`layout.css` "Pa
 floating, or forced to float, `data-nav-effective`). Never both on screen. `Layout.Rail fab`
 still exists in the library; the site does not use it.
 
+### Removed: the collapsed nav strip (2026-12-13 to 12-14)
+
+e-store Mail's nav strip was built here on 2026-12-13 and removed on 2026-12-14 (owner: "remove
+the strip"); it came from one review agent's proposal, not the owner. Undocked, the create action
+is back in the list pane header.
+
+### A click always docks (2026-12-14)
+
+Owner: "the drawer has to open and it smooshes the main pane thats fine if thats what the user
+wants they can close the sub pane". Short of room (auto-float), the rail's menu button still
+DOCKS the drawer: `navOverride` in `Layout.Root`, `data-nav="open"` gives the full track
+(`layout.css`). Auto-float decides only what the page does by itself. The override ends when the
+visitor closes the drawer.
+
+No room for the drawer AND an open supporting pane at their widths (the click finds the drawer
+auto-floated: at 600-840px rail, drawer, gap, side pane and companion rail alone need 728px; at
+~1000px on Messages the two panes add theirs): the click closes the side pane first (owner's
+choice, 2026-12-14; it applies wherever they do not fit, not only below 840px). The override then
+lasts across resizes until the visitor closes the drawer or opens the side pane ("click wins"). Opening the side pane again ends the override (a `useTask$` on `supportExpanded`), so
+auto-float decides again and floats the drawer.
+
+## Panes keep a minimum width, then scroll (2026-12-14, HOUSE)
+
+Owner: "the pane is supposed to have a min width and it can shrink until then"; "the whole pane
+not just the footer"; "the scrollbars also"; "you're missing the gap"; "rounded on both sides".
+From 600px `scaffold-body` sets the pane rulers' content column to `minmax(--layout-body-min minus
+the two margins, 1fr)` and `overflow-x: auto`: a narrower track scrolls the WHOLE primary pane
+sideways (one scrollbar along its bottom edge), while the pane itself stays in its track with its
+corners and the gap to the supporting pane. A bleed pane (the map) stays fluid; a bleed pane holding
+a list-detail scrolls like any pane. e-store's body column has a minimum but nothing scrolls past
+it. Rejected the same day: running the pane on UNDER the supporting pane (lost the gap and the
+rounded end corners).
+
 ## The rail's FAB (2026-11-24, ported from e-store)
 
 `Layout.Rail fab` (JSX): e-store's `Layout.Rail fab` / `NavRail fab` (`layout.tsx` ~1030-1075,
@@ -400,13 +433,13 @@ Owner: "the drawer should match ... the same as the panes ... if its compact its
 | Part                    | Props                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Layout.Root`           | `LayoutConfig` (below), `bind:drawerOpen?`, `bind:drawerDocked?` (both start `false`), `bind:supportExpanded?`, `bind:activeCompanion?`, `bind:trailShown?`, ids (`mainId`, `drawerId`, `railId`, `supportId`, `trailId`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `Layout.AppBar`         | `title`, `menuButton?` (default: `Layout.Root drawer`), `menuLabel?`, `sidePanelIcon?` / `sidePanelLabel?` (below 600px, the side panel's opener); actions in the slot                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `Layout.AppBar`         | `title`, `menuButton?` (default: `Layout.Root drawer`), `menuLabel?`; actions in the slot                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `Layout.Rail`           | `menuLabel?`, `closeMenuLabel?`, `dockLabel?`, `undockLabel?`, `menuIcon?`, `menuOpenIcon?`, `fab?` (JSX), `aria-label?`; slot: more `Layout.RailItem`s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `Layout.RailItem`       | `icon`, `label`, `current?`, plus `<a>` props (`href`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `Layout.Drawer`         | `header?` (modal title), `closeLabel?`, `closeIcon?`, `panelLabel?`; rows from `drawerItems` (no slot)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `Layout.Pane`           | `role="primary"`, `bleed?` (full-bleed content such as a map: no insets, no scroll; e-store's, ported 2026-11-23); slot: a `Layout.PaneHeader` and ONE body element                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `Layout.PaneHeader`     | `title`, `headingLevel?` (2), `titleId?` (the heading's `id`, for `aria-labelledby` on the region it titles; `id` is the `<header>`'s, which holds the actions too, NEW 2026-11-24), `fullscreen?` / `fullscreenLabel?` (a `FullscreenButton` on the pane's `<main>` after the actions, NEW 2026-11-24, see below), `backHref?` / `backLabel?` ("Back") / `backIcon?` ("arrow_back"): a link `IconButton` before the title, marked `data-pane-header-back` (FROM E-STORE `pane-header.tsx`, 2026-11-24); `hideTitle?` (false): the heading stays for screen readers only and a spacer keeps the actions at the end, as Google Contacts' person page (NEW 2026-11-24, owner); `subtitle?` (a line under the title, M3 app bar subtitle: label-medium, on-surface-variant, the bar stays 64dp) and `leading?` (JSX between Back and the title: an avatar or logo), both NEW 2026-11-25, see "Pane header: subtitle, leading, title width"; actions in the slot |
-| `Layout.SupportingPane` | `header`, `closeLabel?`, `closeIcon?`, `companionTabsLabel?` (`"Companion apps"`); slot: ONE body element; named slot `header-actions` (FROM E-STORE, 2026-11-25): the open companion's actions in the title row, before Close (the site's Contact me "More" menu)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `Layout.SupportingPane` | `header`, `closeLabel?`, `closeIcon?`; slot: ONE body element; named slot `header-actions` (FROM E-STORE, 2026-11-25): the open companion's actions in the title row, before Close (the site's Contact me "More" menu)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `Layout.CompanionRail`  | `apps?: { id, label, icon, emphasis? }[]` (default `Layout.Root companions`; `emphasis`: see "An emphasized companion"), `hideButton?` (true), `hideLabel?`, `showLabel?`, `hideIcon?` (`chevron_right`, turned 180deg while hidden; U4, 2026-11-25), `aria-label?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `Layout.SupportToggle`  | `icon`, `label`, `app?`, `onToggle$?`: opens the supporting pane from anywhere                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `Layout.DrawerItem`     | `current?`, `nested?`, plus `<a>` props: a drawer row (router `Link`) for rows a host renders itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -677,7 +710,7 @@ read from the stylesheet).
 | Drawer, modal (below 600px)           | `surface-container-low` (`Modal`)                                          | 1 (`shadow-1`) |
 | Supporting pane as a modal side sheet | `surface-container-low`                                                    | 1 (`shadow-1`) |
 | Companion rail                        | transparent                                                                | 0              |
-| "Show side panel" tab (rail hidden)   | `surface-bright`                                                           | 1 (`shadow-1`) |
+| Companion rail as the bottom bar (below 600px) | `surface-container` | 0 |
 | Menus (the account menu)              | `surface-container`                                                        | 2 (`shadow-2`) |
 
 Levels are Material 3's: modal navigation drawer and modal side sheet level 1, menu level 2.
@@ -757,44 +790,43 @@ in the rail should match the toggle on the sub rail"): 4dp above the bottom edge
 `max(margin, inset)` (switch 48dp, tab 40dp). Measured in Chrome at 700 x 600 and 844 x 390: both
 centres equal. With the rail hidden the 24px peek sits in the 24px end margin.
 
-## Compact screens: the opener and the companion tabs (2026-11-23)
+## Phones: the companion rail as a bottom bar (2026-12-13)
 
-Ported from e-store (`layout.md` "Companion tabs in the compact sheet (owner 2026-11-20)" and
-"Focus returns to the opener (2026-11-20)"; `layout.tsx` `LayoutSupportingPane`,
-`companion-rail.tsx` `CompanionTabs`).
+Owner 2026-12-11: "the companionrail should just change its css to become a bottom rail", and an
+open companion is "full screen modal no rounded edges", animated from where the rail is. NEW, not
+in e-store (its phone companion bar is a separate NavigationBar, installed app only). RULE 3 panel
+2026-12-11 (opus, sonnet, fable): keep the restyle; 56dp pill, a label, no shortening.
 
-- HISTORY: until 2026-12-11 the supporting pane was a `popover="manual"` M3 modal side sheet below
-  840px (scrim, `inert`, Escape / scrim dismiss, exit motion, focus return). Removed 2026-12-12:
-  see "Supporting pane: beside the primary pane from 600px".
-- Below 600px, where the companion rail is hidden, the opener is `Layout.AppBar`'s trailing
-  "Show side panel" action (`sidePanelIcon` `right_panel_open`, `sidePanelLabel`; driven by
-  `Layout.Root companions`, no page markup), since 2026-11-29 (owner: "move the side panel tab
-  off the send buttons"). Until then it was a tab fixed at the bottom end peeking 24px
-  (`sheetTrigger`, owner 2026-11-23), which covered the pane's bottom end: the composer's Send
-  at 390px (measured 8 x 28px over it). It opens the active companion, or the first, and focus
-  returns to it on close. `aria-controls` = the pane. M3 app bars: an avatar and up to two icons
-  on mobile (search, this). The supporting pane's `showLabel` / `showIcon` props are gone. It carries
-  `aria-expanded` from the context's `supportExpanded`. The
-  list-detail FAB sits 16dp from the bottom (it sat 72px up, over the old tab), and Maps' bottom
-  controls no longer keep 48px clear for it (review panel 2026-11-29: opus, sonnet, fable).
-- With two or more companions the sheet starts with a tab row (`[data-layout-companion-tabs]`,
-  `sm:hidden`): `role="tablist"` named by `companionTabsLabel`, one `role="tab"` per companion
-  (the rail's pill over a `label-medium` label), `aria-selected`, `aria-controls` = the panel, a
-  roving tab stop (the selected tab, else the first), arrows / Home / End move focus
-  (`utils/roving-focus.ts`), Enter / Space choose (manual activation). Choosing keeps the sheet
-  open. The panel below is `role="tabpanel"`, `aria-labelledby` = the selected tab, only while
-  the tab row is on show (the sheet open below 600px); from 600px it is a plain pane.
-  With one companion there is no tab row (the playground has one: "Theme").
+- Below 600px the SAME `Layout.CompanionRail` `<nav>` sits in the scaffold's bottom row, edge to
+  edge (`scaffold-trail`: `bottom-start / bottom-end`, `1 / -1`; the row is `auto` when a trail
+  exists, as the footer's). `layout-trail-rulers` turns into two rows: `tabs` 4rem (M3 navigation
+  bar height) and `margin` = `--safe-tap-bottom` (the home indicator / the browser's tap zone).
+  Fill `surface-container` (rule S2). Items: a label-medium label (`aria-hidden`, the button is
+  named by `aria-label`) under a 56 x 32 pill, 64dp tall, centred, never shortened.
+- The primary pane ends on the bar: below 600px it keeps no bottom inset of its own there.
+- An open companion: the supporting pane spans `bar-start / body-end` (over the app bar, down to
+  the bar), square, `surface`, and slides UP from behind the bar (`translate`, then a delayed
+  `visibility`, rule L26; `afterTrackTransition` waits for it before clearing the companion).
+  Escape closes it (not when a menu or dialog inside it takes the key). A navigation or a window
+  crossing below 600px closes it (`close$`); focus returns to the bar's button.
+- Removed with it: the app bar's "Show side panel" opener (`sidePanelIcon` / `sidePanelLabel`),
+  the sheet's tab row (`companionTabsLabel`, `role="tablist"` / `tabpanel`), and Messages'
+  phone-only Contact me / details buttons in its header (the bar has them).
+- The hide toggle (2026-12-14): shown, a 40dp circle in the bar's end cell (chevron down); hidden,
+  the SAME peeking tab as from 600px (48 x 40, 24px showing, slides out on hover / focus), at the
+  same height. At every width the toggle is centred in a 64dp row standing on `--safe-tap-bottom`
+  (owner: "as far down as possible like the mobile one in all layouts"), and light / dark (rail
+  footer, phone drawer footer) stands 8px over that floor (`--layout-rail-margin-bottom`), so both
+  centre on one line (owner: "move the switch down to the same line"). Bar size checked against
+  m3.material.io/components/navigation-bar/specs (read 2026-12-14): the Expressive flexible bar is
+  64dp (6 + 32dp indicator 56 wide + 4 + 16dp label + 6), the 80dp baseline bar "not recommended";
+  ours measures the same.
 
-Where it differs from e-store (2026-12-12): no sheet at all. Below 600px the open pane fills the
-primary pane's cell (e-store: a bottom sheet there); from 600px it is always beside the primary
-pane (e-store squeezes it into a side sheet where the body would be too narrow). The panel is a
-`tabpanel` labelled by its tab while the tabs show (APG requires it; e-store's CompanionTabs has
-none). The opener is recorded by the click handlers (Safari does not focus a clicked button).
-
-HISTORY: the modal side sheet's proof (m3 side-sheets guidelines, `inert`, Escape, scrim, focus
-return; PROOFED in Chrome 2026-11-23) and the OPEN L22 item (the sheet announced as
-"complementary", not "dialog") are moot since 2026-12-12: there is no modal sheet any more.
+HISTORY (2026-11-23 to 2026-12-13): below 600px the rail was hidden; the opener was first a
+peeking tab, then (2026-11-29) the app bar's "Show side panel" action, and with two or more
+companions the open pane began with a WAI-ARIA tab row. Until 2026-12-11 the pane was a
+`popover` modal side sheet below 840px (its proof and the L22 "complementary vs dialog" item are
+moot). Until 2026-12-13 it filled the primary pane's cell below 600px.
 
 ## Each app's side panel: the supporting pane follows the route (2026-11-24)
 

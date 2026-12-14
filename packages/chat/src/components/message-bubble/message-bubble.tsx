@@ -43,16 +43,19 @@ export const messageBubbleVariants = tv({
     header:
       "flex items-baseline gap-2 px-1 pb-1 text-label-small text-on-surface-variant",
     name: "text-label-large text-on-surface",
-    // The bubble and its actions on one line (the bubble keeps its 85% cap of the column).
-    line: "flex w-full min-w-0 items-center gap-1",
+    // The bubble and its actions on one line. The actions are a column at the row's END on
+    // every message, the composer's Send above them: a 40dp button 4dp in from the margin, as
+    // Send sits in its field (owner 2026-12-14: "the send icon lines up with the delete icons",
+    // the messages "margin to margin"). The bubble takes the rest (was capped at 85%).
+    line: "grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1",
     bubble: [
-      "max-w-[min(40rem,85%)]",
+      "max-w-[40rem]",
       "text-body-large wrap-break-word whitespace-pre-wrap",
     ],
     // e-store's: hidden until the message is hovered or holds focus (or its menu is open);
     // always there on a touch screen.
     actions: [
-      "flex shrink-0 opacity-0 transition-opacity motion-reduce:transition-none",
+      "col-start-2 flex pe-1 opacity-0 transition-opacity motion-reduce:transition-none",
       "group-hover/message:opacity-100 focus-within:opacity-100",
       "has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
     ],
@@ -70,14 +73,14 @@ export const messageBubbleVariants = tv({
         root: "grid-cols-[minmax(0,1fr)] justify-items-end",
         header: "justify-end",
         embeds: "justify-self-end",
-        // Reversed: the bubble at the end, its actions on its inner (start) side.
-        line: "flex-row-reverse",
+        bubble: "justify-self-end",
         meta: "justify-end",
       },
       false: {
         // The second column is the bubbles; the avatar (or nothing) holds the first.
         root: "grid-cols-[2rem_minmax(0,1fr)] [&>*:not([data-chat-avatar])]:col-start-2",
         embeds: "justify-self-start",
+        bubble: "justify-self-start",
       },
     },
     // Messages settings "Density" (2026-12-01, owner; e-store `ChatDensity`): `comfortable`
@@ -89,8 +92,17 @@ export const messageBubbleVariants = tv({
       true: { bubble: "px-1 text-on-surface" },
     },
     groupStart: { true: {}, false: {} },
+    // The row has its actions column (the host passed `onDelete$`).
+    actions: { true: {}, false: {} },
   },
   compoundVariants: [
+    // The time, status and cards end where the bubble does: before the actions column and its
+    // gap (40 + 4 + 4 = 48; RULE 3 panel 2026-12-14). Without actions, at the row's end.
+    {
+      mine: true,
+      actions: true,
+      class: { header: "pe-12", embeds: "pe-12", meta: "pe-12" },
+    },
     { compact: false, groupStart: true, class: { root: "pt-4" } },
     { compact: false, groupStart: false, class: { root: "pt-0.5" } },
     { compact: true, groupStart: true, class: { root: "pt-3" } },
@@ -172,7 +184,12 @@ export const ChatMessageBubble = component$<ChatMessageBubbleProps>(
     const compact = density === "compact";
     // The side it is drawn on: compact rows are all on the start side.
     const end = m.mine && !compact;
-    const s = messageBubbleVariants({ mine: end, groupStart, compact });
+    const s = messageBubbleVariants({
+      mine: end,
+      groupStart,
+      compact,
+      actions: !!onDelete$,
+    });
     const status =
       m.mine && m.status && (showStatus || m.status === "failed")
         ? STATUS[m.status]
@@ -227,7 +244,7 @@ export const ChatMessageBubble = component$<ChatMessageBubbleProps>(
               <Menu.Root>
                 <Menu.Trigger
                   look="icon"
-                  size="xs"
+                  size="sm"
                   aria-label={fillLabel(L.messageActions, {
                     name: m.mine ? L.you : m.author.name,
                   })}

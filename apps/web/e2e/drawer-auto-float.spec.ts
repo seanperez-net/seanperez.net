@@ -46,15 +46,44 @@ test.describe("drawer auto-float (desktop WebKit)", () => {
     await expect(drawer(page)).toHaveAttribute("data-docked", "false");
     await expect.poll(() => visiblePanes(page)).toBe(2);
 
-    // The button shows the effective state and opens the section's card.
-    await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+    // Owner 2026-12-14: clicking the menu button OPENS the drawer beside the panes, even short
+    // of room ("it smooshes the main pane thats fine"); it is never a card that leaves with the
+    // mouse. Checked by what is on screen: the drawer's box between the rail and the main pane.
     await expect(menu(page)).toHaveAttribute("aria-label", "Open menu");
     await menu(page).click();
-    await expect(menu(page)).toHaveAttribute("aria-expanded", "true");
+    await page.mouse.move(700, 600);
+    await page.waitForTimeout(800);
+    const boxes = await page.evaluate(() => {
+      const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const rail = r("[data-layout-rail]"), d = r("#layout-drawer"), main = r("main");
+      return {
+        drawerWidth: Math.round(d.width),
+        drawerAfterRail: Math.round(d.left) >= Math.round(rail.right) - 1,
+        mainAfterDrawer: Math.round(main.left) >= Math.round(d.right) - 1,
+        popover: document.querySelector("#layout-drawer")!.matches(":popover-open"),
+      };
+    });
+    expect(boxes).toEqual({
+      drawerWidth: expect.any(Number),
+      drawerAfterRail: true,
+      mainAfterDrawer: true,
+      popover: false,
+    });
+    expect(boxes.drawerWidth).toBeGreaterThan(200);
+    await expect(drawer(page).getByRole("link", { name: "Home" })).toBeVisible();
+    // A second click closes it; the panes get the room back.
+    await menu(page).click();
     await expect
-      .poll(() => drawer(page).evaluate((e) => e.matches(":popover-open")))
-      .toBe(true);
-    await page.keyboard.press("Escape");
+      .poll(() =>
+        page.evaluate(() => [
+          Math.round(document.querySelector("#layout-drawer")!.getBoundingClientRect().width),
+          Math.round(document.querySelector("main")!.getBoundingClientRect().left),
+        ]),
+      )
+      .toEqual([0, 88]);
+    await expect(menu(page)).toHaveAttribute("aria-label", "Open menu");
+    // Open again for the wide check below.
+    await menu(page).click();
 
     // Room again: docked again, with the choice it had.
     await page.setViewportSize({ width: 1600, height: 900 });

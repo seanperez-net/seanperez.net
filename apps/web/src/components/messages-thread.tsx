@@ -2,7 +2,6 @@ import {
   $,
   component$,
   createContextId,
-  useComputed$,
   useContext,
   type QRL,
   type Signal,
@@ -13,7 +12,6 @@ import {
   IconButton,
   Layout,
   layoutContextId,
-  openCompanion,
   useSnackbar,
 } from "@seanperez/ui";
 import {
@@ -22,8 +20,6 @@ import {
   MessageComposer,
   MessageList,
 } from "@seanperez/chat";
-import { hasApp, useMyApps } from "../apps/use-my-apps";
-import { OWNER_ACCOUNT } from "../content/accounts";
 import { MESSAGES_SEARCH_NOTICE, findThread } from "../content/conversations";
 import { DEMO } from "../demo/demo";
 import { WIP } from "../demo/wip";
@@ -33,9 +29,7 @@ import {
   useProfileOverride,
   withOwnAccount,
 } from "../profile/use-profile";
-import { CONTACT_COMPANION_ID } from "./contact-panel";
 import { ConfirmDialog } from "./contacts-dialogs";
-import { MESSAGES_DETAILS_COMPANION } from "./messages-details";
 import { SendCheck } from "./send-check";
 import { useDemoThread } from "./use-demo-thread";
 import { useMessagesSettings } from "./messages-settings";
@@ -114,24 +108,7 @@ export const MessagesThread = component$<{
     checkForm,
     checking,
   } = useDemoThread(id, updates);
-  const apps = useMyApps();
-
-  const contact$ = $((_: Event, el: HTMLElement) =>
-    openCompanion(layout, CONTACT_COMPANION_ID, el),
-  );
-  // Full screen holds the whole scaffold since 2026-12-01, supporting pane included, so the
-  // details open in place (until then this left full screen first).
-  const details$ = $((_: Event, el: HTMLElement) =>
-    openCompanion(layout, MESSAGES_DETAILS_COMPANION.id, el),
-  );
   const search$ = $(() => showSnackbar$({ message: MESSAGES_SEARCH_NOTICE }));
-  // DEMO: Contact me in Sean's thread, unless the visitor removed that app.
-  const contactMe = useComputed$(
-    () =>
-      DEMO &&
-      thread.person.id === OWNER_ACCOUNT.id &&
-      hasApp(apps, "contact"),
-  );
   return (
     // The header and the body are the rows of `Layout.DetailPane bleed` itself (its pane-rulers
     // grid with a `minmax(0, 1fr)` body row, layout.css), projected straight in (2026-12-11:
@@ -160,25 +137,6 @@ export const MessagesThread = component$<{
           />
         }
       >
-        {/* DEMO: Contact me opens the Contact me companion, which only the layer has. */}
-        {contactMe.value && (
-          <IconButton
-            class="sm:hidden"
-            icon="waving_hand"
-            label="Contact me"
-            aria-controls={layout.supportId}
-            data-layout-opens-support
-            onClick$={contact$}
-          />
-        )}
-        <IconButton
-          class="sm:hidden"
-          icon={MESSAGES_DETAILS_COMPANION.icon}
-          label={MESSAGES_DETAILS_COMPANION.label}
-          aria-controls={layout.supportId}
-          data-layout-opens-support
-          onClick$={details$}
-        />
         {/* DEMO: Search only says "not built yet"; WIP: only with the release switch on
             (`demo/wip.ts`), so production builds have no button. */}
         {DEMO && WIP && (
@@ -192,8 +150,14 @@ export const MessagesThread = component$<{
         <FullscreenButton class="max-sm:hidden" targetId={layout.scaffoldId} />
       </Layout.PaneHeader>
 
-      {/* The detail's ONE body element: transcript, typing line, composer. */}
-      <div class="flex min-h-0 flex-col gap-2">
+      {/* The detail's ONE body element: transcript, typing line, composer. The bleed pane spans
+          it inset to inset; it takes the pane's own columns and puts each child on the content
+          column, so the transcript and the composer keep the pane's margins (owner 2026-12-14:
+          "bleeding both sides"), as the supporting pane's body (`supportContent`). Each runs on
+          to the pane's end edge with the end margin as padding, so the transcript's scrollbar
+          sits at the edge (owner 2026-12-14: "the scrollbar should be all the way at the end").
+          The first row, the transcript, takes the height left. */}
+      <div class="grid min-h-0 [grid-template-columns:inherit] grid-rows-[minmax(0,1fr)] gap-y-2 *:col-[pane-start/inset-end] *:pe-(--layout-margin) *:min-w-0">
         {/* A new log per conversation: this component is the `[id]` route's, keyed by it. A
             read-only channel with no posts (none published, or the database unreachable) says
             so instead of an empty log. */}

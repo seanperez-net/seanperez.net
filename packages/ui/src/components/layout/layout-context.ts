@@ -215,6 +215,13 @@ export type LayoutContextValue = {
    * modal), and shows that state.
    */
   navForced: ReadonlySignal<boolean>;
+  /**
+   * The visitor docked the drawer with the rail's button while auto-float had taken its track
+   * (owner 2026-12-14: "the drawer has to open and it smooshes the main pane thats fine if thats
+   * what the user wants they can close the sub pane"). The drawer then takes its full track
+   * whatever the room (`data-nav="open"`), until the visitor undocks it.
+   */
+  navOverride: Signal<boolean>;
   /** The drawer as a modal sheet, below 600px. Always starts closed. */
   drawerModalOpen: Signal<boolean>;
   /** Whether the supporting pane is shown. `Layout.Root bind:supportExpanded`. */

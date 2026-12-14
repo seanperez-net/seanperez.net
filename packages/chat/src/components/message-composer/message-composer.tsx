@@ -8,9 +8,19 @@ const MAX_ROWS = 5;
 
 export const messageComposerVariants = tv({
   slots: {
-    // The send button sits on the field's 56dp line, not centred on field + supporting text.
-    root: "flex items-start gap-2",
-    field: "min-w-0 flex-1",
+    // Send is INSIDE the field (owner 2026-12-14, the Claude / Android Messages box), in the
+    // field's `trailing-icon` slot on its last line; e-store's composer has it beside the field.
+    // The field is as wide as the bubbles (owner 2026-12-14): the same two columns as a message
+    // row (`ChatMessageBubble` `line`: the bubble, then the 44px menu column, 4px apart), the
+    // second left empty. The transcript above scrolls, so its scrollbar takes a gutter at the end;
+    // the composer keeps the same gutter (`overflow-y: scroll`, as the transcript: WebKit keeps a
+    // styled scrollbar's room only then; `scrollbar-gutter` for the others; nothing here
+    // overflows; never sideways: `overflow-x: hidden`, or a squeezed pane showed a scrollbar).
+    root: [
+      "grid grid-cols-[minmax(0,1fr)_--spacing(11)] gap-x-1",
+      "overflow-x-hidden overflow-y-scroll [scrollbar-gutter:stable]",
+    ],
+    field: "min-w-0",
     // Read-only (2026-11-25): the note in the composer's place, readable at full contrast (a
     // disabled field's supporting text is on-surface 38%, too faint for the only explanation).
     note: [
@@ -52,7 +62,8 @@ export interface MessageComposerProps {
  * `sync$` on the FORM (a lazy `$()` runs too late to stop the newline, Qwik rc.5 "sync$()
  * Synchronous Events") that calls `requestSubmit()`, so a key and a click take one path; the
  * submit reads the textarea, not the signal (a fast Enter can beat the last input handler).
- * The send button is `md` (56dp), the field's height (M3: a button beside a field). Left out:
+ * The send button is a 40dp filled icon button INSIDE the field (owner 2026-12-14; e-store's sits
+ * beside it). Left out:
  * mentions, threads, the store port, the typing hint to a server.
  *
  * Changed after the second agent's review (2026-11-24): an IME composition's Enter (Safari
@@ -138,15 +149,18 @@ export const MessageComposer = component$<MessageComposerProps>(
           enterKeyHint="send"
           disabled={disabled}
           bind:value={body}
-        />
-        <IconButton
-          type="submit"
-          look="filled"
-          size="md"
-          icon={sendIcon}
-          label={L.send}
-          disabled={disabled || busy.value || !body.value.trim()}
-        />
+          trailingIcon={true}
+        >
+          <IconButton
+            q:slot="trailing-icon"
+            type="submit"
+            look="filled"
+            size="sm"
+            icon={sendIcon}
+            label={L.send}
+            disabled={disabled || busy.value || !body.value.trim()}
+          />
+        </TextField>
       </form>
     );
   },

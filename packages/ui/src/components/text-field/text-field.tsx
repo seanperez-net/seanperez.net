@@ -184,8 +184,12 @@ export type TextFieldProps = Omit<TextFieldInputProps, "labelled" | "invalid"> &
     suffixText?: string;
     /** A Material Symbols name from `Icon`, before the input. */
     leadingIcon?: IconName;
-    /** A Material Symbols name from `Icon`, after the input. */
-    trailingIcon?: IconName;
+    /**
+     * A Material Symbols name from `Icon`, after the input (decorative). `true` renders the
+     * `trailing-icon` slot there instead (e-store's slot): a control inside the field, such as a
+     * chat composer's Send icon button (2026-12-14, owner).
+     */
+    trailingIcon?: IconName | true;
     /** Classes for the OUTER wrapper (layout only: `flex-1`, `w-64`). */
     class?: string;
   };
@@ -298,8 +302,20 @@ export const TextField = component$<TextFieldProps>(
               text={suffixText}
             />
           )}
-          {trailingIcon && (
-            <TextFieldIcon position="trailing" name={trailingIcon} />
+          {trailingIcon === true ? (
+            // e-store's `trailing-icon` slot. Unlike the decorative icon it takes clicks; on the
+            // last line, its 40dp button centred in the 56dp row (8dp under it), 4dp from the
+            // end so the icon sits 12dp in, as M3's trailing icon.
+            <span
+              data-qds-text-field-icon="trailing"
+              class="col-start-5 row-start-1 flex items-end self-end ps-1 pe-1 pb-2"
+            >
+              <Slot name="trailing-icon" />
+            </span>
+          ) : (
+            trailingIcon && (
+              <TextFieldIcon position="trailing" name={trailingIcon} />
+            )
           )}
           {/* After the input: it follows the input's state through `peer-*`. */}
           <TextFieldLabel

@@ -84,19 +84,26 @@
    * global.css): the bottom as below 600px wide. No bottom margin row, the panes meet the edge
    * and pad their own content (`scaffold-body`); the rail keeps max(margin, inset) under its
    * footer. Owner 2026-12-11: the margin wasted the little height a phone has on its side. */
+  /* The ONE bottom line (owner 2026-12-14, "move the switch down to the same line"): the side
+   * toggle is as low as a tap reaches, its centre 32px over `--safe-tap-bottom` (layout.tsx
+   * `sideToggle`), so light / dark (48 tall) stands 8px over it. The scaffold already pads the
+   * home indicator from 600px, so the rail's margin row is the rest. */
+  --layout-rail-margin-bottom: calc(var(--safe-tap-bottom) - var(--safe-bottom) + 0.5rem);
   @media (width >= 600px) and (height < 480px) {
     padding-bottom: 0;
     --layout-scaffold-bottom: 0px;
     --layout-pane-safe-bottom: var(--safe-bottom);
-    /* Light / dark as low as it can sit: 12px, the menu button's gap above it at the top
-     * ((64 - 40) / 2). Not the home-indicator inset: on a phone on its side the indicator is a
-     * short bar in the screen's middle, never under the rails at its ends (owner 2026-12-11). */
-    --layout-rail-margin-bottom: 0.75rem;
+    /* The bottom line (below): nothing pads the scaffold here, so the whole floor. */
+    --layout-rail-margin-bottom: calc(var(--safe-tap-bottom) + 0.5rem);
   }
   --layout-edge-start: max(0px, var(--layout-margin) - var(--safe-inline-start));
   --layout-edge-end: max(0px, var(--layout-margin) - var(--safe-inline-end));
   --layout-edge-bottom: max(0px, var(--layout-margin) - var(--safe-bottom));
-  overflow: hidden;
+  /* `clip`, not `hidden` (2026-12-13): it clips the same but is NOT a scroll container (MDN
+   * `overflow`), so a region waiting off screen (below 600px the closed supporting pane, pushed
+   * down by its own height) can never be scrolled into view: hiding the bottom bar scrolled the
+   * whole scaffold 454px up with `hidden`. */
+  overflow: clip;
   transition:
     grid-template-columns 300ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1)),
     grid-template-rows 300ms var(--ease-standard, cubic-bezier(0.2, 0, 0, 1));
@@ -166,6 +173,11 @@
     /* e-store's (`layout.tsx` ~1765, `--layout-scaffold-margin-start: 0px` while a panel is
        docked): the primary pane starts at the drawer track's end, no margin track between. */
     --layout-scaffold-margin-start: 0px;
+  }
+  /* Docked by a click while auto-float had taken the track: the full drawer, the panes squeeze
+     (owner 2026-12-14; `navOverride` in `Layout.Root`). */
+  .layout-scaffold[data-nav="open"]:has([data-layout-drawer]) {
+    --layout-scaffold-nav: var(--layout-drawer-panel-width);
   }
 }
 
@@ -386,6 +398,16 @@
   @media (min-width: 600px) {
     grid-column: body-col-start / body-col-end;
     --layout-pane-safe-bottom: 0px;
+    /* The pane's content keeps its minimum width (`--layout-body-min`, the margins taken off
+     * its content column); a narrower track scrolls the WHOLE pane sideways, never one part of
+     * it (owner 2026-12-14: "the pane is supposed to have a min width and it can shrink until
+     * then"; "the whole pane not just the footer"; "the scrollbars also"). HOUSE: e-store's body
+     * column has a minimum but nothing scrolls past it. The map (a bleed pane) stays fluid. */
+    --layout-pane-rulers-content: minmax(
+      calc(var(--layout-body-min) - 2 * var(--layout-margin)),
+      1fr
+    );
+    overflow-x: auto;
   }
   @media (width >= 600px) and (height < 480px) {
     --layout-pane-safe-bottom: var(--safe-bottom);
@@ -407,7 +429,9 @@
   .layout-scaffold .scaffold-nav[data-docked="false"] {
     --layout-app-bar-height: max(
       var(--safe-top),
-      var(--layout-rail-margin-bottom),
+      /* 12px, the menu button's gap at the top ((64 - 40) / 2); no longer the rail's bottom
+         margin, which is 24 since 2026-12-14. */
+      0.75rem,
       64px - min(100lvh - 100dvh, 1px) * 64
     );
     --layout-scaffold-bottom: var(--layout-rail-margin-bottom);
@@ -424,12 +448,26 @@
   grid-row: body-start / body-end;
 }
 
-/* Companion rail: the trailing track, beside the panes. */
+/* Companion rail: the trailing track, beside the panes. Below 600px it is the bottom row's
+ * bar, edge to edge (owner 2026-12-11: "the companion rail should just change its css to become
+ * a bottom rail"), where M3 puts a phone's navigation bar. */
 @utility scaffold-trail {
-  /* Down through the bottom row, as the rail: its toggle sits on the rail's bottom margin. */
-  grid-row: body-start / -1;
+  grid-row: bottom-start / bottom-end;
+  grid-column: 1 / -1;
   @media (min-width: 600px) {
+    /* Down through the bottom row, as the rail: its toggle sits on the rail's bottom margin. */
+    grid-row: body-start / -1;
     grid-column: trail-start / trail-end;
+  }
+}
+/* Below 600px the bottom row is the bar's height, and the primary pane no longer meets the
+ * screen's bottom edge, so it keeps no inset for the home indicator (the bar does). */
+@media (width < 600px) {
+  .layout-scaffold:has([data-layout-trail]) {
+    --layout-scaffold-bottom: auto;
+    .scaffold-body {
+      --layout-pane-safe-bottom: 0px;
+    }
   }
 }
 
@@ -685,6 +723,23 @@
     )
     [margin-end];
   grid-template-columns: minmax(0, 1fr);
+  /* Below 600px, the bar: the companions in a 64dp row (M3 navigation bar height), then the
+   * phone's bottom margin, clear of the browser's tap zone (`--safe-tap-bottom`, global.css). */
+  @media (width < 600px) {
+    grid-template-rows:
+      [tabs-start] 4rem
+      [tabs-end margin-start] var(--safe-tap-bottom)
+      [margin-end];
+    /* The hide toggle in the bar's end cell. */
+    grid-template-columns: [tabs-start] minmax(0, 1fr) [tabs-end toggle-start] 4rem [toggle-end];
+    /* Hidden: the bar keeps only its bottom margin; the toggle floats (`sideToggleRail`). */
+    &[data-shown="false"] {
+      grid-template-rows:
+        [tabs-start] 0
+        [tabs-end margin-start] var(--safe-tap-bottom)
+        [margin-end];
+    }
+  }
 }
 
 /* ── Rail ruler grid ──────────────────────────────────────────────────────────
@@ -727,8 +782,16 @@
   syntax: "*";
   inherits: false;
 }
+/* The same for the content column's minimum (`scaffold-body`, 2026-12-14): set on a pane, it
+ * must not reach the panes nested in it (list-detail) (RULE 3 panel, opus). */
+@property --layout-pane-rulers-content {
+  syntax: "*";
+  inherits: false;
+}
 .layout-pane-rulers[data-qds-pane-bleed] {
   --layout-pane-rulers-body: minmax(0, 1fr);
+  /* Fluid: no minimum content width (a map; `scaffold-body`). */
+  --layout-pane-rulers-content: minmax(0, 1fr);
   position: relative;
   overflow: hidden;
   overscroll-behavior: contain;
@@ -747,6 +810,17 @@
 }
 .layout-pane-rulers[data-qds-pane-bleed]:has(.layout-pane-rulers) {
   padding-block-end: 0;
+}
+/* A bleed pane holding panes (list-detail) keeps their minimum width and scrolls sideways like any
+ * pane (`scaffold-body`, owner 2026-12-14); a map stays fluid and clipped. */
+@media (min-width: 600px) {
+  .scaffold-body.layout-pane-rulers[data-qds-pane-bleed]:has([data-qds-list-detail]) {
+    --layout-pane-rulers-content: minmax(
+      calc(var(--layout-body-min) - 2 * var(--layout-margin)),
+      1fr
+    );
+    overflow-x: auto;
+  }
 }
 .layout-pane-rulers[data-qds-pane-bleed] > :not(.pane-header-bleed) {
   grid-column: inset-start / inset-end;
@@ -912,7 +986,8 @@
   --layout-scaffold-nav: 0px !important;
   --layout-scaffold-margin-start: var(--layout-edge-start) !important;
 }
-.layout-scaffold:fullscreen :is(.scaffold-appbar, .scaffold-rail, .scaffold-nav) {
+.layout-scaffold:fullscreen
+  :is(.scaffold-appbar, .scaffold-rail, .scaffold-nav) {
   display: none !important;
 }
 

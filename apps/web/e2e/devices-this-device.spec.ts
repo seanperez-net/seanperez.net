@@ -70,11 +70,15 @@ test("denied precise location: a snackbar, still approximate", async ({ page, co
 
 test("Maps lists this device only, no made-up devices", async ({ page }) => {
   await page.goto("/maps/?node=this-device");
-  // Compact (iPhone): the side panel is a sheet that `?node=` does not open by itself.
-  const open = page.getByRole("button", { name: "Show side panel" });
-  if (await open.isVisible()) await open.click();
+  // Compact (iPhone): `?node=` does not open the full-screen panel by itself; the bottom bar's
+  // Devices button does (2026-12-13).
+  const open = page.locator("[data-layout-trail]").getByRole("button", { name: "Devices" });
   const list = page.getByRole("listbox", { name: "Devices" });
-  await expect(list.getByRole("option")).toHaveCount(1, { timeout: 30_000 });
+  // `?node=` may open it itself after hydration: click only while it is closed, and retry.
+  await expect(async () => {
+    if ((await open.getAttribute("aria-pressed")) !== "true") await open.click({ timeout: 2_000 });
+    await expect(list.getByRole("option")).toHaveCount(1, { timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(list.getByRole("option").first()).toContainText("This device");
   const html = await page.content();
   for (const id of FLEET_IDS) expect(html).not.toContain(id);
@@ -94,18 +98,17 @@ test("no location from Cloudflare: world view and Location unknown", async ({ pa
   await page.goto("/devices/");
   await expect(page.locator('[data-device="this-device"] [data-field="Location"]')).toHaveText("Location unknown");
   await page.goto("/maps/?node=this-device");
-  // Compact (iPhone): the side panel is a sheet. `?node=` may open it itself after hydration,
-  // and the dev-only Qwik inspector tip can cover the opener, so open it only while it is still
-  // closed, and click through the tip (`force`).
-  const open = page.getByRole("button", { name: "Show side panel" });
+  // Compact (iPhone): `?node=` may open the panel itself after hydration, and the dev-only Qwik
+  // inspector tip can cover the bar, so open it only while it is still closed, and click through
+  // the tip (`force`).
+  const open = page.locator("[data-layout-trail]").getByRole("button", { name: "Devices" });
   const unknown = page.getByText("This device: Location unknown.");
   await expect(async () => {
-    // Only while the sheet is closed: the app bar opener stays visible behind an open sheet, and
-    // a forced click there lands on its backdrop (light dismiss).
+    // Only while the panel is closed: a click on the pressed button would close it.
     if (
       !(await unknown.isVisible()) &&
       (await open.isVisible()) &&
-      (await open.getAttribute("aria-expanded")) === "false"
+      (await open.getAttribute("aria-pressed")) === "false"
     )
       await open.click({ force: true, timeout: 2_000 }).catch(() => {});
     await expect(unknown).toBeVisible({ timeout: 2_000 });
@@ -119,14 +122,16 @@ test("no location from Cloudflare: world view and Location unknown", async ({ pa
 // toolbar, rotation, WebKit's own first one) collapsed the never-shown sheet AND cleared the
 // companion `?node=` chose, so the opener showed Search. Dispatched here so it happens every run.
 test("a resize after load keeps the ?node= companion for the opener", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "the sheet and its app bar opener are below 600px");
+  test.skip(!isMobile, "the full-screen panel and the bottom bar are below 600px");
   await page.goto("/maps/?node=this-device");
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => window.dispatchEvent(new Event("resize")));
-  const open = page.getByRole("button", { name: "Show side panel" });
-  await expect(open).toHaveAttribute("aria-expanded", "false");
+  // The bar's Devices button is still there (the companion kept) and opens it.
+  const open = page.locator("[data-layout-trail]").getByRole("button", { name: "Devices" });
+  await expect(open).toHaveAttribute("aria-pressed", "false");
   await open.click();
-  await expect(page.getByRole("tab", { name: "Devices" })).toHaveAttribute("aria-selected", "true");
+  await expect(open).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#layout-support h2")).toHaveText("Devices");
 });
 
 // 2026-12-02 (owner: "the map should also allow for directions to the devices ... it can pick
@@ -205,18 +210,17 @@ test.describe("choose a stop on the map", () => {
     test.skip(!isMobile, "the side panel fills the page below 600px");
     await page.goto("/maps/?at=25.9,-80.25,14z");
     await page.waitForLoadState("networkidle");
-    const open = page.getByRole("button", { name: "Show side panel" });
+    const open = page.locator("[data-layout-trail]").getByRole("button", { name: "Directions" });
     await open.click();
-    await page.getByRole("tab", { name: "Directions" }).click();
     const sheet = page.locator("#layout-support");
     await sheet.getByRole("button", { name: "Choose start on the map" }).click();
     const hint = page.locator("[data-snackbar]").filter({ hasText: "Tap the map to set the start" });
     await expect(hint).toBeVisible();
-    await expect(open).toHaveAttribute("aria-expanded", "false");
+    await expect(open).toHaveAttribute("aria-pressed", "false");
     const canvas = page.locator("main canvas").first();
     const box = (await canvas.boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 3);
-    await expect(open).toHaveAttribute("aria-expanded", "true");
+    await expect(open).toHaveAttribute("aria-pressed", "true");
     await expect(sheet.getByRole("list", { name: "Stops" }).getByRole("listitem").first()).not.toContainText("Not set");
     await expect(hint).toBeHidden();
   });

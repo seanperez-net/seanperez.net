@@ -2,8 +2,8 @@
  * M3 app bar rules and drawer subheads (2026-11-29), the gaps the RULE 3 review panel agreed on.
  *
  * - The Messages conversation header shows at most two icon buttons and never one the companion
- *   rail already shows: below 600px Contact me + Conversation details, from 600px Full screen
- *   (the rail holds the other two).
+ *   rail already shows (the rail, or below 600px the bottom bar, holds Contact me and the
+ *   details): Full screen from 600px.
  * - The Contacts drawer's "Fix & manage" and "Labels" are subheads (no expand buttons, rows
  *   always shown); "Create label" is the Labels "+" link, not a row.
  * - Icon-only menu triggers (`Menu.Trigger look="icon"`) are circles: 40 x 40 with a 24px icon.
@@ -21,18 +21,13 @@ test("conversation header: two icon buttons, none duplicated", async ({
   await expect(header).toBeVisible();
   const visibleButtons = header.locator("button:visible, a:visible");
   if (isMobile) {
-    await expect(
-      header.getByRole("button", { name: "Contact me" }),
-    ).toBeVisible();
-    const details = header.getByRole("button", {
-      name: "Conversation details",
-    });
-    await expect(details).toBeVisible();
+    // Since 2026-12-13 the bottom bar holds Contact me and the details: the header has neither.
+    await expect(header.getByRole("button", { name: "Contact me" })).toHaveCount(0);
+    await expect(header.getByRole("button", { name: "Conversation details" })).toHaveCount(0);
     await expect(header.getByRole("button", { name: "Full screen" })).toBeHidden();
-    // The details take the primary pane's cell (2026-12-11; was the modal side sheet).
+    const details = page.locator("[data-layout-trail]").getByRole("button", { name: "Conversation details" });
     await details.click();
     await expect(page.locator("#layout-support")).toBeVisible();
-    await expect(page.locator("main")).toBeHidden();
   } else {
     await expect(header.getByRole("button", { name: "Contact me" })).toBeHidden();
     await expect(
@@ -92,13 +87,12 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
   await page.goto("/messages/sean-perez/");
   const send = page.locator("main").getByRole("button", { name: /^Send/ });
   await expect(send).toBeVisible();
-  const appBarOpener = page
-    .locator("header")
-    .first()
-    .getByRole("button", { name: "Show side panel" });
+  // Since 2026-12-13 there is no app bar opener: below 600px the companion rail is the bottom
+  // bar (owner 2026-12-11), from 600px the trailing rail with its toggle.
+  const appBarOpener = page.locator("header").first().getByRole("button", { name: "Show side panel" });
   // Every control that opens the panel here, wherever it sits: none covers Send.
   const openers = isMobile
-    ? page.locator("main").getByRole("button", { name: /^(Contact me|Conversation details)$/ })
+    ? page.locator("[data-layout-trail]").getByRole("button").filter({ visible: true })
     : page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true });
   const opener = openers.last();
   await expect(opener).toBeVisible();
@@ -111,34 +105,43 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
   }
   const a = (await opener.boundingBox())!;
   if (isMobile) {
-    // Owner 2026-11-29: "hide it where the header already opens the panel". Messages' header has
-    // Contact me and the details (`data-layout-opens-support`): no app bar opener here.
-    await expect(appBarOpener).toBeHidden();
-    await expect(opener).toHaveAttribute("aria-controls", "layout-support");
-    // A page without its own opener: the app bar action is the only one.
-    await page.goto("/contacts/");
-    await expect(appBarOpener).toBeVisible();
+    // The bar holds the openers: the conversation header has none, the app bar none.
+    await expect(appBarOpener).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true }),
-    ).toHaveCount(1);
-    await expect(appBarOpener).toHaveAttribute("aria-expanded", "false");
-    await appBarOpener.click();
-    // Since 2026-12-11 the panel takes the primary pane's cell (not a sheet).
+      page.locator("main header").getByRole("button", { name: /^(Contact me|Conversation details)$/ }),
+    ).toHaveCount(0);
+    // The bar sits under the page, edge to edge; a companion opens full screen above it.
+    await page.goto("/contacts/");
+    const bar = page.locator("[data-layout-trail]");
+    const contact = bar.getByRole("button", { name: "Contact me" });
+    await expect(contact).toHaveAttribute("aria-pressed", "false");
+    const barBox = (await bar.boundingBox())!;
+    const mainBox = (await page.locator("main").boundingBox())!;
+    expect(Math.round(mainBox.y + mainBox.height)).toBeLessThanOrEqual(Math.round(barBox.y));
+    expect(Math.round(barBox.width)).toBe(page.viewportSize()!.width);
+    await contact.click();
     const sheet = page.locator("#layout-support");
     await expect(sheet).toBeVisible();
-    await expect(page.locator("main")).toBeHidden();
-    await expect(appBarOpener).toHaveAttribute("aria-expanded", "true");
-    // Closing gives focus back to it.
+    await expect(contact).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(async () => {
+        const box = (await sheet.boundingBox())!;
+        return { top: Math.round(box.y), bottom: Math.round(box.y + box.height), radius: await sheet.locator("> div").first().evaluate((el) => getComputedStyle(el).borderRadius) };
+      })
+      .toEqual({ top: 0, bottom: Math.round(barBox.y), radius: "0px" });
+    // Closing gives focus back to the bar's button.
     await sheet.getByRole("button", { name: /^Close/ }).first().click();
     await expect(page.locator("main")).toBeVisible();
-    await expect(appBarOpener).toBeFocused();
-    await expect(appBarOpener).toHaveAttribute("aria-expanded", "false");
+    await expect(contact).toBeFocused();
+    await expect(contact).toHaveAttribute("aria-pressed", "false");
   } else {
     // From 600px the companion rail holds the toggle: the app bar action is hidden.
     await expect(appBarOpener).toBeHidden();
-    // Both sit on the rails' bottom margin (owner 2026-12-11: the toggle "can go down more").
+    // Both on one line, their centres level (owner 2026-12-14: "move the switch down to the same
+    // line"; the toggle 40 tall, the switch 48).
+    const mid = (b: { y: number; height: number }) => Math.round(b.y + b.height / 2);
     const theme = (await page.getByRole("button", { name: "Swap light and dark" }).boundingBox())!;
-    expect(Math.round(a.y + a.height)).toBe(Math.round(theme.y + theme.height));
+    expect(mid(a)).toBe(mid(theme));
     // Also at 700 and on a phone on its side.
     for (const size of [{ width: 700, height: 600 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(size);
@@ -147,7 +150,7 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
         .poll(async () => {
           const t = (await page.getByRole("button", { name: /^(Show|Hide) side panel$/ }).filter({ visible: true }).first().boundingBox())!;
           const s2 = (await page.getByRole("button", { name: "Swap light and dark" }).boundingBox())!;
-          return Math.round(t.y + t.height) - Math.round(s2.y + s2.height);
+          return mid(t) - mid(s2);
         })
         .toBe(0);
     }
@@ -485,7 +488,7 @@ test.fixme("app bar: trailing icons on M3's 48dp pitch", async ({ page, isMobile
   await page.goto("/contacts/");
   const bar = page.locator(".scaffold-appbar");
   const names: (string | RegExp)[] = isMobile
-    ? ["Search contacts", "Show side panel", /^Account/]
+    ? ["Search contacts", /^Account/]
     : ["Search contacts", /^Account/];
   const boxes = [];
   for (const name of names) {

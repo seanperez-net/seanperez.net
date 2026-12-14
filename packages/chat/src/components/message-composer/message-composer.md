@@ -1,8 +1,15 @@
 # MessageComposer
 
-A multi-line field (`TextField type="textarea"`) and a send `IconButton` (filled, `md`, 56dp,
-the field's height). From e-store's `MessageComposer`, without mentions, threads or the store
+A multi-line field (`TextField type="textarea"`) with the send `IconButton` (filled, `sm`, 40dp)
+INSIDE it, in the field's `trailing-icon` slot on its last line (owner 2026-12-14: "put the button
+inside the message box"; e-store's sits beside the field). From e-store's `MessageComposer`, without mentions, threads or the store
 port.
+
+The field is as wide as the message bubbles (owner 2026-12-14: "the message send square container
+should be the same size as the text bubbles"): the form is the message row's two columns (the
+bubble, then the 44px menu column, 4px apart; `ChatMessageBubble` `line`), the second left empty.
+It keeps the transcript's scrollbar gutter, so both end on the same line. The host runs both out to
+the pane's end edge with the end margin as padding, so the transcript's scrollbar sits at the edge.
 
 ## API
 

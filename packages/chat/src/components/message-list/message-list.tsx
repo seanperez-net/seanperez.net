@@ -28,11 +28,16 @@ export const messageListVariants = tv({
   slots: {
     // `overflow-y: auto` clips sideways too (CSS computes `overflow-x` to `auto`), which cut the
     // avatars' presence ring (2px outline + 2px offset, `appbar` size) at the pane's edge (owner,
-    // 2026-11-25). 4px of inline padding, given back by a negative margin: the messages stay where
-    // they were, the ring has room. Same for the message menu's focus ring at the end.
+    // 2026-11-25). 4px of padding at the start, given back by a negative margin: the messages stay
+    // where they were, the ring has room. The end is the host's: it runs the scroller out to the
+    // pane's edge, so the scrollbar sits there (owner 2026-12-14), with the margin as padding.
     scroller: [
-      "flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overflow-x-clip",
-      "-mx-1 px-1",
+      "flex min-h-0 flex-1 flex-col-reverse overflow-y-scroll overflow-x-clip",
+      // The scrollbar's room is kept even with nothing to scroll (`scroll`: WebKit keeps a styled
+      // scrollbar's room only then), the composer's too: the messages' menus and Send share one
+      // column (owner 2026-12-14).
+      "[scrollbar-gutter:stable]",
+      "-ms-1 ps-1",
     ],
     list: "flex flex-col pb-2",
   },
