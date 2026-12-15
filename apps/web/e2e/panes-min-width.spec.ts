@@ -138,3 +138,43 @@ for (const size of [
     expect(m.boxStart - m.paneStart).toBe(size.width < 600 ? 16 : 24);
   });
 }
+
+test.describe("app bar on the page's grid", () => {
+  test.skip(({ isMobile }) => isMobile, "from 600px only");
+  // Owner 2026-12-14: "why the buttons are not in their grid in the header". The app bar's search
+  // ends on the last pane's margin line, where that pane header's buttons end, side panel open or
+  // closed; the account button is centred on the companion rail.
+  for (const width of [1000, 1280]) {
+    test(`${width}px: search ends with the pane header's buttons; account over the companion rail`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/messages/sean-perez/");
+      const measure = () =>
+        page.evaluate(() => {
+          const r = (e: Element) => e.getBoundingClientRect();
+          const search = r(document.querySelector("header [aria-label='Search the site']")!);
+          const account = r(document.querySelector("header [aria-label^='Account']")!);
+          const trail = r(document.querySelector("[data-layout-trail]")!);
+          // The buttons in the header row of whichever pane is last on screen.
+          const panes = [...document.querySelectorAll(".scaffold-support > div, [data-qds-detail-pane]")].filter((e) => r(e).width > 40 && getComputedStyle(e).visibility !== "hidden");
+          const last = panes.sort((a, b) => r(b).right - r(a).right)[0];
+          const ends = [...last.querySelectorAll("button")].filter((b) => r(b).width > 0 && r(b).top < 130).map((b) => Math.round(r(b).right));
+          return {
+            searchEnd: Math.round(search.right),
+            paneButtonsEnd: Math.max(...ends),
+            accountCentre: Math.round(account.left + account.width / 2),
+            trailCentre: Math.round(trail.left + trail.width / 2),
+          };
+        });
+      for (const open of [false, true]) {
+        const sup = await page.locator(".layout-scaffold").getAttribute("data-support");
+        if ((sup === "expanded") !== open) {
+          await page.locator("[data-layout-trail]").getByRole("button", { name: "Contact me" }).click();
+          await page.waitForTimeout(700);
+        }
+        const m = await measure();
+        expect(m.searchEnd, `side panel ${open ? "open" : "closed"}`).toBe(m.paneButtonsEnd);
+        expect(m.accountCentre).toBe(m.trailCentre);
+      }
+    });
+  }
+});

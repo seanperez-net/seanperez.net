@@ -32,7 +32,8 @@ export const topAppBarVariants = tv({
       "focus-visible:outline-secondary",
     ],
     pane: ["appbar-pane", "flex", "min-w-0", "items-center", "justify-center"],
-    trailing: ["appbar-trailing", "flex", "items-center"],
+    // Centred: with a companion rail its track is the rail's column (layout.css).
+    trailing: ["appbar-trailing", "flex", "items-center", "justify-center"],
   },
 });
 

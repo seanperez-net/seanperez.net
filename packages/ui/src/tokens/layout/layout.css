@@ -499,8 +499,8 @@
       var(--layout-app-bar-title-inset) + var(--layout-app-bar-pane-inset)
     )
     [pane-start] minmax(0, 1fr)
-    [pane-end] var(--layout-app-bar-pane-inset)
-    [trailing-start] auto
+    [pane-end] var(--layout-appbar-rulers-pane-end, var(--layout-app-bar-pane-inset))
+    [trailing-start] var(--layout-appbar-rulers-trailing, auto)
     [trailing-end] var(--layout-appbar-rulers-inset-end, var(--layout-margin))
     [inset-end];
   align-items: center;
@@ -522,11 +522,16 @@
   .layout-scaffold:has([data-layout-rail]) .layout-appbar-rulers {
     --layout-appbar-rulers-inset-start: 0px;
   }
-  /* With a companion rail the end inset is the rail's own (8px), so the bar's last 40px button
-     is centred on the rail's 56px column. This holds while the rail is HIDDEN too: the bar's
-     controls must not move when the side panel opens or closes. */
+  /* With a companion rail the bar's end is the scaffold's: the trailing track IS the rail's
+     column (the account button centred on it), and the track before it is the pane margin, so
+     the search (the `pane` area) ends on the last pane's margin line, where that pane header's
+     buttons end (owner 2026-12-14: "why the buttons are not in their grid in the header";
+     memory "headers are grids": margins come from the main grid). The last pane always ends at
+     the rail, side panel open or not, so nothing moves when it opens or closes. */
   .layout-scaffold:has([data-layout-trail]) .layout-appbar-rulers {
-    --layout-appbar-rulers-inset-end: var(--layout-trail-inset);
+    --layout-appbar-rulers-inset-end: 0px;
+    --layout-appbar-rulers-trailing: var(--layout-trail-width);
+    --layout-appbar-rulers-pane-end: var(--layout-margin);
   }
 }
 

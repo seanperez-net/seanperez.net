@@ -375,6 +375,15 @@ choice, 2026-12-14; it applies wherever they do not fit, not only below 840px). 
 lasts across resizes until the visitor closes the drawer or opens the side pane ("click wins"). Opening the side pane again ends the override (a `useTask$` on `supportExpanded`), so
 auto-float decides again and floats the drawer.
 
+## The app bar's end on the page's grid (2026-12-14)
+
+Owner: "why the buttons are not in their grid in the header". With a companion rail, the app
+bar's trailing track IS the rail's column (`--layout-trail-width`, the account button centred) and
+the track before it is the pane margin (`--layout-margin`), so the search (`pane` area) ends on
+the last pane's margin line, where that pane header's buttons end. The last pane always ends at the
+rail, so nothing moves when the side panel opens or closes. Below 600px (no rail) unchanged: the
+account button ends on the 16px margin. Test: `apps/web/e2e/panes-min-width.spec.ts` "app bar".
+
 ## Panes keep a minimum width, then scroll (2026-12-14, HOUSE)
 
 Owner: "the pane is supposed to have a min width and it can shrink until then"; "the whole pane
