@@ -16,6 +16,7 @@ the pane's end edge with the end margin as padding, so the transcript's scrollba
 | Prop          | Type                                             | Default     |                                             |
 | ------------- | ------------------------------------------------ | ----------- | ------------------------------------------- |
 | `onSend$`     | `QRL<(text) => boolean \| void \| Promise<...>>` | required    | The host sends; return `false` to keep text |
+| `actionsColumn` | `boolean` | `true` | The messages have an actions column (`MessageList onDelete$`); `false` keeps the field as wide as the bubbles without one |
 | `id`          | `string`                                         | `useId`     | The textarea's id (a host focuses it)       |
 | `name`        | `string`                                         | `"message"` |                                             |
 | `placeholder` | `string`                                         | "Message"   |                                             |

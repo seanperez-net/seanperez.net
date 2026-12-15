@@ -1326,9 +1326,9 @@ const LayoutRail = component$<LayoutRailProps>(
       !menuEnabled.value
         ? menuLabel
         : forcedFloat.value || forcedModal.value
-          ? menuOpen.value
-            ? closeMenuLabel
-            : menuLabel
+          ? // A click here always docks (`navOverride`), even while the hover card shows: the
+            // name says what the click does (RULE 3 panel 2026-12-15).
+            menuLabel
           : floating.value
             ? menuOpen.value
               ? undockLabel

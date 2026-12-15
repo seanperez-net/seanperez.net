@@ -100,7 +100,7 @@ export default component$(() => {
           name={streaming.value ? BOT.name : typing.value ? ALEX.name : null}
           kind={streaming.value ? "replying" : "typing"}
         />
-        <MessageComposer onSend$={send$} />
+        <MessageComposer onSend$={send$} actionsColumn={false} />
       </section>
     </main>
   );

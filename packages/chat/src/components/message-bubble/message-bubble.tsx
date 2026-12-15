@@ -47,7 +47,9 @@ export const messageBubbleVariants = tv({
     // every message, the composer's Send above them: a 40dp button 4dp in from the margin, as
     // Send sits in its field (owner 2026-12-14: "the send icon lines up with the delete icons",
     // the messages "margin to margin"). The bubble takes the rest (was capped at 85%).
-    line: "grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1",
+    // The columns come from `actions` below: the actions column is 44px whenever the row has
+    // actions, also while a reply streams in (no re-wrap when its menu appears; RULE 3 panel).
+    line: "grid w-full min-w-0 items-center gap-x-1",
     bubble: [
       "max-w-[40rem]",
       "text-body-large wrap-break-word whitespace-pre-wrap",
@@ -93,7 +95,10 @@ export const messageBubbleVariants = tv({
     },
     groupStart: { true: {}, false: {} },
     // The row has its actions column (the host passed `onDelete$`).
-    actions: { true: {}, false: {} },
+    actions: {
+      true: { line: "grid-cols-[minmax(0,1fr)_--spacing(11)]" },
+      false: { line: "grid-cols-[minmax(0,1fr)]" },
+    },
   },
   compoundVariants: [
     // The time, status and cards end where the bubble does: before the actions column and its

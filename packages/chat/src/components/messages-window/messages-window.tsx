@@ -287,6 +287,7 @@ export const MessagesWindow = component$<MessagesWindowProps>(
             onSend$={onSend$}
             placeholder={composerPlaceholder}
             labels={labels}
+            actionsColumn={!!onDelete$}
           />
         </div>
       </section>

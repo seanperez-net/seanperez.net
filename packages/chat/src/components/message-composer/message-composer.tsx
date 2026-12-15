@@ -17,7 +17,7 @@ export const messageComposerVariants = tv({
     // styled scrollbar's room only then; `scrollbar-gutter` for the others; nothing here
     // overflows; never sideways: `overflow-x: hidden`, or a squeezed pane showed a scrollbar).
     root: [
-      "grid grid-cols-[minmax(0,1fr)_--spacing(11)] gap-x-1",
+      "grid gap-x-1",
       "overflow-x-hidden overflow-y-scroll [scrollbar-gutter:stable]",
     ],
     field: "min-w-0",
@@ -27,6 +27,14 @@ export const messageComposerVariants = tv({
       "rounded-md bg-surface-container px-4 py-4 text-body-medium text-on-surface-variant",
       "focus-ring",
     ],
+  },
+  variants: {
+    // The messages have an actions column (the list got `onDelete$`): keep the same empty column,
+    // so the field ends where the bubbles do. Without one the field runs to the end, as they do.
+    actionsColumn: {
+      true: { root: "grid-cols-[minmax(0,1fr)_--spacing(11)]" },
+      false: { root: "grid-cols-[minmax(0,1fr)]" },
+    },
   },
 });
 
@@ -52,6 +60,11 @@ export interface MessageComposerProps {
    * `tabindex="-1"`, so a host that focuses the composer on opening a conversation lands on it.
    */
   readOnly?: string;
+  /**
+   * The transcript's messages have an actions column (`MessageList onDelete$`); default `true`.
+   * Pass `false` when they do not, so the field stays as wide as the bubbles.
+   */
+  actionsColumn?: boolean;
   sendIcon?: IconName;
   labels?: Partial<ChatLabels>;
 }
@@ -80,13 +93,14 @@ export const MessageComposer = component$<MessageComposerProps>(
     hint,
     disabled = false,
     readOnly,
+    actionsColumn = true,
     sendIcon = "send",
     labels,
   }) => {
     const L = chatLabels(labels);
     const body = useSignal("");
     const busy = useSignal(false);
-    const s = messageComposerVariants();
+    const s = messageComposerVariants({ actionsColumn });
 
     const submit$ = $(async (_: Event, form: HTMLFormElement) => {
       const field = form.querySelector<HTMLTextAreaElement>(

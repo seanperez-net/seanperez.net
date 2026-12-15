@@ -372,7 +372,9 @@ No room for the drawer AND an open supporting pane at their widths (the click fi
 auto-floated: at 600-840px rail, drawer, gap, side pane and companion rail alone need 728px; at
 ~1000px on Messages the two panes add theirs): the click closes the side pane first (owner's
 choice, 2026-12-14; it applies wherever they do not fit, not only below 840px). The override then
-lasts across resizes until the visitor closes the drawer or opens the side pane ("click wins"). Opening the side pane again ends the override (a `useTask$` on `supportExpanded`), so
+lasts across resizes and navigation until the visitor closes the drawer or opens the side pane
+("click wins"). While it can only dock, the button is named "Open menu", also while the hover card
+shows. Opening the side pane again ends the override (a `useTask$` on `supportExpanded`), so
 auto-float decides again and floats the drawer.
 
 ## The app bar's end on the page's grid (2026-12-14)
@@ -383,6 +385,10 @@ the track before it is the pane margin (`--layout-margin`), so the search (`pane
 the last pane's margin line, where that pane header's buttons end. The last pane always ends at the
 rail, so nothing moves when the side panel opens or closes. Below 600px (no rail) unchanged: the
 account button ends on the 16px margin. Test: `apps/web/e2e/panes-min-width.spec.ts` "app bar".
+The end column is the rail's 56px: room for ONE 40dp button (the account menu); a second end action
+needs its own track. OPEN (owner, 2026-12-15): with the companion rail HIDDEN its column is gone and
+the pane runs to the scaffold margin, so the search (still at the rail line) ends 32px before the
+pane header's buttons.
 
 ## Panes keep a minimum width, then scroll (2026-12-14, HOUSE)
 
@@ -942,10 +948,9 @@ at the bottom edge pad by it (`--layout-pane-safe-bottom`), as do the supporting
 snackbar. Text may sit lower (Maps' credits); buttons may not. Research, the three agents' findings
 and the proof: workspace `.claude/notes/browser-bottom-bar-2026-11-29.md`.
 
-Pages that open the side panel themselves (Messages' header: Contact me, Details) mark those
-controls `data-layout-opens-support` (with `aria-controls` = the pane); the app bar's opener then
-hides (`:root:has(...)`), so one panel never has two openers on screen (owner 2026-11-29). A marked
-control must be on screen wherever the app bar's opener would be (below 600px).
+HISTORY (2026-11-29 to 2026-12-13): pages that opened the side panel themselves marked those
+controls `data-layout-opens-support` so the app bar's opener hid. Both the app bar opener and the
+attribute are gone since the phone bottom bar (2026-12-13): the bar is the one opener.
 
 ### Pane header on scroll (2026-11-29)
 
