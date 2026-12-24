@@ -10,7 +10,13 @@ import {
   useTask$,
   type Signal,
 } from "@qwik.dev/core";
-import { IconButton, Modal, Radio, Switch, ThemeChanger } from "@seanperez/ui";
+import {
+  Modal,
+  Radio,
+  Switch,
+  ThemeChanger,
+  applyLayoutMode,
+} from "@seanperez/ui";
 import { CHAT_DENSITIES, type ChatDensity } from "@seanperez/chat";
 import {
   DEFAULT_MESSAGES_SETTINGS,
@@ -33,7 +39,10 @@ export const messagesSettingsContextId = createContextId<
   Signal<MessagesSettings>
 >("seanperez.messages.settings");
 
-/** Provided once by the Messages layout; the transcript reads `density` from it. */
+/**
+ * Provided once by the Messages layout; the transcript reads `density` from it. The same choice is
+ * the whole site's layout mode (`applyLayoutMode`: margins, pane spacer, corners; owner 2026-12-15).
+ */
 export const useMessagesSettingsProvider = () => {
   const settings = useSignal<MessagesSettings>({
     ...DEFAULT_MESSAGES_SETTINGS,
@@ -43,30 +52,36 @@ export const useMessagesSettingsProvider = () => {
   // mounts in the browser (a client-side navigation into Messages), as `syncSeen$`.
   const load$ = $(() => {
     settings.value = readMessagesSettings();
+    applyLayoutMode(layoutModeOf(settings.value.density));
   });
   useOnDocument("qinit", load$);
   useTask$(() => {
-    if (!isServer) settings.value = readMessagesSettings();
+    if (!isServer) return load$();
   });
   return settings;
 };
 
 export const useMessagesSettings = () => useContext(messagesSettingsContextId);
 
+const layoutModeOf = (density: ChatDensity) =>
+  density === "compact" ? "compact" : "default";
+
 const DENSITY_TEXT: Record<ChatDensity, [string, string]> = {
   comfortable: [
     "Comfortable",
     "Your messages at the end in bubbles, everyone else's at the start",
   ],
-  compact: ["Compact", "Every message on one side in flat rows, less space"],
+  compact: ["Compact", "Every message on one side in flat rows; smaller margins and corners on every page"],
 };
 
 const HEADING = "text-title-medium text-on-surface";
 const NOTE = "text-body-medium text-on-surface-variant";
 
-export const MessagesSettingsButton = component$(() => {
+/** The Settings dialog. Opened by the gear in Home's header (`Layout.PaneHeader actions`). */
+export const MessagesSettingsDialog = component$<{
+  "bind:open": Signal<boolean>;
+}>(({ "bind:open": open }) => {
   const settings = useMessagesSettings();
-  const open = useSignal(false);
   const failed = useSignal(false);
   // The browser refused notifications (or has none): said under the switch.
   const blocked = useSignal("");
@@ -74,6 +89,11 @@ export const MessagesSettingsButton = component$(() => {
   // Follows the saved value, also when this browser's copy loads after the dialog first renders.
   useTask$(({ track }) => {
     density.value = track(() => settings.value.density);
+  });
+  useTask$(({ track }) => {
+    if (!track(() => open.value)) return;
+    failed.value = false;
+    blocked.value = "";
   });
   // Bumped when a switch must show the stored value again (a refused save or permission).
   const version = useSignal(0);
@@ -88,6 +108,7 @@ export const MessagesSettingsButton = component$(() => {
     }
     failed.value = false;
     settings.value = next;
+    applyLayoutMode(layoutModeOf(next.density));
   });
 
   const setNotify$ = $(async (on: boolean) => {
@@ -114,17 +135,6 @@ export const MessagesSettingsButton = component$(() => {
 
   return (
     <Modal.Root bind:open={open} position="adaptive">
-      <IconButton
-        icon="settings"
-        label="Settings"
-        aria-haspopup="dialog"
-        data-messages-settings-open=""
-        onClick$={() => {
-          failed.value = false;
-          blocked.value = "";
-          open.value = true;
-        }}
-      />
       <Modal.Content data-messages-settings="">
         {/* Compact only: the full-screen bar. The Title below names the dialog at every width. */}
         <Modal.CloseTitleAction title="Settings" closeLabel="Close" />
@@ -213,30 +223,5 @@ export const MessagesSettingsButton = component$(() => {
         </Modal.Footer>
       </Modal.Content>
     </Modal.Root>
-  );
-});
-
-/**
- * Google Chat's "Split pane mode" toggle at the top of Home (Help 16059642), saved with the other
- * Messages settings in this browser. An M3 toggle icon button (`aria-pressed`, one name). Shown
- * only where two panes fit (`@min-[43rem]/list-detail`, the list-detail's own container): below
- * that Messages is one pane anyway.
- */
-export const MessagesSplitToggle = component$(() => {
-  const settings = useMessagesSettings();
-  return (
-    <IconButton
-      // Placement only: hidden where the list-detail cannot show two panes.
-      class="@max-[43rem]/list-detail:hidden"
-      toggle
-      selected={settings.value.split}
-      icon="vertical_split"
-      label="Split pane mode"
-      data-messages-split=""
-      onSelectedChange$={(on: boolean) => {
-        const next = { ...settings.value, split: on };
-        if (writeMessagesSettings(next)) settings.value = next;
-      }}
-    />
   );
 });

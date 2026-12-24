@@ -170,17 +170,20 @@ export default component$(() => {
   const reply = useReply();
   return (
     <Layout.Pane role="primary">
-      <Layout.PaneHeader title={data.value.message.name}>
-        <Button
-          type="link"
-          href="/messages/"
-          look="text"
-          label="All messages"
-        />
-      </Layout.PaneHeader>
+      <Layout.PaneHeader title={data.value.message.name}
+
+        actions={[
+          {
+            id: "all",
+            look: "text",
+            label: "All messages",
+            href: "/messages/",
+          },
+        ]}
+      />
       {/* The pane's ONE body element (layout.md). Everything below is visitor input shown as
           TEXT (Qwik escapes it); nothing is rendered as HTML. */}
-      <div class="grid max-w-3xl content-start gap-6">
+      <Layout.PaneContent width="text" gap="lg">
         <p class="text-body-medium text-on-surface-variant">
           {formatDate(data.value.message.created_at)} ·{" "}
           {data.value.message.confirmed_at ? "Verified" : "Unverified"} ·{" "}
@@ -322,7 +325,7 @@ export default component$(() => {
             </Modal.Footer>
           </Modal.Content>
         </Modal.Root>
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

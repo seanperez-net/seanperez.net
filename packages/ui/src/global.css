@@ -175,18 +175,20 @@
 /* ThemeToggle puts `theme-transitioning` on <html> for 200ms while it swaps light and dark, so
    the colors fade instead of snapping. It is only there during the swap, so the components'
    own hover and press transitions are untouched the rest of the time. */
+@media (prefers-reduced-motion: no-preference) {
 .theme-transitioning,
 .theme-transitioning *,
 .theme-transitioning *::before,
 .theme-transitioning *::after {
   transition:
-    background-color 200ms var(--ease-standard, ease),
-    color 200ms var(--ease-standard, ease),
-    border-color 200ms var(--ease-standard, ease),
-    outline-color 200ms var(--ease-standard, ease),
-    fill 200ms var(--ease-standard, ease),
-    box-shadow 200ms var(--ease-standard, ease),
+    background-color var(--transition-duration-short-4) var(--ease-standard),
+    color var(--transition-duration-short-4) var(--ease-standard),
+    border-color var(--transition-duration-short-4) var(--ease-standard),
+    outline-color var(--transition-duration-short-4) var(--ease-standard),
+    fill var(--transition-duration-short-4) var(--ease-standard),
+    box-shadow var(--transition-duration-short-4) var(--ease-standard),
     /* Kept in the list so this rule does not cancel the toggle's own sliding icons. */
-    translate 300ms var(--ease-standard, ease),
-    scale 200ms var(--ease-standard, ease) !important;
+    translate var(--transition-duration-medium-2) var(--ease-standard),
+    scale var(--transition-duration-short-4) var(--ease-standard) !important;
+}
 }

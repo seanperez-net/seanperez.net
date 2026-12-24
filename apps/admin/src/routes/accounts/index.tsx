@@ -51,8 +51,7 @@ export default component$(() => {
   return (
     <Layout.Pane role="primary">
       <Layout.PaneHeader title="Accounts" />
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid content-start gap-2">
+      <Layout.PaneContent gap="sm">
         <p class="text-body-medium text-on-surface-variant">
           Made by a first message in Contact me. Unverified accounts are deleted
           after 7 days. Deleting an account keeps its verified messages in the
@@ -94,7 +93,7 @@ export default component$(() => {
             ))}
           </List.Root>
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

@@ -3,7 +3,9 @@ import {
   Slot,
   component$,
   isServer,
+  sync$,
   useComputed$,
+  useOnDocument,
   useContextProvider,
   untrack,
   useSignal,
@@ -20,11 +22,7 @@ import type {
   LayoutConfig,
   LayoutDrawerItem,
 } from "@seanperez/ui";
-import {
-  companionsOf,
-  installedAppIds,
-  railItemsOf,
-} from "../apps/catalogue";
+import { companionsOf, installedAppIds, railItemsOf } from "../apps/catalogue";
 import { useMyAppsProvider } from "../apps/use-my-apps";
 import { AppDrawer, drawerCreate } from "../components/app-action";
 import { ContactMeMenu } from "../components/contact-me-menu";
@@ -143,7 +141,6 @@ const inDrawerApp = (path: string) =>
  * `components/map-panel.tsx`; owner 2026-11-24: one rail item per panel, not tabs in one).
  */
 
-
 /**
  * Who the account menu shows: THE VISITOR, a guest account (owner decision 2026-11-25, memory
  * `visitor-is-guest-you`; until then the site looked signed in as the owner). "You" until they
@@ -183,8 +180,7 @@ export default component$(() => {
   // untracked (rule Q12: no signal read subscribes this layout).
   const activeCompanion = useSignal<string | null>(() =>
     untrack(
-      () =>
-        loc.url.pathname === "/maps/" && loc.url.searchParams.has("node"),
+      () => loc.url.pathname === "/maps/" && loc.url.searchParams.has("node"),
     )
       ? "nodes"
       : DEMO
@@ -282,6 +278,78 @@ export default component$(() => {
   // menu button undocks it into e-store's floating card. Only Messages has a section, so this
   // choice only shows there; elsewhere the button is disabled and hover floats the card.
   const drawerDocked = useSignal(true);
+  // The site search (owner 2026-12-15, e-store's search mode): the app bar's search ACTION (in
+  // its trailing area) opens it; from 600px the bar takes the app bar's middle area
+  // (`Layout.Root bind:searchOpen`, a back arrow leads), below 600px the full-screen view opens.
+  const searchOpen = useSignal(false);
+  const searchViewOpen = useSignal(false);
+  // Up to about a second (60 frames, as Contacts' focus move): the bar's field renders a few
+  // frames after the search opens (186ms measured 2026-12-23; 10 frames were not enough).
+  const focusInBar = $((selector: string, frames = 60, onlyIfLost = false) => {
+    const step = (left: number) =>
+      requestAnimationFrame(() => {
+        // Giving focus BACK: only while it is lost (on the body) or still in the app bar. A
+        // result chosen in the bar opens a page whose own focus move wins (2026-12-16 review).
+        const at = document.activeElement;
+        if (
+          onlyIfLost &&
+          at &&
+          at !== document.body &&
+          !at.closest(".scaffold-appbar")
+        )
+          return;
+        // The one on screen: the phone's full-screen search has the same field in a closed dialog.
+        const el = [...document.querySelectorAll<HTMLElement>(selector)].find(
+          (e) => e.getClientRects().length > 0,
+        );
+        el?.focus();
+        if (document.activeElement !== el && left > 1) step(left - 1);
+      });
+    step(frames);
+  });
+  const openSearch$ = $(() => {
+    if (matchMedia("(min-width: 600px)").matches) {
+      searchOpen.value = true;
+      focusInBar(".scaffold-appbar input[role='combobox']");
+    } else searchViewOpen.value = true;
+  });
+  const closeSearch$ = $(() => {
+    searchOpen.value = false;
+  });
+  // Closed by Escape or the back arrow: focus goes back to the search action. Closed by a chosen
+  // result: the new page's own focus (the contact's name, the composer) is kept.
+  const searchWasOpen = useSignal(false);
+  useTask$(({ track }) => {
+    const open = track(searchOpen);
+    if (!open && searchWasOpen.value)
+      focusInBar(".scaffold-appbar [data-action-id='search']", 60, true);
+    searchWasOpen.value = open;
+  });
+  // Cmd/Ctrl+K opens the search on every route.
+  useOnDocument(
+    "keydown",
+    sync$((event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "k"
+      )
+        event.preventDefault();
+    }),
+  );
+  useOnDocument(
+    "keydown",
+    $((event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "k"
+      )
+        openSearch$();
+    }),
+  );
   // Each installed app's companions for this page, in catalogue order (`companionsOf`): Maps'
   // panels on `/maps`, a conversation's details on `/messages/<id>/`, Contact me on every route.
   const companions = useComputed$<LayoutCompanion[]>(() =>
@@ -362,6 +430,7 @@ export default component$(() => {
         bind:drawerDocked={drawerDocked}
         bind:supportExpanded={supportExpanded}
         bind:activeCompanion={activeCompanion}
+        bind:searchOpen={searchOpen}
       >
         {/* No FAB on the rail (owner 2026-12-01): the create action tops the app's drawer from
           600px (`drawerCreate`) and is the list pane's FAB otherwise, so the rail never moves. */}
@@ -369,34 +438,63 @@ export default component$(() => {
         {/* From 600px the floating / docked drawer on routes with drawer items (Messages); below
           600px the modal drawer with every destination. */}
         <AppDrawer />
-        <Layout.AppBar>
-          {/* The site-wide search on every route, Maps too (owner, 2026-11-24): the app bar's
-            `pane` column. Maps keeps its own place search in its Search companion. */}
-          <SiteSearch q:slot="pane" />
-          {/* The visitor's own account: name and presence dot (no email). The menu holds
-            Profile and Devices (`ACCOUNT_ITEMS`; Contacts is in the rail only, 2026-11-25), then "Theme colors" (owner, 2026-11-24): it opens the Theme Controls menu at the avatar
-            on every route (`themeColors`). Light / dark is in the rail and the compact drawer's
-            footer (`themeToggle: "rail"`), not here. No Sign out: nothing would work. */}
-          <AccountMenu
-            // The visitor (guest): their edited name, else "You" (`profile/use-profile.tsx`).
-            user={accountUser.value}
-            // The visitor's own status (not a demo literal since 2026-11-24): automatic from
-            // their activity, or the status row they chose (saved locally, never sent).
-            presence={presence.shown}
-            presencePref={presence.pref}
-            // Busy's length (1 h, 4 h, end of day, until changed) from its submenu.
-            presenceDuration={presence.lasts ?? undefined}
-            presenceUntilText={presenceUntil.value}
-            // ONE Status row opening the choices (owner, 2026-11-25: "it takes up to much space").
-            presenceLook="submenu"
-            onPresenceChange$={$((pref: AccountPresencePref, lasts?: string) =>
-              choosePresence(pref, lasts),
-            )}
-            statusText={presenceUntil.value}
-            items={accountItems.value}
-            themeColors
-          />
-        </Layout.AppBar>
+        {/* Everything through props, each in its area (owner 2026-12-15; e-store's app bar):
+          leading = the menu button (below 600px); pane = the search
+          bar while searching (from 600px) or the full-screen view (below 600px, no box);
+          trailing = the search ACTION (hidden while the bar is open: its X is in the box), then the account. The site-wide search is on every
+          route, Maps too (owner, 2026-11-24); Maps keeps its own place search in its Search
+          companion. */}
+        <Layout.AppBar
+          pane={
+            searchOpen.value ? (
+              <SiteSearch mode="bar" onClose$={closeSearch$} />
+            ) : (
+              <SiteSearch mode="view" bind:open={searchViewOpen} />
+            )
+          }
+          actions={
+            // While the bar is open its own X (inside the box) closes it, and the bar takes this
+            // button's place (owner 2026-12-23: "put the x in the box"); no back arrow.
+            searchOpen.value
+              ? []
+              : [
+                  {
+                    id: "search",
+                    icon: "search",
+                    label: loc.url.pathname.startsWith("/contacts/")
+                      ? "Search contacts"
+                      : "Search the site",
+                    onClick$: openSearch$,
+                  },
+                ]
+          }
+          trailing={
+            /* The visitor's own account: name and presence dot (no email). The menu holds
+              Profile and Devices (`ACCOUNT_ITEMS`; Contacts is in the rail only, 2026-11-25),
+              then "Theme colors" (owner, 2026-11-24). Light / dark is in the rail and the compact
+              drawer's footer (`themeToggle: "rail"`), not here. No Sign out. */
+            <AccountMenu
+              // The visitor (guest): their edited name, else "You" (`profile/use-profile.tsx`).
+              user={accountUser.value}
+              // The visitor's own status (not a demo literal since 2026-11-24): automatic from
+              // their activity, or the status row they chose (saved locally, never sent).
+              presence={presence.shown}
+              presencePref={presence.pref}
+              // Busy's length (1 h, 4 h, end of day, until changed) from its submenu.
+              presenceDuration={presence.lasts ?? undefined}
+              presenceUntilText={presenceUntil.value}
+              // ONE Status row opening the choices (owner, 2026-11-25: "it takes up to much space").
+              presenceLook="submenu"
+              onPresenceChange$={$(
+                (pref: AccountPresencePref, lasts?: string) =>
+                  choosePresence(pref, lasts),
+              )}
+              statusText={presenceUntil.value}
+              items={accountItems.value}
+              themeColors
+            />
+          }
+        />
         <Slot />
         {/* The floating Messages window: nothing until a page opens one; then a
           `popover="manual"` in the top layer, outside the scaffold grid. */}

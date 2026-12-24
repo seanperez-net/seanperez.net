@@ -9,7 +9,6 @@ import {
 import {
   EmptyState,
   FullscreenButton,
-  IconButton,
   Layout,
   layoutContextId,
   useSnackbar,
@@ -39,7 +38,7 @@ import type { SiteUpdate } from "../messages/site-updates";
 export const COMPOSER_ID = "messages-composer";
 
 /** The detail heading (the conversation's name). */
-const HEADING_ID = "messages-conversation-title";
+export const CONVERSATION_HEADING_ID = "messages-conversation-title";
 
 /** A Shortcuts view's heading (Mentions, Starred): the focus target when one is opened. */
 export const MESSAGES_VIEW_TITLE_ID = "messages-view-title";
@@ -127,37 +126,41 @@ export const MessagesThread = component$<{
           "why are the icon buttons so nested"). */}
       <Layout.PaneHeader
         title={ownThreadTitle(thread, own.fields)}
-        titleId={HEADING_ID}
+        titleId={CONVERSATION_HEADING_ID}
         subtitle={thread.subtitle}
         backHref="/messages/"
         backLabel="Back to messages"
-        leading={
+        avatar={
           <ChatAvatar
             person={withOwnAccount(thread.person, presence.shown, own.fields)}
           />
         }
-      >
-        {/* DEMO: Search only says "not built yet"; WIP: only with the release switch on
-            (`demo/wip.ts`), so production builds have no button. */}
-        {DEMO && WIP && (
-          <IconButton
-            class="max-sm:hidden"
-            icon="search"
-            label="Search in this conversation"
-            onClick$={search$}
-          />
-        )}
-        <FullscreenButton class="max-sm:hidden" targetId={layout.scaffoldId} />
-      </Layout.PaneHeader>
 
-      {/* The detail's ONE body element: transcript, typing line, composer. The bleed pane spans
-          it inset to inset; it takes the pane's own columns and puts each child on the content
-          column, so the transcript and the composer keep the pane's margins (owner 2026-12-14:
-          "bleeding both sides"), as the supporting pane's body (`supportContent`). Each runs on
-          to the pane's end edge with the end margin as padding, so the transcript's scrollbar
-          sits at the edge (owner 2026-12-14: "the scrollbar should be all the way at the end").
-          The first row, the transcript, takes the height left. */}
-      <div class="grid min-h-0 [grid-template-columns:inherit] grid-rows-[minmax(0,1fr)] gap-y-2 *:col-[pane-start/inset-end] *:pe-(--layout-margin) *:min-w-0">
+        // DEMO: Search only says "not built yet"; WIP: only with the release switch on
+        // (`demo/wip.ts`), so production builds have no button.
+        actions={
+          DEMO && WIP
+            ? [
+                {
+                  id: "search",
+                  icon: "search",
+                  label: "Search in this conversation",
+                  hiddenBelow: "sm",
+                  onClick$: search$,
+                },
+              ]
+            : undefined
+        }
+        trailing={
+          <FullscreenButton
+            class="max-sm:hidden"
+            targetId={layout.scaffoldId}
+          />
+        }
+      />
+
+      {/* The conversation: the transcript takes the height left, the composer sits under it. */}
+      <Layout.PaneContent fill gap="sm">
         {/* A new log per conversation: this component is the `[id]` route's, keyed by it. A
             read-only channel with no posts (none published, or the database unreachable) says
             so instead of an empty log. */}
@@ -202,7 +205,7 @@ export const MessagesThread = component$<{
               : `Message ${ownThreadTitle(thread, own.fields)}`
           }
         />
-      </div>
+      </Layout.PaneContent>
       <DeleteMessageDialog open={confirmOpen} onConfirm$={confirmDelete$} />
     </>
   );

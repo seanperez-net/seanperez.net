@@ -82,8 +82,7 @@ export default component$(() => {
   return (
     <Layout.Pane role="primary">
       <Layout.PaneHeader title="Search" />
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid content-start gap-4">
+      <Layout.PaneContent>
         <form action="/search/" method="get" class="flex items-start gap-2">
           <TextField
             type="search"
@@ -197,7 +196,7 @@ export default component$(() => {
             headingLevel="h3"
           />
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

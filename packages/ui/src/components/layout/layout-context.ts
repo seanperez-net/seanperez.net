@@ -226,6 +226,11 @@ export type LayoutContextValue = {
   drawerModalOpen: Signal<boolean>;
   /** Whether the supporting pane is shown. `Layout.Root bind:supportExpanded`. */
   supportExpanded: Signal<boolean>;
+  /**
+   * The app bar is in search mode (e-store's `isSearchOpen`, `Layout.Root bind:searchOpen`): its
+   * app turns its search action into a Close in place (no back arrow) and puts its search bar in `pane`.
+   */
+  searchOpen: Signal<boolean>;
   /** Whether the companion rail shows. `Layout.Root bind:trailShown`. */
   trailShown: Signal<boolean>;
   /** Which companion the supporting pane shows. `Layout.Root bind:activeCompanion`. */

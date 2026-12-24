@@ -247,7 +247,11 @@ test("an unverified session posts in Sean's thread after the security check, mar
   // goes with the send.
   await expect(page.getByRole("form", { name: "Security check" })).toHaveCount(1);
   await composer.press("Enter");
-  await expect(page.getByText("Confirm your email so Sean knows it's you.").first()).toBeVisible();
+  // Any answer from the server, so a refusal fails with its reason (2026-12-15: this failed in two
+  // full runs, "Not sent", and the snackbar was gone by the time it was reported).
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Sent|security check|try again|Too many|not open/i }).first(),
+  ).toContainText("Confirm your email so Sean knows it's you.");
   await page.goto(admin("/messages/?show=unverified"));
   await expect(page.getByRole("main").getByText(later)).toBeVisible();
 });

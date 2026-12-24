@@ -10,8 +10,7 @@ import { Layout } from "@seanperez/ui";
 export default component$(() => (
   <Layout.Pane role="primary">
     <Layout.PaneHeader title="Privacy" />
-    {/* The pane's ONE body element (layout.md). */}
-    <div class="grid max-w-3xl content-start gap-4 text-body-large text-on-surface">
+    <Layout.PaneContent width="text">
       <p>
         Browsing this site stores nothing about you on its server. What you
         change here (your name in Profile, contacts, messages to others) stays
@@ -65,7 +64,7 @@ export default component$(() => (
         From another browser, send a message asking for your account to be
         deleted, and it will be.
       </p>
-    </div>
+    </Layout.PaneContent>
   </Layout.Pane>
 ));
 

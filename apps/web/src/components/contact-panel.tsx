@@ -822,7 +822,7 @@ export const ContactPanel = component$(() => {
           <p class="text-body-medium text-on-surface-variant">
             {/* An unverified session gets no name from `/api/me` (it may be someone else's
               account): the name this visitor set in their profile, else "you". */}
-            {`Sending as ${me.value.name || profile.fields?.name || "you"}${me.value.verified ? "." : " (unverified)."}`}
+            {`Sending as ${me.value?.name || profile.fields?.name || "you"}${me.value?.verified ? "." : " (unverified)."}`}
           </p>
           <Button
             look="text"

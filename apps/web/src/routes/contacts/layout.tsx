@@ -11,19 +11,8 @@ import {
   useVisibleTask$,
 } from "@qwik.dev/core";
 import { routeLoader$, useLocation, useNavigate } from "@qwik.dev/router";
-import { AppActionFab, appActionFor } from "../../components/app-action";
-import {
-  Avatar,
-  Button,
-  Checkbox,
-  EmptyState,
-  Icon,
-  IconButton,
-  Layout,
-  List,
-  LoadingIndicator,
-  Menu,
-} from "@seanperez/ui";
+import { appActionFor } from "../../components/app-action";
+import { Avatar, Button, Checkbox, EmptyState, Layout, List, LoadingIndicator, type AppBarAction, type AppBarActionItem } from "@seanperez/ui";
 import {
   ConfirmDialog,
   LabelNameDialog,
@@ -507,6 +496,111 @@ export default component$(() => {
     requestAnimationFrame(focus);
   });
 
+  // The list header's buttons, as data.
+  const actions = useComputed$<AppBarAction[]>(() => {
+    const disabled = !pickedLive.value.length;
+    if (selecting.value)
+      return [
+        {
+          id: "labels",
+          icon: "label",
+          label: "Manage labels",
+          haspopup: "dialog",
+          disabled,
+          onClick$: $(() => (bulkLabelsOpen.value = true)),
+        },
+        {
+          id: "export",
+          icon: "download",
+          label: "Export selected as vCard",
+          disabled,
+          onClick$: $(() => exportList$("vcard")),
+        },
+        {
+          id: "delete",
+          icon: "delete",
+          label: "Delete selected",
+          disabled,
+          onClick$: bulkDelete$,
+        },
+        {
+          id: "done",
+          icon: "close",
+          label: "Done selecting",
+          onClick$: $(() => {
+            selecting.value = false;
+            picked.value = [];
+          }),
+        },
+      ];
+    const list: AppBarAction[] = [];
+    const more: AppBarActionItem[] = [];
+    // Back to the list the search was made in (Google's search box clear).
+    if (searching.value)
+      list.push({
+        id: "clear",
+        icon: "close",
+        label: "Clear search",
+        href: loc.url.pathname,
+      });
+    // Google's Trash: "Empty Trash now", disabled while the Trash is empty.
+    if (slug.value === "trash")
+      list.push({
+        id: "empty",
+        look: "text",
+        label: "Empty Trash now",
+        haspopup: "dialog",
+        disabled: !trashCount.value,
+        onClick$: $(() => (emptyOpen.value = true)),
+      });
+    if (slug.value === "merge")
+      list.push({
+        id: "merge",
+        look: "text",
+        label: "Merge all",
+        disabled: !duplicateGroups.value.length,
+        onClick$: $(() =>
+          mergeGroups(state, duplicateGroups.value, showSnackbar$),
+        ),
+      });
+    if (plainList.value && selectable.value.length > 0) {
+      list.push({
+        id: "select",
+        icon: "check",
+        label: "Select contacts",
+        onClick$: $(() => (selecting.value = true)),
+      });
+      more.push(
+        {
+          id: "vcard",
+          label: "Export as vCard (.vcf)",
+          onClick$: $(() => exportList$("vcard")),
+        },
+        {
+          id: "csv",
+          label: "Export as CSV",
+          onClick$: $(() => exportList$("csv")),
+        },
+      );
+    }
+    if (ownLabel.value)
+      more.push(
+        {
+          id: "rename",
+          label: "Rename label",
+          onClick$: $(() => (renameOpen.value = true)),
+        },
+        {
+          id: "delete-label",
+          label: "Delete label",
+          onClick$: $(() => (deleteLabelOpen.value = true)),
+        },
+      );
+    if (more.length)
+      list.push({ id: "more", label: "More actions", items: more });
+    return list;
+  });
+
   return (
     <Layout.Pane role="primary" bleed aria-label="Contacts">
       {/* The pane's ONE root: the two panes. "Create contact" is at the top of the drawer
@@ -522,116 +616,12 @@ export default component$(() => {
           <Layout.PaneHeader
             title={title.value}
             titleId={LIST_TITLE_ID}
-            // The create action, collapsed, in the leading slot (where a back arrow sits) while
-            // the drawer is not docked (`app-action.tsx`).
-            leading={action.value ? <AppActionFab action={action.value} /> : undefined}
+            create={action.value ?? undefined}
             fullscreen
-          >
-            {selecting.value ? (
-              <>
-                <IconButton
-                  icon="label"
-                  label="Manage labels"
-                  aria-haspopup="dialog"
-                  disabled={!pickedLive.value.length}
-                  onClick$={() => (bulkLabelsOpen.value = true)}
-                />
-                <IconButton
-                  icon="download"
-                  label="Export selected as vCard"
-                  disabled={!pickedLive.value.length}
-                  onClick$={() => exportList$("vcard")}
-                />
-                <IconButton
-                  icon="delete"
-                  label="Delete selected"
-                  disabled={!pickedLive.value.length}
-                  onClick$={bulkDelete$}
-                />
-                <IconButton
-                  icon="close"
-                  label="Done selecting"
-                  onClick$={() => {
-                    selecting.value = false;
-                    picked.value = [];
-                  }}
-                />
-              </>
-            ) : (
-              <>
-                {/* Back to the list the search was made in (Google's search box clear). */}
-                {searching.value && (
-                  <IconButton
-                    type="link"
-                    href={loc.url.pathname}
-                    icon="close"
-                    label="Clear search"
-                  />
-                )}
-                {/* Google's Trash: "Empty Trash now", disabled while the Trash is empty. */}
-                {slug.value === "trash" && (
-                  <Button
-                    look="text"
-                    label="Empty Trash now"
-                    aria-haspopup="dialog"
-                    disabled={!trashCount.value}
-                    onClick$={() => (emptyOpen.value = true)}
-                  />
-                )}
-                {slug.value === "merge" && (
-                  <Button
-                    look="text"
-                    label="Merge all"
-                    disabled={!duplicateGroups.value.length}
-                    onClick$={() =>
-                      mergeGroups(state, duplicateGroups.value, showSnackbar$)
-                    }
-                  />
-                )}
-                {plainList.value && selectable.value.length > 0 && (
-                  <IconButton
-                    icon="check"
-                    label="Select contacts"
-                    onClick$={() => (selecting.value = true)}
-                  />
-                )}
-                {(ownLabel.value ||
-                  (plainList.value && selectable.value.length > 0)) && (
-                  <Menu.Root>
-                    <Menu.Trigger look="icon" aria-label="More actions">
-                      <Icon name="more_vert" />
-                    </Menu.Trigger>
-                    <Menu.Content align="end">
-                      {plainList.value && selectable.value.length > 0 && (
-                        <>
-                          <Menu.Item onClick$={() => exportList$("vcard")}>
-                            Export as vCard (.vcf)
-                          </Menu.Item>
-                          <Menu.Item onClick$={() => exportList$("csv")}>
-                            Export as CSV
-                          </Menu.Item>
-                        </>
-                      )}
-                      {ownLabel.value && (
-                        <>
-                          <Menu.Item onClick$={() => (renameOpen.value = true)}>
-                            Rename label
-                          </Menu.Item>
-                          <Menu.Item
-                            onClick$={() => (deleteLabelOpen.value = true)}
-                          >
-                            Delete label
-                          </Menu.Item>
-                        </>
-                      )}
-                    </Menu.Content>
-                  </Menu.Root>
-                )}
-              </>
-            )}
-          </Layout.PaneHeader>
+            actions={actions.value}
+          />
           {/* The list pane's ONE body. */}
-          <div class="flex min-w-0 flex-col gap-2">
+          <Layout.PaneContent gap="sm">
             {slug.value === "trash" ? (
               ready.value ? (
                 <ContactsTrash
@@ -862,7 +852,7 @@ export default component$(() => {
               total={pickedLive.value.length}
               onApply$={bulkLabels$}
             />
-          </div>
+          </Layout.PaneContent>
         </Layout.ListPane>
 
         {/* The detail pane: the child route (a contact, the placeholder, or a dialog route's page:
@@ -872,7 +862,11 @@ export default component$(() => {
             contact and showed over the next contact (owner). A dialog route's modal shows from
             the hidden pane: the library keeps a hidden detail pane holding an open modal dialog
             as a 0x0 box (`layout.css` "List-detail"). */}
-        <Layout.DetailPane>
+        <Layout.DetailPane
+          aria-labelledby={
+            view.value === "detail" ? CONTACT_HEADING_ID : undefined
+          }
+        >
           <Slot />
         </Layout.DetailPane>
       </Layout.ListDetail>

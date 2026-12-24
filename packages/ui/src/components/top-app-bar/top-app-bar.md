@@ -1,34 +1,42 @@
 # TopAppBar
 
-Material 3 small top app bar: leading control, title, a flexible middle, trailing actions.
+Material 3 small top app bar: leading | title | trailing.
 https://m3.material.io/components/top-app-bar/specs
 
 In an app, use it through `Layout.AppBar`, which places it in the scaffold and adds the menu
 button.
 
-## Sizes
+## Grid
 
-| What                 | Value                                                                                                                                                       |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Height               | 64px (`--layout-app-bar-height`)                                                                                                                            |
-| Side insets          | `--layout-margin`: 16px, 24px from 600px. 0 at the start beside a rail, 16px at the end beside a companion rail                                             |
-| Columns              | leading (auto), title (auto, at most 256px), pane (1fr), trailing (auto)                                                                                    |
-| Title                | `text-title-large`, one line; the gaps around it are grid tracks (`--layout-app-bar-title-inset` before, title inset + `--layout-app-bar-pane-inset` after) |
-| Leading and trailing | 40px buttons hung 8px into the inset, so a 24px icon is on the margin                                                                                       |
+The rule is `.claude/rules/ui-m3-layout.md` section 0 (workspace root); `layout.md` shows it.
 
-The bar has no padding of its own: the insets are grid tracks (`layout-appbar-rulers`).
+- The bar is a 3-column grid: leading `auto` | title `minmax(0,1fr)` | trailing
+  `auto`. 64px high. An empty leading area is 0 wide.
+- The middle column holds the title and, when given, `pane` (a search bar) in the rest of it.
+- The bar has NO padding. Its side margins are its parent's tracks: `layout-appbar-rulers`
+  (margin | bar | margin, `--layout-margin`: 16px, 24px from 600px), set by `Layout.AppBar`.
+- Title: `text-title-large`, one line with an ellipsis, at least 6rem.
+- Trailing: 40dp buttons 48dp apart.
 
 ## API
 
-| Prop           | Type                | Default  | What                                       |
-| -------------- | ------------------- | -------- | ------------------------------------------ |
-| `title`        | `string`            | required | The app's title, one line with an ellipsis |
-| `titleHref`    | `string`            |          | Makes the title a link (`/`)               |
-| `headingLevel` | `1 \| 2`            | `1`      | `h1` or `h2`                               |
-| ...rest        | `PropsOf<"header">` |          |                                            |
+Every part is a prop (owner 2026-12-15; e-store's `Navigation.AppBar` props). No slots.
 
-Slots: `leading` (a menu or back button), `pane` (the middle: a `Search`), default (trailing
-actions: icon buttons, an `AccountMenu`).
+| Prop           | Type                | Default  | What                                              |
+| -------------- | ------------------- | -------- | ------------------------------------------------- |
+| `title`        | `string`            | required | The app's title                                   |
+| `titleHref`    | `string`            |          | Makes the title a link (`/`)                      |
+| `headingLevel` | `1 \| 2`            | `1`      | `h1` or `h2`                                      |
+| `leading`      | JSX                 |          | The leading area: the menu button, a back arrow   |
+| `pane`         | JSX                 |          | In the middle, after the title: a search bar      |
+| `actions`      | `AppBarAction[]`    |          | Trailing buttons and menus, as data, first        |
+| `trailing`     | JSX                 |          | The trailing area after the actions: account menu |
+| ...rest        | `PropsOf<"header">` |          |                                                   |
+
+`AppBarAction` is one of: an icon button (`icon`), a menu (`items`: rows of `id`, `label`, `href?`,
+`onClick$?`, `haspopup?`; icon `more_vert` unless given) or a text button (`look: "text" | "filled"`;
+`form` submits that form). All: `id`, `label`, `icon?`, `href?` + `target?`, `onClick$?`, `disabled?`,
+`haspopup?`, `hiddenBelow?`; a toggle: `selected?`, `iconSelected?`, `labelSelected?`. `Layout.PaneHeader` takes the same data and the same spacing (`--layout-header-gap`).
 
 ## ARIA
 
@@ -37,18 +45,22 @@ themselves.
 
 ## Styles
 
-`topAppBarVariants` (tv) slots: `root`, `leading`, `title`, `titleLink`, `pane`, `trailing`.
+`topAppBarVariants` (tv) slots: `root`, `leading`, `title`, `titleLink`, `middle`, `pane`, `trailing`.
 
 ## Usage
 
 ```tsx
-<TopAppBar title="My app" titleHref="/">
-  <IconButton q:slot="leading" icon="menu" label="Menu" />
-  <Search.Root q:slot="pane" layout="adaptive">
-    <Search.Trigger />
-    <Search.Bar size="compact" />
-    <Search.View>...</Search.View>
-  </Search.Root>
-  <AccountMenu user={user} />
-</TopAppBar>
+<TopAppBar
+  title="My app"
+  titleHref="/"
+  leading={<IconButton icon="menu" label="Menu" />}
+  pane={
+    <Search.Root layout="docked">
+      <Search.Bar size="compact" />
+      <Search.View>...</Search.View>
+    </Search.Root>
+  }
+  actions={[{ id: "help", icon: "help", label: "Help", href: "/help/" }]}
+  trailing={<AccountMenu user={user} />}
+/>
 ```

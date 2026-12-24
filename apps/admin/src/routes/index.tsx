@@ -1,6 +1,6 @@
 import { component$ } from "@qwik.dev/core";
 import { routeLoader$, type DocumentHead } from "@qwik.dev/router";
-import { Button, Layout, List } from "@seanperez/ui";
+import { Layout, List } from "@seanperez/ui";
 import { formatDate } from "@seanperez/server/feed/format";
 import { listAll } from "@seanperez/db/feed/posts.server";
 
@@ -14,19 +14,20 @@ export default component$(() => {
   const posts = usePosts();
   return (
     <Layout.Pane role="primary">
-      <Layout.PaneHeader title="Posts">
-        {/* Messages and Profile are the admin rail's destinations (routes/layout.tsx
-          `RAIL_ITEMS`); only the page's own action stays here (owner, 2026-11-24:
-          "remove the duplicate buttons"). */}
-        <Button
-          type="link"
-          href="/new/"
-          leadingIcon="add"
-          label="New post"
-        />
-      </Layout.PaneHeader>
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid content-start">
+      <Layout.PaneHeader title="Posts"
+
+        // Only the page's own action: Messages and Profile are the rail's (owner 2026-11-24).
+        actions={[
+          {
+            id: "new",
+            look: "filled",
+            icon: "add",
+            label: "New post",
+            href: "/new/",
+          },
+        ]}
+      />
+      <Layout.PaneContent gap="none">
         {posts.value.length === 0 ? (
           <p class="text-body-large text-on-surface-variant">
             No posts yet. Start with New post.
@@ -47,7 +48,7 @@ export default component$(() => {
             ))}
           </List.Root>
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

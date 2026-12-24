@@ -26,8 +26,7 @@ export default component$(() => {
       <h2 id="home-title" class="sr-only">
         Feed
       </h2>
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid content-start">
+      <Layout.PaneContent gap="none">
         {posts.value.length ? (
           <List.Root aria-label="Posts">
             {posts.value.map((post) => (
@@ -51,7 +50,7 @@ export default component$(() => {
             live={false}
           />
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

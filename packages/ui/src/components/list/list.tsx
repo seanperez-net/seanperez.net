@@ -138,8 +138,9 @@ export const listItemVariants = tv({
     // `colors` is not a CSS property: e-store's `transition-[colors,border-radius]` animated only
     // the radius.
     "transition-[background-color,color,border-radius]",
-    "duration-200",
+    "duration-short-4",
     "ease-standard",
+    "motion-reduce:transition-none",
     // Selected: `data-selected` (every selected row carries it; `aria-selected` only an option
     // may carry); its colors are the `indicator` variant. Disabled: `data-disabled` (every
     // disabled row; `aria-disabled` only on an option, the one row role that supports it).
@@ -1036,7 +1037,7 @@ const GroupHeader = component$<ListGroupHeaderProps>(
           {chevronIcon && (
             <span
               data-list-group-chevron
-              class="inline-flex size-8 shrink-0 items-center justify-center transition-transform duration-300 ease-standard motion-reduce:transition-none"
+              class="inline-flex size-8 shrink-0 items-center justify-center transition-transform duration-medium-2 ease-standard motion-reduce:transition-none"
             >
               <Icon name={chevronIcon} />
             </span>

@@ -110,7 +110,9 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
     await expect(
       page.locator("main header").getByRole("button", { name: /^(Contact me|Conversation details)$/ }),
     ).toHaveCount(0);
-    // The bar sits under the page, edge to edge; a companion opens full screen above it.
+    // The bar sits under the page, edge to edge; a companion opens as a bottom sheet on it, half
+    // the page's row, the page still on show above it (owner 2026-12-23: "that way you can
+    // still see behind it"; full screen until then).
     await page.goto("/contacts/");
     const bar = page.locator("[data-layout-trail]");
     const contact = bar.getByRole("button", { name: "Contact me" });
@@ -126,9 +128,15 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
     await expect
       .poll(async () => {
         const box = (await sheet.boundingBox())!;
-        return { top: Math.round(box.y), bottom: Math.round(box.y + box.height), radius: await sheet.locator("> div").first().evaluate((el) => getComputedStyle(el).borderRadius) };
+        const half = Math.round(mainBox.y + (barBox.y - mainBox.y) / 2);
+        return {
+          halfway: Math.abs(Math.round(box.y) - half) <= 1,
+          bottom: Math.round(box.y + box.height),
+          rounded: (await sheet.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)) !== "0px",
+          pageShown: await page.locator("main").evaluate((el) => getComputedStyle(el).visibility === "visible"),
+        };
       })
-      .toEqual({ top: 0, bottom: Math.round(barBox.y), radius: "0px" });
+      .toEqual({ halfway: true, bottom: Math.round(barBox.y), rounded: true, pageShown: true });
     // Closing gives focus back to the bar's button.
     await sheet.getByRole("button", { name: /^Close/ }).first().click();
     await expect(page.locator("main")).toBeVisible();
@@ -257,7 +265,7 @@ test("phone browser tab: buttons stay 56px clear of the bottom edge, text may si
 });
 
 // Owner 2026-12-12 (e-store Calendar's create button): the app's create action is EXTENDED in the
-// drawer's header while docked, and COLLAPSED in the list pane header's leading slot while the
+// drawer's header while docked, and COLLAPSED in the list pane header's first column while the
 // drawer is not docked. Never both, never on the rail.
 test("create action: extended in the docked drawer, collapsed in the pane header otherwise", async ({
   page,
@@ -277,7 +285,7 @@ test("create action: extended in the docked drawer, collapsed in the pane header
   await page.goto("/maps/");
   expect(await top()).toBe(contactsTop);
   await page.goto("/contacts/");
-  // Undocked: the collapsed FAB in the list pane header's leading slot, centred in the header row.
+  // Undocked: the collapsed FAB in the list pane header's first column, centred in the header row.
   await page.locator("#layout-rail").getByRole("button", { name: "Undock drawer" }).click();
   await expect(page.locator(".layout-scaffold")).not.toHaveAttribute("data-nav", /.*/);
   await expect(paneCreate).toBeVisible();
@@ -285,8 +293,9 @@ test("create action: extended in the docked drawer, collapsed in the pane header
   const fab = (await paneCreate.boundingBox())!;
   expect(Math.abs(fab.y - header.y - (header.height - fab.height) / 2)).toBeLessThanOrEqual(1);
   // One lead line (owner 2026-12-13: "the margin is worked out by the main grid"): the pane's
-  // margin (24 from 600px). The collapsed create, the rows' avatars and the floating card's
-  // create start on it; the list spans the pane; the header's last action ends on the far one.
+  // margin (24 from 600px). The rows' avatars start on it, and so does the create button, where
+  // the drawer's stands (owner 2026-12-23: "it needs to match the drawer"; below 600px it keeps
+  // its 4px); the list spans the pane; the header's last action ends on the far one.
   // Measured together, polled: the pane's track slides for 300ms after undocking.
   const lines = () =>
     page.evaluate(() => {
@@ -310,6 +319,7 @@ test("create action: extended in the docked drawer, collapsed in the pane header
   await expect(drawerCreate).toBeVisible();
   await expect
     .poll(async () => Math.round((await drawerCreate.boundingBox())!.x - (await paneCreate.boundingBox())!.x))
+    // Both on the margin (24): the card's and the pane's create in one place.
     .toBe(0);
   const pane = (await page.locator("[data-qds-list-pane]").first().boundingBox())!;
   await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height - 10);
@@ -332,7 +342,9 @@ test("detail pane: bottom inset under tall content; scrolled header unchanged", 
   const m = await article.evaluate(async (a) => {
     let sc = a.parentElement!;
     while (getComputedStyle(sc).overflowY !== "auto") sc = sc.parentElement!;
-    const header = sc.querySelector(".pane-header-bleed")!;
+    // The header is the row above the scroller, in the pane.
+    const pane = sc.parentElement!;
+    const header = pane.querySelector(":scope > header")!;
     const frames = () =>
       new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const atTop = getComputedStyle(header);
@@ -345,7 +357,7 @@ test("detail pane: bottom inset under tall content; scrolled header unchanged", 
       rest,
       bg: scrolled.backgroundColor,
       shadow: scrolled.boxShadow,
-      pane: getComputedStyle(sc).backgroundColor,
+      pane: getComputedStyle(pane).backgroundColor,
     };
   });
   expect(m.gap).toBeGreaterThanOrEqual(16);
@@ -365,6 +377,8 @@ test("below 840px the drawer floats by itself; the transcript never scrolls side
   await page.setViewportSize({ width: 760, height: 700 });
   await page.goto("/messages/sean-perez/");
   const scaffold = page.locator(".layout-scaffold");
+  // Resumed first: below 840px a server-rendered open panel starts collapsed (`Layout.Root`).
+  await expect(scaffold).toHaveAttribute("data-resumed", "");
   await expect(scaffold).toHaveAttribute("data-nav-effective", "floating");
   // The drawer's own decision, with the side panel closed (since 2026-12-12 an open side panel
   // keeps its 320px beside the pane at every width from 600px).
@@ -482,31 +496,46 @@ test("side panel: header is its own row, only the content scrolls", async ({ pag
 // has its own 48dp cell (M3 target) with 0dp between cells (M3 app bar icon spacing), so the 40dp
 // buttons sit exactly 48px apart, centre to centre, on one line; the last one keeps its place
 // (8px from the edge on a phone, centred on the companion rail's column from 600px).
-// FIXME (2026-12-11): the fix for this request is in `git stash` stash@{0} (the layout patches
-// the owner had stashed to redo one at a time); not redone yet.
-test.fixme("app bar: trailing icons on M3's 48dp pitch", async ({ page, isMobile }) => {
-  await page.goto("/contacts/");
-  const bar = page.locator(".scaffold-appbar");
-  const names: (string | RegExp)[] = isMobile
-    ? ["Search contacts", /^Account/]
-    : ["Search contacts", /^Account/];
-  const boxes = [];
-  for (const name of names) {
-    const box = await bar.getByRole("button", { name }).boundingBox();
-    expect(box).not.toBeNull();
-    boxes.push(box!);
-  }
-  const centre = (b: { x: number; width: number }) => b.x + b.width / 2;
-  for (let i = 1; i < boxes.length; i++) {
-    expect(Math.round(centre(boxes[i]) - centre(boxes[i - 1]))).toBe(48);
-    expect(Math.round(boxes[i].y + boxes[i].height / 2)).toBe(
-      Math.round(boxes[0].y + boxes[0].height / 2),
-    );
-  }
-  const width = page.viewportSize()!.width;
-  const last = boxes[boxes.length - 1];
-  expect(Math.round(width - (last.x + last.width))).toBe(8);
-});
+// Owner 2026-12-15: "the search was supposed to be moved into the same pane as the avatar": the
+// search is a trailing action beside the account, 40dp buttons 48dp apart, on one line, at every
+// width; the account ends on the bar's end inset (16px on a phone, the companion rail's 8px from
+// 600px, centred on the rail). Opening the search from 600px fills the bar's middle and leaves
+// the account in place.
+for (const width of [390, 700, 1280]) {
+  test(`app bar: search beside the account at ${width}px`, async ({ page, isMobile }) => {
+    test.skip(isMobile && width !== 390, "phone runs the phone width");
+    test.skip(!isMobile && width === 390, "desktop runs 600px and up");
+    if (!isMobile) await page.setViewportSize({ width, height: 800 });
+    await page.goto("/messages/");
+    const bar = page.locator(".scaffold-appbar");
+    const search = (await bar.getByRole("button", { name: "Search the site" }).boundingBox())!;
+    const account = bar.getByRole("button", { name: /^Account/ });
+    const acc = (await account.boundingBox())!;
+    const cx = (b: { x: number; width: number }) => b.x + b.width / 2;
+    const cy = (b: { y: number; height: number }) => b.y + b.height / 2;
+    expect(Math.round(cx(acc) - cx(search))).toBe(48);
+    expect(Math.round(cy(acc))).toBe(Math.round(cy(search)));
+    // On the bar's one line, with the title (2026-12-15: the empty middle cell once pushed the
+    // trailing area to a second row, seen only in the owner's Chrome).
+    const head = (await bar.locator("h1").boundingBox())!;
+    expect(Math.round(cy(acc))).toBe(Math.round(cy(head)));
+    expect(Math.round((await bar.boundingBox())!.height)).toBe(64);
+    const vw = page.viewportSize()!.width;
+    expect(Math.round(vw - (acc.x + acc.width))).toBe(isMobile ? 16 : 8);
+    if (!isMobile) {
+      const trail = (await page.locator("[data-layout-trail]").boundingBox())!;
+      expect(Math.round(cx(acc))).toBe(Math.round(cx(trail)));
+      await bar.getByRole("button", { name: "Search the site" }).click();
+      const input = page.locator(".scaffold-appbar input[name='q']").first();
+      await expect(input).toBeVisible();
+      const box = (await input.boundingBox())!;
+      const title = (await bar.locator("h1").boundingBox())!;
+      expect(box.x).toBeGreaterThan(title.x + title.width);
+      expect(box.x + box.width).toBeLessThan(acc.x);
+      expect(Math.round((await account.boundingBox())!.x)).toBe(Math.round(acc.x));
+    }
+  });
+}
 
 // RULE 3 pre-push panel (2026-12-13, all three): the lead line was tested only on Contacts at
 // 1920px. On a phone it is the 16px margin (create, avatars); on /search/ a title with no leading
@@ -515,7 +544,8 @@ test.fixme("app bar: trailing icons on M3's 48dp pitch", async ({ page, isMobile
 test("one lead line: a phone's 16px margin, and /search/'s title, headings and rows", async ({ page, isMobile }) => {
   test.skip(isMobile, "sizes set here");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/contacts/");
+  // Settled before the next page (why: `header-audit.spec.ts`, the 8px test).
+  await page.goto("/contacts/", { waitUntil: "networkidle" });
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -524,6 +554,8 @@ test("one lead line: a phone's 16px margin, and /search/'s title, headings and r
         return { fab: x("[data-qds-list-pane] header [data-qds-fab]"), avatar: x("[data-qds-list-pane] [data-qds-list] .item-start") };
       }),
     )
+    // The create button on the phone's 16px margin, as the rows' avatars and the app bar's menu
+    // button (owner 2026-12-23).
     .toEqual({ fab: 16, avatar: 16 });
 
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -545,3 +577,74 @@ test("one lead line: a phone's 16px margin, and /search/'s title, headings and r
     )
     .toEqual({ title: 24, heading: 24, icon: 24, list: 0 });
 });
+
+// Owner 2026-12-15: "Pane GRID / GRID ROW PANE HEADER GRID 3 COL / GRID ROW PANE CONTENT". The header
+// has no padding or margin of its own; Back or Create is in column 1, the title in column 2, the
+// menus in column 3; the content is the row under it.
+for (const path of ["/messages/", "/messages/sean-perez/", "/contacts/sean-perez/", "/contacts/", "/search/"]) {
+  test(`pane grid: header row of three columns, content row under it: ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const headers = await page.evaluate(() =>
+      [...document.querySelectorAll(".layout-pane-rulers > header")]
+        .filter((h) => h.getBoundingClientRect().width > 0)
+        .map((h) => {
+          const pane = h.parentElement!;
+          const r = h.getBoundingClientRect();
+          const style = getComputedStyle(h);
+          const cols = style.gridTemplateColumns
+            .replace(/\[[^\]]*\]/g, " ")
+            .trim()
+            .split(/\s+/)
+            .map(parseFloat);
+          const shown = (sel: string) =>
+            [...h.querySelectorAll(sel)]
+              .map((e) => e.getBoundingClientRect())
+              .filter((b) => b.width > 1);
+          const backs = shown("[data-pane-header-back]");
+          const fabs = shown(":scope > [data-qds-fab]");
+          const margin = parseFloat(getComputedStyle(h).getPropertyValue("--layout-margin"));
+          const avatars = shown("[data-qds-avatar]");
+          const body = [...pane.children].filter((c) => c !== h && c.getBoundingClientRect().height > 0);
+          return {
+            columns: cols.length,
+            // Edge to edge (owner 2026-12-15: "why cant the header span the whole pane").
+            spansPane: Math.abs(pane.scrollWidth - r.width) < 1,
+            padding: `${style.paddingInlineStart} ${style.paddingInlineEnd}`,
+            // Rounded: WebKit can lay a header out at 64.0000076px.
+            height: Math.round(r.height),
+            // Back and Create: on the pane's margin at every width, inside column 1 (owner
+            // 2026-12-23: "it needs to match the drawer"; "line up" on small screens).
+            lead: [...backs, ...fabs].every(
+              (b) => Math.abs(b.left - r.left - margin) <= 1 && b.right <= r.left + cols[0] + 1,
+            ),
+            // An avatar: in column 2, with the title (owner 2026-12-15).
+            avatar: avatars.every((b) => b.left >= r.left + cols[0] - 1 && b.right <= r.right - cols[2] + 1),
+            // Menus: inside column 3.
+            menus: shown(":scope > :last-child > *").every(
+              (b) => b.left >= r.right - cols[2] - 1 && b.right <= r.right + 1,
+            ),
+            contentUnder: body.every((c) => c.getBoundingClientRect().top >= r.bottom - 1),
+          };
+        }),
+    );
+    expect(headers.length).toBeGreaterThan(0);
+    for (const h of headers) {
+      expect(h).toEqual({
+        columns: 3,
+        spansPane: true,
+        padding: "0px 0px",
+        height: 64,
+        lead: true,
+        avatar: true,
+        menus: true,
+        contentUnder: true,
+      });
+    }
+    for (const pane of ["list", "detail"]) {
+      const el = page.locator(`[data-qds-${pane}-pane]`);
+      if (await el.count()) {
+        expect(await el.evaluate((e) => e.tagName)).toBe("SECTION");
+      }
+    }
+  });
+}

@@ -23,10 +23,11 @@ async function expectOpen(strip: Locator) {
     .toBe(true);
 }
 
-async function createContact(page: Page, name: string) {
+async function createContact(page: Page, name: string, company?: string) {
   await page.goto("/contacts/new/");
   const editor = page.locator("dialog[open]");
   await editor.getByRole("textbox", { name: /^name/i }).fill(name);
+  if (company) await editor.getByRole("textbox", { name: "Company" }).fill(company);
   await editor.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
 }
@@ -110,7 +111,8 @@ test("row actions: own column, no box of their own, text ends before them", asyn
 }) => {
   test.skip(isMobile, "pointer only: no hover on touch, hidden below 600px");
   const name = `Row Column ${"Long ".repeat(30)}${Date.now()}`;
-  await createContact(page, name);
+  // A company: the row's supporting line, long enough to need its ellipsis (the 72px check below).
+  await createContact(page, name, "A company name that is long ".repeat(4).trim());
   await page.goto("/contacts/");
   const row = page.locator("li[data-contact-id^='local/']", { hasText: "Row Column" });
   // Not hovered: the actions take no width, the row's text uses the whole row (owner: the

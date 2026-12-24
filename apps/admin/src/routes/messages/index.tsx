@@ -72,8 +72,7 @@ export default component$(() => {
     <Layout.Pane role="primary">
       {/* No "All posts" button: Posts is the admin rail's first destination. */}
       <Layout.PaneHeader title="Messages" />
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid content-start gap-2">
+      <Layout.PaneContent gap="sm">
         {/* Contact accounts (2026-11-25): a message is "Unverified" until its sender confirms the
           address (link or code). Filter chips (M3: filter chips narrow content); one at a time. */}
         <ChipGroup label="Show">
@@ -153,7 +152,7 @@ export default component$(() => {
             ))}
           </List.Root>
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

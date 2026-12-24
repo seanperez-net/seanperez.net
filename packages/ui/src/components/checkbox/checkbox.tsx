@@ -153,9 +153,9 @@ export const checkboxVariants = tv({
       // Unchecking: 90ms, accelerating; checking: 180ms, decelerating.
       "transition-[stroke-dashoffset]",
       "duration-90",
-      "ease-[cubic-bezier(0.4,0,1,1)]",
+      "ease-legacy-accelerate",
       "peer-checked:duration-180",
-      "peer-checked:ease-[cubic-bezier(0,0,0.2,1)]",
+      "peer-checked:ease-legacy-decelerate",
       "motion-reduce:transition-none",
     ],
     // `relative`: painted above the ring where it reaches into the gap (e-store's).

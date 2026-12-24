@@ -41,8 +41,9 @@ export const toggleGroupVariants = tv({
       "select-none",
       "outline-none",
       "transition-colors",
-      "duration-200",
+      "duration-short-4",
       "ease-standard",
+      "motion-reduce:transition-none",
       // Shared borders collapse; only the two ends are rounded.
       // Logical (L10, 2026-11-25): the overlap and the pill ends follow the reading direction.
       "-ms-px",

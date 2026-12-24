@@ -85,7 +85,7 @@ export const menuItemVariants = tv({
   base: [
     "text-body-large text-on-surface",
     "hover:bg-on-surface/8 focus-visible:bg-on-surface/12 active:bg-on-surface/12",
-    "relative flex w-full cursor-pointer items-center gap-3 px-3 transition-colors duration-short-4 ease-standard select-none",
+    "relative flex w-full cursor-pointer items-center gap-3 px-3 transition-colors duration-short-4 ease-standard motion-reduce:transition-none select-none",
     // M3 menu items draw the focus ring INWARD (material-web md-menu-item, `inward` md-focus-ring).
     "focus-ring-inward",
     "aria-disabled:pointer-events-none aria-disabled:opacity-38",

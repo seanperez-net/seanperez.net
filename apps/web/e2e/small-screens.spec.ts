@@ -199,6 +199,8 @@ test("side panel: beside the page from 600px; rotating or navigating below 600px
   await page.goto("/contacts/");
   const scaffold = page.locator(".layout-scaffold");
   const opener = page.locator("[data-layout-trail]").getByRole("button", { name: "Contact me" });
+  // Resumed first: below 840px a server-rendered open panel starts collapsed (`Layout.Root`).
+  await expect(scaffold).toHaveAttribute("data-resumed", "");
   if ((await scaffold.getAttribute("data-support")) !== "expanded") await opener.click();
   const pane = page.locator("#layout-support");
   const mainPane = page.locator("main");

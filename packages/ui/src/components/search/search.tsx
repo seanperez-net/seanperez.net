@@ -543,6 +543,14 @@ export type SearchBarProps = Omit<PropsOf<"div">, "children"> & {
   /** The clear button (docked, focused, with text). */
   clearIcon?: IconName;
   clearLabel?: string;
+  /**
+   * Docked: the bar is closed by its own X, at its end, inside the box (an app bar's search mode;
+   * owner 2026-12-23: "put the x in the box"). With text the X clears it; empty, it calls this
+   * (Escape's two steps). NEW, not in e-store.
+   */
+  onClose$?: QRL<() => void>;
+  /** That X's name while the bar is empty. Default "Close search". */
+  closeLabel?: string;
   /** `default` 56dp, min 360px; `compact` 48dp, for a top app bar. */
   size?: "default" | "compact";
   /** The docked input's `name` (the query parameter in a GET form). Default "q". */
@@ -561,6 +569,8 @@ const Bar = component$<SearchBarProps>(
     backLabel = "Close search",
     clearIcon = "close",
     clearLabel = "Clear search",
+    onClose$,
+    closeLabel = "Close search",
     size = "default",
     name = "q",
     inputId,
@@ -684,12 +694,22 @@ const Bar = component$<SearchBarProps>(
           onKeyDown$={[preventSearchKeys, keyNav$]}
           class={searchViewVariants().input()}
         />
-        {ctx.open.value && ctx.query.value && (
+        {onClose$ ? (
+          // ONE X, always there: clears the text, else closes the bar.
           <IconButton
             icon={clearIcon}
-            label={clearLabel}
-            onClick$={handleClear$}
+            label={ctx.query.value ? clearLabel : closeLabel}
+            onClick$={() => (ctx.query.value ? handleClear$() : onClose$())}
           />
+        ) : (
+          ctx.open.value &&
+          ctx.query.value && (
+            <IconButton
+              icon={clearIcon}
+              label={clearLabel}
+              onClick$={handleClear$}
+            />
+          )
         )}
       </div>
     );

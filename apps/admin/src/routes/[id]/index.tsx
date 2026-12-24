@@ -120,11 +120,11 @@ export default component$(() => {
       : (post.value?.[name] ?? "");
   return (
     <Layout.Pane role="primary">
-      <Layout.PaneHeader title={post.value ? "Edit post" : "New post"}>
-        <Button type="link" href="/" look="text" label="All posts" />
-      </Layout.PaneHeader>
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid max-w-3xl content-start gap-6">
+      <Layout.PaneHeader title={post.value ? "Edit post" : "New post"}
+
+        actions={[{ id: "all", look: "text", label: "All posts", href: "/" }]}
+      />
+      <Layout.PaneContent width="text" gap="lg">
         <p class="text-body-medium text-on-surface-variant">
           {!post.value
             ? "Not saved yet."
@@ -244,7 +244,7 @@ export default component$(() => {
             </Modal.Content>
           </Modal.Root>
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

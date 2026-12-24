@@ -17,6 +17,7 @@ import type { QRL } from "@qwik.dev/core";
 import { tv } from "tailwind-variants/lite";
 import {
   STAYS_ON_TOP_ATTR,
+  closeAnimated,
   openPopover,
   stayOnTop,
 } from "../../utils/top-layer";
@@ -111,7 +112,13 @@ export const snackbarVariants = tv({
       "open:duration-medium-2",
       "open:ease-standard-decelerate",
       "starting:open:opacity-0",
-      "starting:open:translate-y-2",
+      "starting:open:[translate:0_0.5rem]",
+      // The exit while still open (`closeAnimated`): Safari and Firefox cannot transition
+      // `overlay`, so a bare `hidePopover()` removed it at once (audit 2026-12-23, L26).
+      "open:data-closing:opacity-0",
+      "open:data-closing:[translate:0_0.5rem]",
+      "open:data-closing:duration-short-3",
+      "open:data-closing:ease-standard-accelerate",
       "motion-reduce:translate-y-0",
     ],
     // M3: inverse-surface, 4dp corners, level 3; 16dp before the text, 8dp after the controls.
@@ -297,7 +304,8 @@ const Root = component$<SnackbarRootProps>(
       const el = containerRef.value;
       if (!el?.isConnected) return;
       if (!current || leaving) {
-        if (el.matches(":popover-open")) el.hidePopover();
+        if (el.matches(":popover-open"))
+          void closeAnimated(el, () => el.hidePopover());
         announce.value = "";
         return;
       }

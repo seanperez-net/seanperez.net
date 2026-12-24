@@ -47,8 +47,7 @@ export default component$(() => {
   return (
     <Layout.Pane role="primary">
       <Layout.PaneHeader title="Profile" />
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid max-w-3xl content-start gap-4">
+      <Layout.PaneContent width="text">
         {/* Save's and Reset's snackbars (with Undo) are the site's ONE `Snackbar.Root`
           (root layout). */}
         <ProfileHeader profile={profile.value} seed={GUEST_ACCOUNT.id}>
@@ -63,7 +62,7 @@ export default component$(() => {
         {DEMO && <YourApps />}
         {/* The contact account in this browser, if any, with "Delete my account". */}
         <ProfileAccount />
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

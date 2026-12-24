@@ -311,6 +311,8 @@ const ToolbarItem = component$<ToolbarItemProps>((props) => {
       {...rest}
       type={type}
       aria-label={label}
+      // The plain tooltip, as every icon-only button (`IconButton`).
+      data-tooltip=""
       aria-pressed={toggle ? selected.value : undefined}
       class={[
         toolbarVariants({

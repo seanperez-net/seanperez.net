@@ -8,6 +8,7 @@ import {
   useContextProvider,
   useId,
   useOnDocument,
+  sync$,
   useSignal,
   useTask$,
 } from "@qwik.dev/core";
@@ -29,11 +30,22 @@ import { RippleProvider } from "../ripple/ripple";
 import { Separator } from "../separator";
 import { ThemeToggle } from "../theme-toggle";
 import { TooltipProvider } from "../tooltip/tooltip-provider";
-import { TopAppBar } from "../top-app-bar";
-import type { TopAppBarProps } from "../top-app-bar";
+import {
+  AppBarActionButton,
+  TopAppBar,
+  topAppBarVariants,
+} from "../top-app-bar";
+import type { AppBarAction, TopAppBarProps } from "../top-app-bar";
 import { rovingKeys } from "../../utils/roving-focus";
 import { revealFocusedField } from "../../utils/keyboard-reveal";
-import { openPopover } from "../../utils/top-layer";
+import { closeAnimated, openPopover } from "../../utils/top-layer";
+import {
+  cycleDetent,
+  detentIndex,
+  detentIndexForKey,
+  type SheetDetent,
+} from "../sheet/sheet-detents";
+import { attachSheetDrag } from "../sheet/sheet-drag";
 import { useThemeProvider } from "../../theme/theme-context";
 import type { ThemeProps } from "../../theme/theme-context";
 import { layoutContextId } from "./layout-context";
@@ -60,10 +72,17 @@ import type {
  *   SupportingPane   <aside>  the second pane, beside the primary one.
  *   CompanionRail    <nav>    the trailing rail. Its buttons open and close the SupportingPane.
  *
- * The AppBar runs above the panes, from the rail's end to the far edge; the Footer sits in the
- * bottom margin. Grid placement comes from the `scaffold-*` utilities, the inner grids from the
+ * The AppBar runs above the panes, from the rail's end to the far edge. Grid placement comes from the `scaffold-*` utilities, the inner grids from the
  * `layout-*-rulers` utilities; the classes here add only surface, shape and type.
  */
+/** The app's own create FAB rests at level 0 (hover 1): its drawer or header does not float. */
+const FLAT_FAB = [
+  "**:data-qds-fab:shadow-none",
+  "**:data-qds-fab:hover:shadow-1",
+  "**:data-qds-fab:focus-visible:shadow-none",
+  "**:data-qds-fab:active:shadow-none",
+];
+
 export const layoutVariants = tv({
   slots: {
     root: [
@@ -92,7 +111,11 @@ export const layoutVariants = tv({
       "focus:translate-y-0",
     ],
     // `TopAppBar` and `NavigationRail` bring their own styles; these only place them.
-    appBar: ["scaffold-appbar", "z-(--z-scaffold-app-bar)"],
+    appBar: [
+      "scaffold-appbar",
+      "layout-appbar-rulers",
+      "z-(--z-scaffold-app-bar)",
+    ],
     // Below 600px only, where there is no rail: the menu button and the theme switch.
     appBarMenu: ["sm:hidden"],
     appBarTheme: ["sm:hidden"],
@@ -113,10 +136,7 @@ export const layoutVariants = tv({
       "items-center",
       "justify-center",
       "py-3",
-      "**:data-qds-fab:shadow-none",
-      "**:data-qds-fab:hover:shadow-1",
-      "**:data-qds-fab:focus-visible:shadow-none",
-      "**:data-qds-fab:active:shadow-none",
+      ...FLAT_FAB,
     ],
 
     // e-store's floating drawer (`Layout.Drawer`, `drawerType="floating"`): the sub-navigation of
@@ -136,22 +156,17 @@ export const layoutVariants = tv({
       "overflow-visible",
       "text-on-surface",
       // Docked, from 600px: a grid item in the nav track.
-      // The `<aside>` keeps `popover="manual"` docked too (only its classes change): an author
-      // `display` beats the browser's closed-popover `display: none`, and these undo the popover
-      // box (fixed, inset 0, fit-content size).
       "sm:data-[docked=true]:flex",
       "data-[docked=true]:static",
       "data-[docked=true]:size-auto",
       "data-[docked=true]:min-h-0",
-      // e-store's and the reference app's `me-1`: 4px before the primary pane.
-      "data-[docked=true]:me-1",
       "data-[docked=true]:min-w-0",
       // Slide, not reflow (`layout.css` "Slide, not reflow", NEW 2026-11-24): the track clips a
-      // card of the final width (the track less the 4px `me-1`), riding on the track's moving END
+      // card of the final width, riding on the track's moving END
       // edge, so the rows slide out from behind the rail instead of re-wrapping at each width.
-      "data-[docked=true]:layout-slide",
+      "data-[docked=true]:overflow-clip",
       "data-[docked=true]:justify-end",
-      "data-[docked=true]:[--layout-slide-size:calc(var(--layout-drawer-panel-width)-var(--spacing))]",
+      "data-[docked=true]:[--layout-slide-size:var(--layout-drawer-panel-width)]",
       // Floating, from 600px: shown while open (a bare `flex` would show the closed popover).
       "sm:data-[docked=false]:open:flex",
       "data-[docked=false]:fixed",
@@ -166,11 +181,10 @@ export const layoutVariants = tv({
     drawerCard: [
       "relative",
       "z-10",
-      "flex",
+      "grid grid-cols-[var(--layout-margin)_minmax(0,1fr)_var(--layout-margin)] grid-rows-[auto_minmax(0,1fr)]",
       "min-h-0",
       "w-full",
       "flex-1",
-      "flex-col",
       "overflow-hidden",
       "group-data-[docked=true]/drawer:layout-slide-content",
       // Floating only: the card, with the pane's corners (`--layout-pane-radius`, `layout.css`).
@@ -194,7 +208,7 @@ export const layoutVariants = tv({
     // The floating / docked card's list: 12dp from the card's top edge, as from its sides.
     // Under its fixed header (2026-11-25): no top inset (the 64dp header is the top inset, as a
     // pane's header is), and the scrollbar track starts AT the header's edge, as a pane's does
-    // (`.scrollbar-pane:has(> .pane-header-bleed)` gives a pane the header's height; here the
+    // (`.scrollbar-pane:has(> header)` gives a pane the header's height; here the
     // header is outside the scroller, so the start margin is 0). The end keeps the 20dp margin
     // off the card's rounded corner.
     drawerCardBody: ["[--scrollbar-track-margin-start:0px]"],
@@ -292,35 +306,60 @@ export const layoutVariants = tv({
     // e-store's `DrawerPanel` header (`pane-header-flex`, title-small, `shrink-0`) above its
     // scrolling `<nav>`; e-store's divider under it is left out (our pane header has none).
     drawerHeader: [
-      "layout-drawer-header-rulers",
+      "col-2 row-1",
+      "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center",
+      "h-(--layout-pane-header)",
       // The create FAB at its own width in the leading area (M3 extended FABs are 56 tall).
-      "*:data-qds-fab:col-[leading]",
-      // Navigation's own FAB rests at level 0, as the rail's (`railFab`): the card is the
-      // floating surface (level 2), its FAB does not float above it again.
-      "**:data-qds-fab:shadow-none",
-      "**:data-qds-fab:hover:shadow-1",
-      "**:data-qds-fab:focus-visible:shadow-none",
-      "**:data-qds-fab:active:shadow-none",
+      "*:data-qds-fab:col-1 *:data-qds-fab:row-1",
+      ...FLAT_FAB,
       "text-title-small",
       "text-on-surface-variant",
     ],
-    drawerHeaderTitle: ["col-[title]", "min-w-0", "truncate"],
+    drawerHeaderTitle: ["col-2 row-1", "min-w-0", "truncate"],
     // The modal navigation drawer (below 600px only): a `Modal` on the start edge. Its bar's
     // inset puts the close button exactly where the app bar's menu button that opened it is.
     drawerModal: [
       "[--modal-sheet-width:min(var(--layout-drawer-width),85vw)]",
       "[--modal-bar-inset:var(--layout-margin)]",
     ],
+    // The same card grid as the docked drawer's, under the modal's bar.
+    drawerModalCard: ["grid grid-cols-[var(--layout-margin)_minmax(0,1fr)_var(--layout-margin)] grid-rows-[auto_minmax(0,1fr)]", "min-h-0", "flex-1"],
     // Under the modal's fixed header row (`Modal.CloseTitleAction`, 64dp): the scrollbar track
     // starts at that row's edge, as the card's and a pane's do (2026-11-25).
     drawerModalBody: ["[--scrollbar-track-margin-start:0px]"],
+    // The compact modal drawer's panes (e-store `nav-drawer.tsx` "M3 two-pane pattern", all panes
+    // pre-rendered; first built 2026-12-11, stashed with that day's patches, ported again
+    // 2026-12-23, owner: "it was supposed to have the back buttons ... why is it all one thing
+    // again"): stacked in ONE grid cell, each its own scroller; the shown one is `data-shown`
+    // (rule U11), the others `inert`; a fade on M3's short-4 duration, none with reduced motion.
+    // In the card's place for its body (`drawerBody`'s `col-span-full row-2`), one cell.
+    drawerPanes: [
+      "col-span-full row-2",
+      "grid",
+      "min-h-0",
+      "grid-cols-[minmax(0,1fr)]",
+      "grid-rows-[minmax(0,1fr)]",
+    ],
+    drawerPane: [
+      // Over `drawerBody`'s own placement (`col-span-full row-2`): every pane in the one cell.
+      "[grid-area:1/1]!",
+      "opacity-0",
+      "pointer-events-none",
+      "transition-opacity",
+      "duration-short-4",
+      "ease-standard",
+      "motion-reduce:transition-none",
+      "data-shown:opacity-100",
+      "data-shown:pointer-events-auto",
+    ],
+    // A section row's label fills the row, so its forward arrow sits at the end.
+    drawerRowLabel: ["min-w-0", "flex-1", "truncate", "text-start"],
     // The compact drawer's footer (e-store's nav drawer row 3, centred, `px-3`), holding the
     // large light / dark switch with `themeToggle: "rail"`. At the drawer's END (`mt-auto`, the
     // free space above it) and as far from the bottom edge as the rail's footer is
     // (`--layout-margin`, the rail's `rail-margin` row), so it sits where the rail's switch does
     // (owner 2026-11-24).
     drawerFooter: [
-      "mt-auto",
       "flex",
       "shrink-0",
       "items-center",
@@ -339,6 +378,7 @@ export const layoutVariants = tv({
     // every row jump 8px when the bar comes or goes (MDN `scrollbar-gutter`; no effect with
     // overlay scrollbars, which take no room).
     drawerBody: [
+      "col-span-full row-2",
       "layout-drawer-rulers",
       "min-h-0",
       "overflow-y-auto",
@@ -387,10 +427,9 @@ export const layoutVariants = tv({
       // Square below 600px: nothing to clear there.
       "scrollbar-pane",
       "max-sm:[--scrollbar-track-margin:0px]",
-      // Below 600px the supporting pane fills this cell while open (`supportingPane`). Invisible,
-      // not `display: none`: the pane keeps its box, so its visible tasks still start (the map filling
-      // Devices, 2026-12-11) and its scroll position is kept (m3-hierarchy H3).
-      "support-sheet:in-data-[support=expanded]:invisible",
+      // Below 600px the supporting pane is a bottom sheet over this pane's lower part (owner
+      // 2026-12-23): the pane stays visible and usable above it (it was hidden while the pane
+      // was full screen, 2026-12-11 to 2026-12-23).
     ],
     // List-detail (NEW 2026-11-24): `Layout.ListDetail` is the container the two-pane switch
     // reads (43rem: the list's 360 + the 24 spacer + a 304 detail; the primary track at an 840px
@@ -436,57 +475,40 @@ export const layoutVariants = tv({
       "rounded-(--layout-pane-radius)",
       "@max-[43rem]/list-detail:group-data-[view=list]/ld:hidden",
     ],
-    paneHeader: ["pane-header-bleed", "bg-surface"],
-    // The header row is a grid of three areas, the app bar's line names (`layout-appbar-rulers`):
-    // leading (Back, an image, the collapsed create FAB) | title | trailing (the actions). It sits
-    // on the pane's content column, so its ends are the pane's margins (owner 2026-12-13: "the
-    // leading area is for the buttons, the middle one for the title; if there is no button you
-    // put it on the title"; RULE 3 audit, all three agents). An empty leading area is 0 wide, so
-    // the title starts on the margin line. Gaps are the items' own end / start margin, so a part
-    // the page hides (Back in two-pane mode, a leading image by container query) leaves none.
-    paneHeaderRow: [
-      "grid",
-      "grid-cols-[[leading-start]_auto_[leading-end_title-start]_minmax(0,1fr)_[title-end_trailing-start]_auto_[trailing-end]]",
-      "min-w-0",
-      "items-center",
-      // A create FAB among the actions (the drawer's, collapsed) rests at level 0, as the rail's
-      // and the drawer header's (`railFab`, `drawerHeader`): the pane header does not float.
-      "**:data-qds-fab:shadow-none",
-      "**:data-qds-fab:hover:shadow-1",
-      "**:data-qds-fab:focus-visible:shadow-none",
-      "**:data-qds-fab:active:shadow-none",
+    // A pane's header: row 1, the WHOLE width of the pane (owner 2026-12-15), no margin and no
+    // padding. Three columns: button | title | menus. Column 1 is as
+    // wide as the header is tall with the button centred in it, so the space beside the button is
+    // the space above it (owner 2026-12-15); with no button it is the pane's margin.
+    paneHeader: [
+      "grid grid-cols-[var(--layout-margin)_minmax(0,1fr)_auto] items-center",
+      "h-(--layout-pane-header)",
+      // Column 1's button (Back, Close: 40dp; Create: 56dp) starts on the pane's MARGIN at every
+      // width, where the app bar's menu button and the drawer's Create stand (owner 2026-12-23:
+      // "it needs to match the drawer"; "why don't the buttons on small screens line up"):
+      // column 1 is the margin and the button; the title is one gap after it.
+      "has-[>:is(a,button)]:grid-cols-[calc(var(--layout-margin)+2.5rem)_minmax(0,1fr)_auto]",
+      "has-[>[data-qds-fab]]:grid-cols-[calc(var(--layout-margin)+3.5rem)_minmax(0,1fr)_auto]",
+      "[&>:is(a,button)]:justify-self-end",
+      "has-[>:is(a,button)]:gap-x-(--layout-header-gap)",
+      "col-[inset-start/inset-end] row-1 sticky top-0 z-(--z-pane-sticky)",
+      "bg-surface",
+      ...FLAT_FAB,
       // On paper the title stays, its controls (Back, actions) go (2026-11-25).
-      "print:[&_:is(button,a)]:hidden",
+      "print:[&_:is(button,a)]:hidden print:grid-cols-[var(--layout-margin)_minmax(0,1fr)_auto]!",
     ],
-    // The title truncates with an ellipsis but keeps a readable minimum (6rem, about seven
-    // characters of title-large): actions that do not fit are the host's to move into an overflow
-    // menu (M3 app bars), never the title's to absorb down to one letter (2026-11-25, owner).
-    paneTitle: [
-      "col-[title]",
-      "min-w-24",
-      "truncate",
-      "text-title-large",
-      "text-on-surface",
-      // `Layout.PaneHeader hideTitle`: named for screen readers only.
-      "data-hide-title:sr-only",
-      "data-hide-title:min-w-0",
+    // The middle: the avatar, then title over subtitle (M3: still 64dp).
+    paneMiddle: ["col-2 row-1", "flex", "min-w-24", "items-center", "gap-2"],
+    // The menus, as the app bar's `trailing`. `before` / `after`: the same gap at both ends, so any
+    // button (icon or text) is one gap from its neighbour, from the title and from the pane's edge.
+    paneMenus: [
+      "col-3 row-1",
+      "flex items-center gap-(--layout-header-gap)",
+      "not-empty:before:content-[''] not-empty:after:content-['']",
+      // The last button ends on the pane's margin at every width, as column 1's starts on it
+      // (owner 2026-12-23: "put the end buttons on the margin too"; the phone too).
+      "not-empty:after:w-[calc(var(--layout-margin)-var(--layout-header-gap))]",
     ],
-    // The leading area: Back, then `Layout.PaneHeader leading` (an avatar or image, M3 app bar
-    // "image"; or the drawer's create FAB, collapsed). It starts on the margin line, as the list
-    // rows' leading element and the drawer header's create (owner 2026-12-13: one lead line).
-    paneLeading: ["col-[leading]", "flex", "items-center", "*:shrink-0", "*:me-2"],
-    // The trailing area: the actions (the default slot) and the full-screen button.
-    paneTrailing: ["col-[trailing]", "flex", "items-center", "*:shrink-0", "*:ms-2"],
-    // Title over subtitle (M3 small app bar with subtitle: still 64dp).
-    paneTitleBlock: [
-      "col-[title]",
-      "flex",
-      "min-w-24",
-      "flex-col",
-      "data-hide-title:sr-only",
-      "data-hide-title:min-w-0",
-    ],
-    paneTitleInBlock: ["truncate", "text-title-large", "text-on-surface"],
+    paneTitleBlock: ["flex", "min-w-0", "flex-col"],
     // M3 app bar subtitle: label-medium (12/16, 500, 0.5 tracking), on-surface-variant.
     paneSubtitle: ["truncate", "text-label-medium", "text-on-surface-variant"],
 
@@ -509,7 +531,7 @@ export const layoutVariants = tv({
       // (no `display` / `overlay` discrete transition, rule L26). Hidden, it is out of the
       // focus order and the accessibility tree.
       "relative",
-      "support-pane:layout-slide",
+      "support-pane:overflow-clip",
       "support-pane:[--layout-slide-size:var(--layout-support-expanded)]",
       // `--field-bg` (the floated label's patch) follows the fill. The `.bg-surface*` rules in
       // `tokens/utilities.css` match the plain class only, not `md:` / `max-md:` variants.
@@ -519,24 +541,35 @@ export const layoutVariants = tv({
       "support-pane:transition-[visibility]",
       "support-pane:duration-medium-2",
       "support-pane:motion-reduce:transition-none",
-      // Below 600px, full screen above the bottom bar (owner 2026-12-11: "full screen modal no
-      // rounded edges ... where the companion rail is at is where the animation is from"): from
-      // the app bar's row to the bar, square, sliding up from the bar. Laid out at every state,
-      // as from 600px, hidden by a delayed `visibility` after its slide down (rule L26).
+      // Below 600px, M3's STANDARD bottom sheet (owner 2026-12-23: "should those be bottom sheets
+      // ... that way you can still see behind it"; until then full screen, 2026-12-11): at the
+      // bottom of the page's row, above the bottom bar, the page usable above it; its height
+      // is the detent (`--sheet-height`, half or full of the row) or a drag (`--sheet-drag`,
+      // `components/sheet/sheet-drag.ts`). Surface, corners and level from `Sheet`. Slides up
+      // from the bar; hidden by a delayed `visibility` after its slide down (rule L26).
       "support-sheet:flex",
       "support-sheet:col-[frame-start/frame-end]",
-      "support-sheet:row-[bar-start/body-end]",
+      "support-sheet:row-[body-start/body-end]",
+      "support-sheet:self-end",
+      "support-sheet:h-(--sheet-drag,var(--sheet-height))",
+      "support-sheet:max-h-full",
+      "support-sheet:rounded-t-xl",
+      "support-sheet:bg-surface-container-low",
+      "support-sheet:[--field-bg:var(--color-surface-container-low)]",
+      "support-sheet:shadow-1",
       "support-sheet:z-(--z-scaffold-app-bar)",
-      "support-sheet:transition-[translate,visibility]",
-      "support-sheet:duration-medium-2",
-      "support-sheet:ease-standard",
+      "support-sheet:transition-[translate,visibility,height]",
+      "support-sheet:duration-medium-4",
+      "support-sheet:ease-emphasized",
       "support-sheet:motion-reduce:transition-none",
+      "support-sheet:data-sheet-dragging:transition-none",
+      "support-sheet:data-sheet-dragging:select-none",
       "support-sheet:data-[expanded=false]:translate-y-full",
       "support-sheet:data-[expanded=false]:invisible",
     ],
     // The part that scrolls: the pane's header and its body, on the pane ruler grid.
     // FROM E-STORE (`panel` + `content`, aligned 2026-12-08, owner): the panel is the ruler grid
-    // and does NOT scroll: the header is its title row, `supportContent` its body row and the only
+    // and does NOT scroll: the header is its title row, `Layout.PaneContent` its body row and the only
     // scroller, so the scrollbar starts under the header (no sticky header, no track margin).
     // The body row is the panel's height (e-store's `scroll="content"`, which its contacts uses).
     supportPanel: [
@@ -544,35 +577,26 @@ export const layoutVariants = tv({
       "min-h-0",
       "flex-1",
       "overflow-hidden",
-      "[--layout-pane-rulers-body:minmax(0,1fr)]",
-      "pb-0!",
       // From 600px the panel is the pane's surface, of its final width (see `supportingPane`).
       "support-pane:layout-slide-content",
       "support-pane:rounded-(--layout-pane-radius)",
       "bg-surface",
+      // Below 600px the bottom sheet's surface (`supportingPane`), its title row included.
+      "support-sheet:bg-transparent",
+      "support-sheet:[&>header]:bg-transparent",
+      // A vertical swipe on the title row drags the sheet (as `Sheet`'s header); sideways pans.
+      "support-sheet:[&>header]:touch-pan-x",
     ],
-    // The body row: inset to inset on the panel's columns (subgrid), each child on the content
-    // column; the bottom inset inside the scroller, so the last row scrolls clear of the edge.
-    supportContent: [
-      // `!`: the ruler grid's `> :not(.pane-header-bleed)` rule (0,2,0) puts every other child on
-      // the content column; the body row runs inset to inset, as the header does.
-      "col-[inset-start/inset-end]!",
-      "grid",
-      // The ruler grid's own columns, inherited, not `subgrid`: WebKit drops a subgrid's tracks
-      // once it scrolls (the panel's body ran flush to its edges whenever its content overflowed,
-      // measured 2026-12-12 at 1280 x 746). It spans inset to inset, so the tracks are the same.
-      "[grid-template-columns:inherit]",
-      "content-start",
-      "min-h-0",
-      "min-w-0",
-      "overflow-y-auto",
-      "overscroll-contain",
-      "scrollbar-pane",
-      "pb-[max(var(--layout-margin),var(--layout-pane-safe-bottom,0px))]",
-      "*:col-[pane-start/pane-end]",
-      "*:min-w-0",
+    // Below 600px the bottom sheet's drag handle (`Sheet`'s: a 32x4 indicator in a 48dp target,
+    // the whole top edge a grip); hidden from 600px, where the pane sits beside the page.
+    supportHandle: [
+      "hidden",
+      "support-sheet:flex",
+      "h-12 w-full shrink-0 cursor-grab touch-none items-center justify-center",
+      "rounded-t-xl border-0 bg-transparent p-0 active:cursor-grabbing",
+      "focus-ring-inward",
     ],
-
+    supportGrabber: "pointer-events-none h-1 w-8 rounded-full bg-on-surface-variant/40",
     companionRail: [
       "scaffold-trail",
       "grid",
@@ -632,7 +656,7 @@ export const layoutVariants = tv({
       "cursor-pointer",
       "outline-none",
       "transition-transform",
-      "duration-300",
+      "duration-medium-2",
       "ease-standard",
       "motion-reduce:transition-none",
     ],
@@ -664,7 +688,7 @@ export const layoutVariants = tv({
       "w-10",
       "rounded-full",
       "transition-[width,border-radius,background-color,box-shadow]",
-      "duration-300",
+      "duration-medium-2",
       "ease-standard",
       "motion-reduce:transition-none",
       "group-focus-visible/side:outline-2",
@@ -687,7 +711,7 @@ export const layoutVariants = tv({
       "justify-center",
       "text-on-surface-variant",
       "transition-transform",
-      "duration-300",
+      "duration-medium-2",
       "ease-standard",
       "motion-reduce:transition-none",
       // Hidden: the same tab at every width, its chevron pointing into the page (owner
@@ -758,15 +782,6 @@ export const layoutVariants = tv({
       "group-aria-selected/companion:block",
     ],
 
-    footer: [
-      "scaffold-footer",
-      "layout-footer-rulers",
-      "text-center",
-      "text-body-medium",
-      // `on-surface-variant`: M3's low-emphasis TEXT role. `outline` is a border role and failed
-      // Lighthouse color contrast here (3.84:1 against the 4.5:1 needed).
-      "text-on-surface-variant",
-    ],
   },
   variants: {
     /**
@@ -823,6 +838,8 @@ export const layoutVariants = tv({
 
 /** Material 3 compact window size: no rails; the app bar's menu button and the modal drawer. */
 const COMPACT_QUERY = "(width < 600px)";
+/** Room for the supporting pane beside the primary one on load (M3's expanded class). */
+const SIDE_BY_SIDE_QUERY = "(width >= 840px)";
 
 /**
  * The compact modal drawer's destinations: `drawerItems`, or the rail's when there are none
@@ -832,6 +849,9 @@ const compactList = (config: LayoutConfig): LayoutDrawerItem[] =>
   config.drawerItems?.length ? config.drawerItems : (config.railItems ?? []);
 
 const hasChildren = (item: LayoutDrawerItem) => !!item.items?.length;
+
+/** A section's key in the compact modal drawer (its pane): its `href`, else its label. */
+const sectionKey = (item: LayoutDrawerItem) => item.href ?? item.label ?? "";
 
 /** `href` is the page, or (not for "/") a page under it. */
 const isWithin = (active: string, href: string) =>
@@ -876,6 +896,8 @@ export type LayoutRootProps = PropsOf<"div"> &
     "bind:drawerDocked"?: Signal<boolean>;
     /** Whether the supporting pane is shown. Starts closed. */
     "bind:supportExpanded"?: Signal<boolean>;
+    /** The app bar's search mode (e-store's `bind:searchOpen`). Starts closed. */
+    "bind:searchOpen"?: Signal<boolean>;
     /** Which companion (a `Layout.CompanionRail` app id) the supporting pane shows. */
     "bind:activeCompanion"?: Signal<string | null>;
     /** Whether the companion rail shows (its bottom button hides and shows it). Starts true. */
@@ -899,6 +921,7 @@ const LayoutRoot = component$<LayoutRootProps>(
     "bind:drawerOpen": givenDrawerOpen,
     "bind:drawerDocked": givenDrawerDocked,
     "bind:supportExpanded": givenSupportExpanded,
+    "bind:searchOpen": givenSearchOpen,
     "bind:activeCompanion": givenActiveCompanion,
     "bind:trailShown": givenTrailShown,
     trailId = "layout-trail",
@@ -1025,12 +1048,19 @@ const LayoutRoot = component$<LayoutRootProps>(
     useTask$(({ track }) => {
       if (track(() => supportExpanded.value)) navOverride.value = false;
     });
-    // Below 600px an open supporting pane fills the primary pane's cell: start collapsed there,
-    // so the page shows on load (a pane left expanded is server-rendered).
+    // A pane left expanded is server-rendered. Below 840px it starts collapsed: below 600px it
+    // would fill the primary pane's cell, and from 600 to 839px the primary pane would drop under
+    // its minimum and scroll sideways (audit 2026-12-23: 212px at 700px). M3 shows a supporting
+    // pane beside the primary one from the expanded class (840dp). Until the page resumes
+    // (`data-resumed`) the CSS treats it as collapsed there, so it never flashes in; once
+    // resumed it opens from 600px when asked.
+    const resumed = useSignal(false);
     useOnDocument(
       "qinit",
       $(() => {
-        if (matchMedia(COMPACT_QUERY).matches) supportExpanded.value = false;
+        if (matchMedia(SIDE_BY_SIDE_QUERY).matches === false)
+          supportExpanded.value = false;
+        resumed.value = true;
       }),
     );
     const activeCompanion = useBoundSignal<string | null>(
@@ -1038,7 +1068,9 @@ const LayoutRoot = component$<LayoutRootProps>(
       null,
     );
     const trailShown = useBoundSignal(givenTrailShown, true);
+    const searchOpen = useBoundSignal(givenSearchOpen, false);
     useContextProvider(layoutContextId, {
+      searchOpen,
       trailId,
       trailShown,
       mainId,
@@ -1085,6 +1117,7 @@ const LayoutRoot = component$<LayoutRootProps>(
           }
           data-layout-mode={layoutMode}
           data-support={supportExpanded.value ? "expanded" : "collapsed"}
+          data-resumed={resumed.value ? "" : undefined}
           data-trail={trailShown.value ? undefined : "hidden"}
           // The compact modal drawer left open while the window grows past 600px would keep the page
           // inert behind a rail that is now on show.
@@ -1099,7 +1132,28 @@ const LayoutRoot = component$<LayoutRootProps>(
             }
           }}
         >
-          <a href={`#${mainId}`} class={styles.skipLink()}>
+          <a
+            href={`#${mainId}`}
+            class={styles.skipLink()}
+            // Focus goes to what scrolls (`Layout.PaneContent`, else the pane), so the keyboard
+            // scrolls the page; Safari leaves it on the link. Focusable only meanwhile: Safari
+            // gives a clicked button's focus to the nearest focusable ancestor.
+            onClick$={() => {
+              const main = document.getElementById(mainId);
+              const body = Array.from(
+                main?.querySelectorAll<HTMLElement>("[data-qds-pane-content]") ??
+                  [],
+              ).find((el) => el.offsetParent);
+              if (!body) return main?.focus();
+              body.tabIndex = -1;
+              body.focus({ preventScroll: true });
+              body.addEventListener(
+                "blur",
+                () => body.removeAttribute("tabindex"),
+                { once: true },
+              );
+            }}
+          >
             Skip to main content
           </a>
           <Slot />
@@ -1122,6 +1176,39 @@ const LayoutRoot = component$<LayoutRootProps>(
 /* ------------------------------------------------------------------ */
 /*  Menu button                                                        */
 /* ------------------------------------------------------------------ */
+
+type CreateAction = {
+  label: string;
+  icon: IconName;
+  href?: string;
+  onClick$?: QRL<() => unknown>;
+};
+
+/** The app's ONE create button: extended in the drawer, `collapsed` in a pane header. */
+const CreateButton = component$<{
+  create?: CreateAction;
+  collapsed?: boolean;
+  onClick$?: QRL<() => unknown>;
+}>(({ create, collapsed, onClick$ }) =>
+  create?.href ? (
+    <FAB
+      type="link"
+      href={create?.href ?? ""}
+      icon={create?.icon}
+      label={collapsed ? undefined : (create?.label ?? "")}
+      aria-label={collapsed ? create?.label : undefined}
+      data-tooltip={collapsed ? create?.label : undefined}
+    />
+  ) : (
+    <FAB
+      icon={create?.icon}
+      label={collapsed ? undefined : (create?.label ?? "")}
+      aria-label={collapsed ? create?.label : undefined}
+      data-tooltip={collapsed ? create?.label : undefined}
+      onClick$={() => (onClick$ ? onClick$() : create?.onClick$?.())}
+    />
+  ),
+);
 
 export type LayoutMenuButtonProps = Omit<
   PropsOf<"button">,
@@ -1191,8 +1278,10 @@ export type LayoutAppBarProps = Omit<TopAppBarProps, "title"> & {
 
 /**
  * The top app bar in the scaffold: a `TopAppBar` above the panes, from the rail's end to the
- * far edge. Below 600px it holds the menu button and, with `Layout.Root themeToggle`, the theme
- * switch (the rail's controls, which is hidden there). The default slot takes trailing actions.
+ * far edge, everything through props (e-store's `Layout.AppBar` over `Navigation.AppBar`).
+ * Leading: `leading`, else the menu button (below 600px). Search mode adds no back arrow (owner
+ * 2026-12-23: the search action turns into its own Close, in place; e-store leads with one). Trailing: `actions`, the theme switch (`Layout.Root themeToggle`, below 600px),
+ * then `trailing` (the account menu).
  */
 const LayoutAppBar = component$<LayoutAppBarProps>(
   ({
@@ -1200,31 +1289,37 @@ const LayoutAppBar = component$<LayoutAppBarProps>(
     menuLabel = "Open menu",
     title,
     titleHref,
+    leading,
+    trailing,
     class: className,
     ...rest
   }) => {
     const layout = useContext(layoutContextId);
     const styles = layoutVariants();
+    const showMenu = menuButton ?? hasModalDrawer(layout.config.value);
     return (
-      <TopAppBar
-        {...rest}
-        title={title ?? layout.config.value.title ?? ""}
-        titleHref={titleHref ?? layout.config.value.titleHref}
-        class={[styles.appBar(), className]}
-      >
-        {(menuButton ?? hasModalDrawer(layout.config.value)) && (
-          <LayoutMenuButton
-            q:slot="leading"
-            label={menuLabel}
-            class={styles.appBarMenu()}
-          />
-        )}
-        <Slot name="pane" q:slot="pane" />
-        {layout.config.value.themeToggle === true && (
-          <ThemeToggle size="sm" class={styles.appBarTheme()} />
-        )}
-        <Slot />
-      </TopAppBar>
+      <div class={[styles.appBar(), className]}>
+        <TopAppBar
+          {...rest}
+          title={title ?? layout.config.value.title ?? ""}
+          titleHref={titleHref ?? layout.config.value.titleHref}
+          leading={
+            leading ? (
+              freshJsx(leading)
+            ) : showMenu ? (
+              <LayoutMenuButton label={menuLabel} class={styles.appBarMenu()} />
+            ) : undefined
+          }
+          trailing={
+            <>
+              {layout.config.value.themeToggle === true && (
+                <ThemeToggle size="sm" class={styles.appBarTheme()} />
+              )}
+              {freshJsx(trailing)}
+            </>
+          }
+        />
+      </div>
     );
   },
 );
@@ -1628,6 +1723,14 @@ export type LayoutDrawerProps = Omit<PropsOf<"aside">, "popover"> & {
   closeIcon?: IconName;
   /** The standard drawer's name, and the floating one's when no section is on show. */
   panelLabel?: string;
+  /** The compact modal drawer: the icon at the end of a section's row (it opens the section). */
+  forwardIcon?: IconName;
+  /** The compact modal drawer: the icon of a section's back row. */
+  backIcon?: IconName;
+  /** The compact modal drawer: the back row's text. Default "Main menu" (e-store's, m3.material.io's). */
+  backText?: string;
+  /** The compact modal drawer: the back row's accessible name. Default "Back to main menu". */
+  backLabel?: string;
   /**
    * A section's `create` action without an `href` was pressed: the section's `href`. NEW
    * 2026-12-01 (`LayoutDrawerItem.create`).
@@ -1654,6 +1757,10 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
     closeLabel = "Close menu",
     closeIcon = "menu_open",
     panelLabel = "Navigation menu",
+    forwardIcon = "arrow_forward",
+    backIcon = "arrow_back",
+    backText = "Main menu",
+    backLabel = "Back to main menu",
     onCreate$,
     class: className,
     onMouseLeave$,
@@ -1732,9 +1839,31 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
         ? trackSection.value
         : (peekSection.value ?? lastPeek.value),
     );
-    const modalTitle = useComputed$(
-      () => header ?? layout.config.value.drawerTitle ?? "Menu",
-    );
+    // The compact modal drawer's two levels (e-store's modal drawer): the MAIN pane lists the
+    // destinations, a section with children as a row with a forward arrow; each section's children
+    // are their own pane with a "Main menu" back row. `modalPane`: the shown section's key, "" main.
+    const modalPane = useSignal("");
+    // It opens on the section the page is in (m3.material.io's own menu does), else the main pane.
+    useTask$(({ track }) => {
+      if (!track(() => drawerModalOpen.value)) return;
+      const section = activeSection.value;
+      modalPane.value = section ? sectionKey(section) : "";
+    });
+    const modalTitle = useComputed$(() => {
+      // A section's pane is titled by the section.
+      const section = compactList(layout.config.value).find(
+        (item) => hasChildren(item) && sectionKey(item) === modalPane.value,
+      );
+      return (
+        section?.label ?? header ?? layout.config.value.drawerTitle ?? "Menu"
+      );
+    });
+    // Switching panes moves focus to the new pane's first control (the pressed one goes `inert`):
+    // its back row, or the section's row when going back.
+    const showPane$ = $((key: string, focusId: string) => {
+      modalPane.value = key;
+      requestAnimationFrame(() => document.getElementById(focusId)?.focus());
+    });
 
     // The floating card is a `popover="manual"` in the top layer (e-store's), shown while a
     // destination with children is hovered or focused. A `useTask$`: its first run is on the
@@ -1746,8 +1875,23 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
       const panel = panelRef.value;
       if (!panel) return;
       const showing = panel.matches(":popover-open");
-      if (open && !showing) openPopover(panel);
-      else if (!open && showing) panel.hidePopover();
+      if (open) {
+        // This task can run before the render that writes the floating state.
+        // Both attributes, or the card opens once with the docked drawer's placement.
+        if (!showing) {
+          panel.popover = "manual";
+          panel.dataset.docked = "false";
+        }
+        // Also while its exit plays (still showing): `openPopover` clears `data-closing`, so a
+        // re-hover keeps the card (pre-push review 2026-12-23: it vanished under the pointer).
+        openPopover(panel);
+      } else if (showing) {
+        // Docking from the open card: it leaves the top layer at once (`drawer-docks-from-card`
+        // spec). Otherwise its exit plays first (rule L26): the Create button shrinks back into
+        // the header's and the card fades (`layout.css`, owner 2026-12-23).
+        if (docked.value) panel.hidePopover();
+        else void closeAnimated(panel, () => panel.hidePopover());
+      }
     });
 
     // A row, or a group of rows when the item has its own `items` (e-store's level-2 children).
@@ -1825,11 +1969,25 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
             {...rest}
             ref={panelRef}
             id={drawerId}
-            // Always a popover (docking changes only its classes), so the task above never waits
-            // on the attribute.
-            popover="manual"
+            // A popover only while it floats. Docked with the attribute, a card still open when
+            // the menu button docked it stayed in the top layer and spread over the window.
+            popover={inTrack.value ? undefined : "manual"}
             data-layout-drawer=""
             data-docked={inTrack.value ? "true" : "false"}
+            // The card is the page's own section: its Create button folds into the pane header's
+            // (`layout.css`). Any other section's (another app, or the page has been left): it
+            // fades with the card instead (owner 2026-12-23: "move from contacts to home ... the
+            // transition of the button is visible").
+            // Closing because another rail destination is under the pointer (Home, Messages): that
+            // is leaving the section, so the button fades even while the old page still shows.
+            data-create-here={
+              shownSection.value?.create &&
+              shownSection.value.href === activeSection.value?.href &&
+              (!hoveredRailHref.value ||
+                hoveredRailHref.value === shownSection.value.href)
+                ? ""
+                : undefined
+            }
             // Sliding out of the track (`inTrack`): its rows are going, so out of reach.
             data-closing={inTrack.value && !docked.value ? "" : undefined}
             inert={inTrack.value && !docked.value}
@@ -1838,7 +1996,7 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
               inTrack.value
                 ? undefined
                 : {
-                    top: "var(--layout-app-bar-height)",
+                    top: "var(--layout-drawer-top,var(--layout-pane-header))",
                     insetInlineStart: `${peek.value.start}px`,
                   }
             }
@@ -1896,12 +2054,14 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
               onDocumentKeyDown$,
             ]}
           >
-            {!inTrack.value && peekSection.value && (
+            {/* From the shown section, not the peeked one: it stays while the card plays its exit
+                (it fades with the card, `layout.css`; audit 2026-12-23). */}
+            {!inTrack.value && shownSection.value && (
               <span
                 aria-hidden="true"
                 class={styles.drawerArrow()}
                 style={{
-                  top: `calc(${peek.value.y}px - var(--layout-app-bar-height) - 6px)`,
+                  top: `calc(${peek.value.y}px - var(--layout-drawer-top,var(--layout-pane-header)) - 6px)`,
                 }}
               />
             )}
@@ -1915,17 +2075,9 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
                       its name there. Optional chains: Qwik keeps a child's props live, so they
                       re-run for the NEW section before a guard unmounts them (2026-12-02). */}
                   <div class={styles.drawerHeader()} data-qds-drawer-header="">
-                    {shownSection.value.create?.href ? (
-                      <FAB
-                        type="link"
-                        href={shownSection.value?.create?.href}
-                        icon={shownSection.value?.create?.icon}
-                        label={shownSection.value?.create?.label ?? ""}
-                      />
-                    ) : shownSection.value.create ? (
-                      <FAB
-                        icon={shownSection.value?.create?.icon}
-                        label={shownSection.value?.create?.label ?? ""}
+                    {shownSection.value.create ? (
+                      <CreateButton
+                        create={shownSection.value?.create}
                         onClick$={() =>
                           onCreate$?.(shownSection.value?.href ?? "")
                         }
@@ -1991,48 +2143,119 @@ const LayoutDrawer = component$<LayoutDrawerProps>(
                 closeLabel={closeLabel}
                 namesDialog
               />
-              {/* The current section's create action, as at the top of the docked drawer and
-                  the floating card: the app's ONE create button (owner 2026-12-12: never in a
-                  pane). Following it closes the drawer. */}
-              {activeSection.value?.create && (
-                <div
-                  class={styles.drawerHeader()}
-                  data-qds-drawer-header=""
-                  onClick$={() => (drawerModalOpen.value = false)}
-                >
-                  {activeSection.value?.create?.href ? (
-                    <FAB
-                      type="link"
-                      href={activeSection.value?.create?.href}
-                      icon={activeSection.value?.create?.icon}
-                      label={activeSection.value?.create?.label ?? ""}
-                    />
-                  ) : (
-                    <FAB
-                      icon={activeSection.value?.create?.icon}
-                      label={activeSection.value?.create?.label ?? ""}
+              <div class={styles.drawerModalCard()}>
+                {/* The current section's create action, as at the top of the docked drawer and
+                    the floating card: the app's ONE create button (owner 2026-12-12: never in a
+                    pane). Following it closes the drawer. */}
+                {activeSection.value?.create && (
+                  <div
+                    class={styles.drawerHeader()}
+                    data-qds-drawer-header=""
+                    onClick$={() => (drawerModalOpen.value = false)}
+                  >
+                    <CreateButton
+                      create={activeSection.value?.create}
                       onClick$={() =>
                         onCreate$?.(activeSection.value?.href ?? "")
                       }
                     />
+                  </div>
+                )}
+                {/* The panes: all rendered, stacked in one grid cell; only the shown one is visible
+                    and reachable (`data-shown`, the others `inert`). */}
+                <div
+                  class={styles.drawerPanes()}
+                  // Following a link closes the drawer.
+                  onClick$={(event) => {
+                    if ((event.target as Element).closest("a")) {
+                      drawerModalOpen.value = false;
+                    }
+                  }}
+                >
+                  {/* The dialog is already named by its title. */}
+                  <nav
+                    class={[
+                      styles.drawerBody(),
+                      styles.drawerModalBody(),
+                      styles.drawerPane(),
+                    ]}
+                    data-shown={modalPane.value === "" ? "" : undefined}
+                    inert={modalPane.value !== ""}
+                    data-roving="vertical"
+                    onKeyDown$={[rovingKeys]}
+                  >
+                    <div class={styles.drawerList()}>
+                      {compactList(layout.config.value).map((item, index) =>
+                        hasChildren(item) ? (
+                          <button
+                            key={`section:${sectionKey(item)}`}
+                            id={`${drawerId}-section-${index}`}
+                            type="button"
+                            class={styles.drawerRow()}
+                            aria-current={
+                              sectionIsActive(
+                                item,
+                                layout.config.value.activeHref ?? "",
+                              )
+                                ? "page"
+                                : undefined
+                            }
+                            onClick$={() =>
+                              showPane$(
+                                sectionKey(item),
+                                `${drawerId}-back-${index}`,
+                              )
+                            }
+                          >
+                            {item.icon && <Icon name={item.icon} />}
+                            <span class={styles.drawerRowLabel()}>
+                              {item.label}
+                            </span>
+                            <Icon name={forwardIcon} class="rtl:-scale-x-100" />
+                          </button>
+                        ) : (
+                          rows([item], false)
+                        ),
+                      )}
+                    </div>
+                  </nav>
+                  {compactList(layout.config.value).map((item, index) =>
+                    hasChildren(item) ? (
+                      <nav
+                        key={`pane:${sectionKey(item)}`}
+                        aria-label={item.label}
+                        class={[
+                          styles.drawerBody(),
+                          styles.drawerModalBody(),
+                          styles.drawerPane(),
+                        ]}
+                        data-shown={
+                          modalPane.value === sectionKey(item) ? "" : undefined
+                        }
+                        inert={modalPane.value !== sectionKey(item)}
+                        data-roving="vertical"
+                        onKeyDown$={[rovingKeys]}
+                      >
+                        <div class={styles.drawerList()}>
+                          <button
+                            id={`${drawerId}-back-${index}`}
+                            type="button"
+                            class={styles.drawerRow()}
+                            aria-label={backLabel}
+                            data-drawer-back=""
+                            onClick$={() =>
+                              showPane$("", `${drawerId}-section-${index}`)
+                            }
+                          >
+                            <Icon name={backIcon} class="rtl:-scale-x-100" />
+                            {backText}
+                          </button>
+                          {rows(item.items ?? [], true)}
+                        </div>
+                      </nav>
+                    ) : null,
                   )}
                 </div>
-              )}
-              <div
-                class={[styles.drawerBody(), styles.drawerModalBody()]}
-                data-roving="vertical"
-                onKeyDown$={[rovingKeys]}
-                // Following a link closes the drawer.
-                onClick$={(event) => {
-                  if ((event.target as Element).closest("a")) {
-                    drawerModalOpen.value = false;
-                  }
-                }}
-              >
-                {/* The dialog is already named by its title. */}
-                <nav class={styles.drawerList()}>
-                  {allRows(compactList(layout.config.value))}
-                </nav>
               </div>
               {/* e-store's rule (owner 2026-11-24): light / dark in the rail, and in the drawer's
                   footer where there is no rail, in its large labelled form. */}
@@ -2104,7 +2327,7 @@ export type LayoutPaneHeaderProps = PropsOf<"header"> & {
    */
   titleId?: string;
   /**
-   * A full-screen toggle for the primary pane, after the slot's actions. Shown only where the
+   * A full-screen toggle for the primary pane, after the other actions. Shown only where the
    * browser can put an element in full screen. NEW 2026-11-24, not in e-store (whose layout has
    * no pane full screen; the button is its). Since 2026-12-01 the target is the SCAFFOLD, with the
    * app bar, rail and drawer hidden (`layout.css` "Full screen"), so the supporting pane and the
@@ -2139,14 +2362,22 @@ export type LayoutPaneHeaderProps = PropsOf<"header"> & {
    * "Subtitle", token `md.comp.app-bar.small.subtitle.font` 12/16 weight 500, color roles).
    */
   subtitle?: string;
-  /**
-   * Content between Back and the title: an avatar or a logo (M3 app bar: "An image or logo" may
-   * be added). JSX, decorative or labelled by the caller. NEW 2026-11-25, not in e-store.
-   */
+  /** The create button, in the first column: data, as `LayoutDrawerItem.create`. */
+  create?: CreateAction;
+  /** Another button in the first column (Close while editing). A button only. */
   leading?: JSXOutput;
+  /** The middle column, before the title: whose page this is. */
+  avatar?: JSXOutput;
+  /**
+   * The trailing area's actions, as data, first (e-store's `AppBarAction`; the same as
+   * `Layout.AppBar actions`): each an icon button, a direct item of the trailing area.
+   */
+  actions?: AppBarAction[];
+  /** The trailing area after the actions (e-store's `trailing`): menus, toggles. */
+  trailing?: JSXOutput;
 };
 
-/** A pane's own header: its title, then its actions (the default slot). Sticks while the pane scrolls. */
+/** A pane's own header: its title, then its actions. Sticks while the pane scrolls. */
 const LayoutPaneHeader = component$<LayoutPaneHeaderProps>(
   ({
     title,
@@ -2159,51 +2390,54 @@ const LayoutPaneHeader = component$<LayoutPaneHeaderProps>(
     backIcon = "arrow_back",
     hideTitle = false,
     subtitle,
+    create,
     leading,
+    avatar,
+    actions,
+    trailing,
     class: className,
     ...rest
   }) => {
     const layout = useContext(layoutContextId);
     const styles = layoutVariants();
+    const areas = topAppBarVariants();
     const Heading = headingLevel === 1 ? "h1" : "h2";
     return (
       <header {...rest} class={[styles.paneHeader(), className]}>
-        <div class={styles.paneHeaderRow()}>
-          {(backHref || leading) && (
-            <div data-pane-header-leading="" class={styles.paneLeading()}>
-              {backHref && (
-                <IconButton
-                  type="link"
-                  href={backHref}
-                  icon={backIcon}
-                  label={backLabel}
-                  flipIconInRtl
-                  data-pane-header-back=""
-                />
-              )}
-              {leading && freshJsx(leading)}
-            </div>
-          )}
-          {subtitle ? (
-            <div
-              class={styles.paneTitleBlock()}
-              data-hide-title={hideTitle ? "" : undefined}
-            >
-              <Heading id={titleId} class={styles.paneTitleInBlock()}>
-                {title}
-              </Heading>
-              <p class={styles.paneSubtitle()}>{subtitle}</p>
-            </div>
+        {/* Column 1: ONE button, no wrapper: Back, else Create, else `leading`. */}
+          {backHref ? (
+            <IconButton
+              type="link"
+              href={backHref ?? ""}
+              icon={backIcon}
+              label={backLabel}
+              flipIconInRtl
+              data-pane-header-back=""
+            />
+          ) : create ? (
+            <CreateButton create={create} collapsed />
           ) : (
-            <Heading
-              id={titleId}
-              class={styles.paneTitle()}
-              data-hide-title={hideTitle ? "" : undefined}
-            >
+            freshJsx(leading)
+          )}
+        <div class={styles.paneMiddle()}>
+          {freshJsx(avatar)}
+          <div class={styles.paneTitleBlock()}>
+            <Heading id={titleId} class={hideTitle ? "sr-only" : areas.title()}>
               {title}
             </Heading>
-          )}
-          <div class={styles.paneTrailing()}>
+            {subtitle && (
+              <p class={hideTitle ? "sr-only" : styles.paneSubtitle()}>
+                {subtitle}
+              </p>
+            )}
+          </div>
+        </div>
+          <div class={styles.paneMenus()}>
+            {actions?.map((action) => (
+              <AppBarActionButton key={action.id} action={action} />
+            ))}
+            {freshJsx(trailing)}
+            {/* The supporting pane's `header-actions`, projected: not for routes (use props). */}
             <Slot />
             {fullscreen && (
               <FullscreenButton
@@ -2212,10 +2446,84 @@ const LayoutPaneHeader = component$<LayoutPaneHeaderProps>(
               />
             )}
           </div>
-        </div>
       </header>
     );
   },
+);
+
+/** `Layout.PaneContent`: a column of the page's components. Named by what it does, not by size. */
+export const paneContentVariants = tv({
+  base: ["grid", "min-w-0", "content-start"],
+  variants: {
+    /** Between its children: 0, 8, 16, 24dp. */
+    gap: { none: "", sm: "gap-y-2", md: "gap-y-4", lg: "gap-y-6" },
+    /** `text`: a readable line length; `full`: the pane's width. */
+    width: { full: "", text: "*:max-w-3xl" },
+    /** `start`: children keep their own width; `center`: in the middle of the pane. */
+    align: {
+      stretch: "",
+      start: "justify-items-start",
+      center: ["h-full", "place-content-center", "place-items-center"],
+    },
+    /**
+     * In a `bleed` pane (a conversation): as tall as the pane, the first child takes the room and
+     * scrolls, the rest sit under it. On the pane's own columns, each child from the start margin
+     * to the pane's END EDGE with the margin as padding, so a scrollbar sits at the edge.
+     */
+    fill: {
+      // The pane's scroller: edge to edge, its children between the pane's margins.
+      false: [
+        "col-[inset-start/inset-end]!",
+        "[grid-template-columns:inherit]",
+        "min-h-0",
+        // Each row as tall as its content: the column scrolls, its rows never shrink. A row that
+        // is itself a scroller (a chip row) has an automatic minimum of 0 and collapsed to its
+        // padding (audit 2026-12-23: /search/'s chips showed 4px).
+        "auto-rows-max",
+        "overflow-x-hidden overflow-y-auto overscroll-contain scrollbar-pane",
+        "outline-none",
+        "[header~&]:pt-(--layout-pane-header-gap)",
+        "pb-[max(var(--layout-margin),var(--layout-pane-safe-bottom,0px))]",
+        "*:col-[pane-start/pane-end]",
+        // A `display: contents` child has no box: its own children are the grid's items.
+        "[&>.contents>*]:col-[pane-start/pane-end]",
+        "*:min-w-0",
+      ],
+      true: [
+        "min-h-0",
+        "[grid-template-columns:inherit]",
+        "grid-rows-[minmax(0,1fr)]",
+        "*:col-[pane-start/inset-end]",
+        "*:min-w-0",
+        "*:pe-(--layout-margin)",
+      ],
+    },
+  },
+  defaultVariants: { gap: "md", width: "full", align: "stretch", fill: false },
+});
+
+export type LayoutPaneContentProps = PropsOf<"div"> & {
+  gap?: "none" | "sm" | "md" | "lg";
+  width?: "full" | "text";
+  align?: "stretch" | "start" | "center";
+  fill?: boolean;
+};
+
+/**
+ * The pane's ONE body, under its `Layout.PaneHeader` (owner 2026-12-15: a pane is its header and
+ * its content; "there should be pretty much 0 css or html inside of the routes"). The pane's grid
+ * places it; its props are the body classes the routes used to repeat. NEW, not in e-store.
+ */
+const LayoutPaneContent = component$<LayoutPaneContentProps>(
+  ({ gap, width, align, fill, class: className, ...rest }) => (
+    <div
+      {...rest}
+      data-qds-pane-content={fill ? undefined : ""}
+      class={[paneContentVariants({ gap, width, align, fill }), className]}
+    >
+      <Slot />
+    </div>
+  ),
 );
 
 /* ------------------------------------------------------------------ */
@@ -2296,7 +2604,7 @@ const LayoutListPane = component$<LayoutListPaneProps>(
   },
 );
 
-export type LayoutDetailPaneProps = PropsOf<"div"> & {
+export type LayoutDetailPaneProps = PropsOf<"section"> & {
   /**
    * The content fills the pane and scrolls itself (a conversation with its composer pinned at the
    * bottom): no rulers, no scroll here. Default: the pane scrolls, on the pane rulers, and takes a
@@ -2305,19 +2613,22 @@ export type LayoutDetailPaneProps = PropsOf<"div"> & {
   bleed?: boolean;
 };
 
-/** The detail pane: the flexible pane beside the list (e-store's `primary` sizing). */
+/**
+ * The detail pane: the flexible pane beside the list (e-store's `primary` sizing). A `<section>`
+ * as the list pane is: name it (`aria-labelledby` its `Layout.PaneHeader titleId`).
+ */
 const LayoutDetailPane = component$<LayoutDetailPaneProps>(
   ({ bleed = false, class: className, ...rest }) => {
     const styles = layoutVariants();
     return (
-      <div
+      <section
         {...rest}
         data-qds-detail-pane=""
         data-qds-pane-bleed={bleed ? "" : undefined}
         class={[styles.detailPane(), className]}
       >
         <Slot />
-      </div>
+      </section>
     );
   },
 );
@@ -2332,7 +2643,19 @@ export type LayoutSupportingPaneProps = Omit<
   closeLabel?: string;
   /** The close button's icon. */
   closeIcon?: IconName;
+  /** Below 600px (a bottom sheet): its drag handle's name. */
+  resizeLabel?: string;
 };
+
+/**
+ * The supporting pane's heights below 600px, where it is a standard bottom sheet (owner
+ * 2026-12-23): half the page's row (the page shows above it), or all of it. Percentages of the
+ * row, as `Sheet`'s own detents are of the window.
+ */
+const SUPPORT_SHEET_DETENTS: SheetDetent[] = [
+  { id: "half", size: "50%", label: "Half open" },
+  { id: "full", size: "100%", label: "Expanded" },
+];
 
 /** Focuses the pane's first control once it is shown (it renders on the next frames). From
  * 600px a collapsed pane is laid out and only `visibility: hidden`, so laid out is not shown. */
@@ -2379,7 +2702,8 @@ const afterTrackTransition = (from: Element | null, done: () => void) => {
         Promise.all(
           running.map((animation) => animation.finished.catch(() => {})),
         ),
-        new Promise((resolve) => setTimeout(resolve, 450)),
+        // A safety net only (the track runs `--transition-duration-spring-default`, 500ms).
+        new Promise((resolve) => setTimeout(resolve, 800)),
       ]).then(done);
     }),
   );
@@ -2412,7 +2736,8 @@ const firstSheetControl = (sheet: HTMLElement) => {
     marked ??
     Array.from(
       sheet.querySelectorAll<HTMLElement>(
-        '[role="tab"][tabindex="0"], button, a[href], input, select, textarea',
+        // Not the bottom sheet's drag handle (below 600px): the panel's own first control.
+        '[role="tab"][tabindex="0"], button:not([data-sheet-handle]), a[href], input, select, textarea',
       ),
     ).find(shown)
   );
@@ -2476,6 +2801,7 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
     header,
     closeLabel = "Close side panel",
     closeIcon = "close",
+    resizeLabel = "Resize side panel",
     class: className,
     ...rest
   }) => {
@@ -2520,11 +2846,43 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
       () => header ?? activeApp.value?.label ?? "Side panel",
     );
     const titleId = `${layout.supportId}-title`;
+    // Below 600px the pane is a standard bottom sheet (owner 2026-12-23): half the page's row,
+    // or all of it. It opens at half, so the page (the map) shows above it.
+    const sheetDetent = useSignal(SUPPORT_SHEET_DETENTS[0].id);
+    const sheetIndex = useComputed$(() =>
+      detentIndex(SUPPORT_SHEET_DETENTS, sheetDetent.value),
+    );
+    const sheetSize = useComputed$(
+      () => SUPPORT_SHEET_DETENTS[sheetIndex.value]?.size ?? "",
+    );
+    const setSheetIndex = $((i: number) => {
+      const d = SUPPORT_SHEET_DETENTS[i];
+      if (d) sheetDetent.value = d.id;
+    });
 
-    useTask$(({ track }) => {
+    // ONE task on the pane's open state (a second one loaded its own chunk as the page resumed,
+    // when the pane collapses below 840px, and leaving the page then hit the WebKit freeze far
+    // more often, 2026-12-23). Below 600px each opening starts the sheet at half, and the drag of
+    // `Sheet` (`sheet-drag.ts`, native listeners: a drag needs synchronous pointer capture) is on
+    // while open.
+    useTask$(({ track, cleanup }) => {
       const expanded = track(() => supportExpanded.value);
       if (isServer) return;
       openCompact.value = expanded && matchMedia(COMPACT_QUERY).matches;
+      if (!expanded) return;
+      sheetDetent.value = SUPPORT_SHEET_DETENTS[0].id;
+      const el = paneRef.value;
+      if (!el) return;
+      cleanup(
+        attachSheetDrag(el, {
+          detents: SUPPORT_SHEET_DETENTS,
+          getIndex: () => detentIndex(SUPPORT_SHEET_DETENTS, sheetDetent.value),
+          setIndex: (i) => void setSheetIndex(i),
+          enabled: () => matchMedia(COMPACT_QUERY).matches,
+          // The handle and the title row: the content scrolls and its controls work.
+          grip: "[data-sheet-handle], [data-sheet-grip]",
+        }),
+      );
     });
 
     return (
@@ -2536,6 +2894,10 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
           tabIndex={-1}
           aria-labelledby={titleId}
           data-expanded={supportExpanded.value ? "true" : "false"}
+          data-sheet-at-top={
+            sheetIndex.value === SUPPORT_SHEET_DETENTS.length - 1 ? "" : undefined
+          }
+          style={{ "--sheet-height": sheetSize.value }}
           class={[styles.supportingPane(), className]}
           window:onResize$={() => {
             const compact = matchMedia(COMPACT_QUERY).matches;
@@ -2547,7 +2909,7 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
             }
             openCompact.value = supportExpanded.value && compact;
           }}
-          // Below 600px the open pane is full screen: Escape closes it, unless a menu or a
+          // Below 600px (the bottom sheet) Escape closes the open pane, unless a menu or a
           // dialog inside it takes the key (their own light dismiss).
           onKeyDown$={(event) => {
             if (
@@ -2559,28 +2921,67 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
             }
           }}
         >
+          {/* Below 600px the sheet's drag handle (hidden from 600px). Enter / Space cycle the
+              heights, the arrows step them: the single-pointer alternative to a drag. */}
+          <button
+            type="button"
+            class={styles.supportHandle()}
+            aria-label={resizeLabel}
+            aria-expanded={sheetIndex.value > 0}
+            aria-controls={`${layout.supportId}-content`}
+            data-sheet-handle=""
+            onClick$={() =>
+              setSheetIndex(
+                cycleDetent(sheetIndex.value, SUPPORT_SHEET_DETENTS.length),
+              )
+            }
+            onKeyDown$={[
+              sync$((e: KeyboardEvent) => {
+                if (
+                  e.key === "ArrowUp" ||
+                  e.key === "ArrowDown" ||
+                  e.key === "Home" ||
+                  e.key === "End"
+                ) {
+                  e.preventDefault();
+                }
+              }),
+              $((e: KeyboardEvent) => {
+                const next = detentIndexForKey(
+                  e.key,
+                  sheetIndex.value,
+                  SUPPORT_SHEET_DETENTS.length,
+                );
+                if (next !== null) return setSheetIndex(next);
+              }),
+            ]}
+          >
+            <span class={styles.supportGrabber()} aria-hidden="true" />
+          </button>
           <div class={styles.supportPanel()}>
-            <header class={styles.paneHeader()}>
-              <div class={styles.paneHeaderRow()}>
-                <h2 id={titleId} class={styles.paneTitle()}>
-                  {heading.value}
-                </h2>
-                {/* The open companion's own actions (a "more" menu), before Close. FROM E-STORE
-                    (`Layout.SupportingPane` `header-actions` slot, 2026-11-25): projected
-                    children, never a JSX prop. */}
-                <div class={styles.paneTrailing()}>
-                  <Slot name="header-actions" />
-                  <IconButton
-                    icon={closeIcon}
-                    label={closeLabel}
-                    onClick$={close$}
-                  />
-                </div>
-              </div>
-            </header>
-            <div class={styles.supportContent()} data-qds-support-content="">
+            <LayoutPaneHeader
+              title={heading.value}
+              titleId={titleId}
+              data-sheet-grip=""
+            >
+              {/* The open companion's own actions (a "more" menu), before Close. FROM E-STORE
+                  (`Layout.SupportingPane` `header-actions` slot, 2026-11-25): projected
+                  children, never a JSX prop. */}
+              <Slot name="header-actions" />
+              <IconButton
+                icon={closeIcon}
+                label={closeLabel}
+                onClick$={close$}
+              />
+            </LayoutPaneHeader>
+            <LayoutPaneContent
+              gap="none"
+              id={`${layout.supportId}-content`}
+              data-qds-support-content=""
+              data-sheet-body=""
+            >
               <Slot />
-            </div>
+            </LayoutPaneContent>
           </div>
         </aside>
         {/* Below 600px the opener is `Layout.AppBar`'s side-panel action (2026-11-29): the
@@ -2747,28 +3148,6 @@ const LayoutSupportToggle = component$<LayoutSupportToggleProps>(
   },
 );
 
-/* ------------------------------------------------------------------ */
-/*  Footer                                                             */
-/* ------------------------------------------------------------------ */
-
-export type LayoutFooterProps = PropsOf<"footer">;
-
-/** Small print. One line fits inside the bottom margin; more makes the row grow. */
-const LayoutFooter = component$<LayoutFooterProps>(
-  ({ class: className, ...rest }) => {
-    const styles = layoutVariants();
-    return (
-      <footer
-        {...rest}
-        data-layout-footer=""
-        class={[styles.footer(), className]}
-      >
-        <Slot />
-      </footer>
-    );
-  },
-);
-
 export const Layout = {
   Root: LayoutRoot,
   AppBar: LayoutAppBar,
@@ -2779,11 +3158,11 @@ export const Layout = {
   DrawerItem: LayoutDrawerItemRow,
   Pane: LayoutPane,
   PaneHeader: LayoutPaneHeader,
+  PaneContent: LayoutPaneContent,
   ListDetail: LayoutListDetail,
   ListPane: LayoutListPane,
   DetailPane: LayoutDetailPane,
   SupportingPane: LayoutSupportingPane,
   CompanionRail: LayoutCompanionRail,
   SupportToggle: LayoutSupportToggle,
-  Footer: LayoutFooter,
 };

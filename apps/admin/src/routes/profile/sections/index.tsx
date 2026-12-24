@@ -167,17 +167,19 @@ export default component$(() => {
         title="Profile sections"
         backHref="/profile/"
         backLabel="Back to profile"
-      >
-        <Button
-          type="link"
-          href={`${siteOrigin(loc.url)}/contacts/sean-perez/#profile-sections`}
-          target="_blank"
-          look="text"
-          label="View on site"
-        />
-      </Layout.PaneHeader>
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid max-w-3xl content-start gap-6">
+      
+
+        actions={[
+          {
+            id: "view",
+            look: "text",
+            label: "View on site",
+            href: `${siteOrigin(loc.url)}/contacts/sean-perez/#profile-sections`,
+            target: "_blank",
+          },
+        ]}
+      />
+      <Layout.PaneContent width="text" gap="lg">
         {!loaded.value.ok ? (
           <p role="alert" class="text-body-large text-error">
             The profile sections column does not exist yet. Apply the migrations to this
@@ -358,7 +360,7 @@ export default component$(() => {
             </Form>
           </>
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

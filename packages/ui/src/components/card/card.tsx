@@ -46,13 +46,14 @@ export const cardVariants = tv({
     "transition-shadow",
     "duration-medium-2",
     "ease-standard",
+    "motion-reduce:transition-none",
     // Disabled: the CONTENT at 38% (the layers carry their own disabled values).
     "data-disabled:pointer-events-none",
     "data-disabled:[&>:not([data-card-layer])]:opacity-38",
     // State layer (on-surface). Shown on hover / focus / press only on an actionable card, and
     // while dragged on any card (M3: dragged 16%; reviewer 2026-11-23).
     "after:pointer-events-none after:absolute after:inset-0 after:z-2 after:rounded-[inherit]",
-    "after:bg-on-surface after:opacity-0 after:transition-opacity after:duration-short-4 after:content-['']",
+    "after:bg-on-surface after:opacity-0 after:transition-opacity after:duration-short-4 after:motion-reduce:transition-none after:content-['']",
     "data-dragged:after:opacity-dragged",
   ],
   variants: {

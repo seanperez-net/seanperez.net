@@ -69,6 +69,7 @@ export const tooltipTipVariants = tv({
     "transition-discrete",
     "duration-short-3",
     "ease-standard",
+    "motion-reduce:transition-none",
     "open:opacity-100",
     "starting:open:opacity-0",
   ],

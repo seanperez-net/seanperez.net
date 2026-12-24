@@ -43,13 +43,13 @@ export default component$(() => {
       <Layout.DetailPane>
         {person.value ? (
           <>
-            {/* `leading` and `subtitle` (NEW 2026-11-25, M3 app bar subtitle): the avatar after
-                Back, the line under the name. Narrow the pane: the title keeps 6rem and ends in
+            {/* `avatar` and `subtitle` (NEW 2026-11-25, M3 app bar subtitle): the avatar beside
+                the name, the line under the name. Narrow the pane: the title keeps 6rem and ends in
                 an ellipsis. */}
             <Layout.PaneHeader
               title={person.value.name}
               subtitle={person.value.line}
-              leading={
+              avatar={
                 <Avatar
                   name={person.value.name}
                   seed={person.value.id}
@@ -59,10 +59,12 @@ export default component$(() => {
               }
               backHref="/list-detail/"
               backLabel="Back to the list"
-            >
+            
+ trailing={<>
               <IconButton icon="star" label="Star" />
               <IconButton icon="edit" label="Edit" />
-            </Layout.PaneHeader>
+            </>}
+/>
             <p class="text-body-large text-on-surface-variant">
               {person.value.line}
             </p>

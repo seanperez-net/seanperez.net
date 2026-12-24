@@ -10,6 +10,8 @@ export {
   THEME_CSS_KEY,
   THEME_STORAGE_KEY,
   THEME_STYLE_ID,
+  LAYOUT_MODE_KEY,
+  applyLayoutMode,
   syncThemeColorMeta,
 } from "./theme-storage";
 export type { ColorMode } from "./theme-storage";

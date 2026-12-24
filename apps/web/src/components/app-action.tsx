@@ -1,5 +1,5 @@
 import { $, component$ } from "@qwik.dev/core";
-import { FAB, Layout, useSnackbar } from "@seanperez/ui";
+import { Layout, useSnackbar } from "@seanperez/ui";
 import type { IconName, LayoutDrawerItem } from "@seanperez/ui";
 import { MESSAGES_NEW_CHAT_NOTICE } from "../content/conversations";
 import { DEMO } from "../demo/demo";
@@ -9,7 +9,7 @@ import { WIP } from "../demo/wip";
  * Each app's KEY ACTION (owner, 2026-11-24: "we have a create button in the estore"), as e-store
  * Calendar's create button (`FABMenu extended="nav"`): EXTENDED in the drawer's header row
  * (`LayoutDrawerItem.create`: the docked drawer, the floating card, the phone's modal drawer), and
- * COLLAPSED to a 56dp icon FAB in the list pane header's leading slot (where a back arrow sits)
+ * COLLAPSED to a 56dp icon FAB in the list pane header's first column (where a back arrow sits)
  * while the drawer is not docked; CSS decides (`layout.css`, owner 2026-12-12). Never on the rail.
  *
  * Contacts' Create contact is REAL and local (2026-11-24): a link to `/contacts/new/`. Messages'
@@ -59,31 +59,6 @@ export const appActionFor = (pathname: string): AppAction | null => {
   // WIP: New chat starts nothing yet (release switch, `demo/wip.ts`): off in production builds.
   return action && (!action.demo || (DEMO && WIP)) ? action : null;
 };
-
-/**
- * The collapsed form: icon only, named by `aria-label` and the site's plain tooltip
- * (`data-tooltip`, as `IconButton`). For `Layout.PaneHeader leading`.
- */
-export const AppActionFab = component$<{ action: AppAction }>(({ action }) => {
-  const { showSnackbar$ } = useSnackbar();
-  const notice = action.notice ?? "";
-  return action.href ? (
-    <FAB
-      type="link"
-      href={action.href}
-      icon={action.icon}
-      aria-label={action.label}
-      data-tooltip={action.label}
-    />
-  ) : (
-    <FAB
-      icon={action.icon}
-      aria-label={action.label}
-      data-tooltip={action.label}
-      onClick$={$(() => showSnackbar$({ message: notice }))}
-    />
-  );
-});
 
 /**
  * From 600px the app's action is the extended FAB at the top of its drawer section (owner

@@ -12,15 +12,14 @@ import { Button, Layout } from "@seanperez/ui";
 export default component$(() => (
   <Layout.Pane role="primary">
     <Layout.PaneHeader title="You're offline" />
-    {/* The pane's ONE body element (layout.md). */}
-    <div class="grid max-w-3xl content-start justify-items-start gap-4">
+    <Layout.PaneContent width="text" align="start">
       <p class="text-body-large text-on-surface">
         This page has not been saved on this device yet, so it needs the
         internet. Pages you have opened before still work, and this one opens as
         soon as you are back online.
       </p>
       <Button type="link" href="/" reload label="Home" leadingIcon="home" />
-    </div>
+    </Layout.PaneContent>
   </Layout.Pane>
 ));
 

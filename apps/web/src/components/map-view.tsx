@@ -15,6 +15,7 @@ import { useSnackbar } from "@seanperez/ui";
 import {
   Map as MapLibreMap,
   ScaleControl,
+  AttributionControl,
   prewarm,
   setWorkerUrl,
 } from "maplibre-gl";
@@ -601,7 +602,8 @@ export const MapView = component$<MapViewProps>(
     useTask$(({ track }) => {
       const open = track(() => companion.value);
       // `null` is the compact sheet stepping aside for the pick itself, not another panel.
-      if (isBrowser && open && open !== "directions" && state.pick) state.pick = null;
+      if (isBrowser && open && open !== "directions" && state.pick)
+        state.pick = null;
     });
     useOnDocument(
       "keydown",
@@ -688,15 +690,31 @@ export const MapView = component$<MapViewProps>(
         // Always the compact pill with its info button (MapLibre otherwise shows it only while
         // the map is 640px wide or less, so the button came and went as the side rail hid;
         // owner 2026-12-11). Still open at load and folded on the first drag.
-        attributionControl: { compact: true, customAttribution: CREDITS },
+        attributionControl: false,
         locale: { "Map.Title": label },
+        // Our observer below resizes it instead: MapLibre's throttles to one resize per 50ms, so
+        // while a panel or the drawer slides (300ms) the map lagged its box in steps (owner
+        // 2026-12-23: "it jitters when it changes sizes"; measured: box 873px, map 795px).
+        trackResize: false,
       });
+      // Every frame the box changes, MapLibre's own resize + redraw (`map.ts`
+      // `_setupResizeObserver`, maplibre-gl 6.19) without its 50ms throttle. A ResizeObserver
+      // runs once per frame, after layout and before paint, so the map is drawn at the size
+      // its box has in that same frame.
+      const sizeObserver = new ResizeObserver(() => {
+        map.resize();
+        map.redraw();
+      });
+      sizeObserver.observe(container);
       // Zoom, north, my location and full screen are OUR controls (`map-controls.tsx`, the
       // library's Toolbar, 2026-11-24), not MapLibre's Navigation / Geolocate / Fullscreen
       // controls. Attribution (a licence requirement) and the scale stay MapLibre's.
-      // The scale sits in the bottom-end column, above the credits (MapLibre puts a later
-      // bottom control first): at the bottom start the credits' compact box, as wide as the
-      // map, ran over it (2026-11-24). e-store keeps its scale in the credits strip too.
+      // Credits at the bottom start, the scale alone at the bottom end (owner 2026-12-15): in one
+      // row the open credits squeezed the bar, so it no longer measured the distance it named.
+      map.addControl(
+        new AttributionControl({ compact: true, customAttribution: CREDITS }),
+        "bottom-left",
+      );
       map.addControl(new ScaleControl({}), "bottom-right");
 
       // Data changed while the style was loading: push it once the style is in.
@@ -790,6 +808,7 @@ export const MapView = component$<MapViewProps>(
 
       cleanup(() => {
         observer.disconnect();
+        sizeObserver.disconnect();
         mapRef.value = undefined;
         // Frees the WebGL context and the worker's tiles for this map.
         map.remove();

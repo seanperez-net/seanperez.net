@@ -1,4 +1,5 @@
 import {
+  LAYOUT_MODE_KEY,
   THEME_COLOR_ROLE,
   THEME_CSS_KEY,
   THEME_STORAGE_KEY,
@@ -7,7 +8,8 @@ import {
 
 /**
  * Inline script for the document `<head>`. Before first paint it puts the `dark` class on
- * `<html>` (the saved choice, otherwise the system setting) and, when the visitor has picked a
+ * `<html>` (the saved choice, otherwise the system setting), the saved compact layout
+ * (`data-layout-mode`, `applyLayoutMode`) and, when the visitor has picked a
  * source color, the saved colors for it. So the page never flashes the wrong theme, and the
  * color library is not needed to show a saved theme.
  *
@@ -24,7 +26,9 @@ import {
 export const ThemeModeScript = ({ nonce }: { nonce?: string } = {}) => {
   const script = `try{var d=document,m=localStorage.getItem(${JSON.stringify(
     THEME_STORAGE_KEY,
-  )});d.documentElement.classList.toggle("dark",m?m==="dark":matchMedia("(prefers-color-scheme: dark)").matches);var c=localStorage.getItem(${JSON.stringify(
+  )});d.documentElement.classList.toggle("dark",m?m==="dark":matchMedia("(prefers-color-scheme: dark)").matches);if(localStorage.getItem(${JSON.stringify(
+    LAYOUT_MODE_KEY,
+  )})==="compact")d.documentElement.dataset.layoutMode="compact";var c=localStorage.getItem(${JSON.stringify(
     THEME_CSS_KEY,
   )});if(c){var s=d.createElement("style");s.id=${JSON.stringify(
     THEME_STYLE_ID,

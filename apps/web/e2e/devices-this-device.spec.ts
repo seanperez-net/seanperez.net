@@ -219,7 +219,10 @@ test.describe("choose a stop on the map", () => {
     await expect(open).toHaveAttribute("aria-pressed", "false");
     const canvas = page.locator("main canvas").first();
     const box = (await canvas.boundingBox())!;
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 3);
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 3 };
+    // The sheet has slid off the map (a tap before that lands on the sheet).
+    await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, at)).toBe("CANVAS");
+    await page.touchscreen.tap(at.x, at.y);
     await expect(open).toHaveAttribute("aria-pressed", "true");
     await expect(sheet.getByRole("list", { name: "Stops" }).getByRole("listitem").first()).not.toContainText("Not set");
     await expect(hint).toBeHidden();

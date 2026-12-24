@@ -24,6 +24,14 @@ ArrowUp / ArrowDown step, Home / End go to the ends. A drag snaps to the nearest
 (velocity projected 150ms). The press is the single-pointer alternative to dragging
 (WCAG 2.5.7).
 
+## Shared drag (2026-12-23)
+
+The drag, fling snap, Escape cancel and focus reveal are `sheet-drag.ts` (`attachSheetDrag`), used
+by `Sheet` and by `Layout.SupportingPane` below 600px. Two fixes on the way: the heights are
+measured on the element once a press has become a drag (measuring on the press resized the element
+under the finger and WebKit dropped the tap's click), and moves / releases are read on the window
+(a mouse leaves the handle on the top edge at once when dragged up).
+
 ## Left out from e-store
 
 `anchor="container"` and its offset style, the bottom and floating yields (we have no bottom bar

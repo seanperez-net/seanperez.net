@@ -7,18 +7,13 @@ import {
   useSignal,
 } from "@qwik.dev/core";
 import { useLocation, useNavigate } from "@qwik.dev/router";
-import {
-  Avatar,
-  Button,
-  Dropdown,
-  Icon,
-  IconButton,
-  Layout,
-  List,
-  Menu,
-  Separator,
+import { Avatar, Button, Dropdown, Icon, IconButton, Layout, List, Separator } from "@seanperez/ui";
+import type {
+  AppBarAction,
+  AppBarActionItem,
+  AvatarPresence,
+  IconName,
 } from "@seanperez/ui";
-import type { AvatarPresence, IconName } from "@seanperez/ui";
 import { bumpCount, forgetCounts } from "../contacts/frequency";
 import {
   assignableLabels,
@@ -311,7 +306,7 @@ export const ContactPerson = component$<ContactPersonProps>(
       });
       // Back on the view: focus Edit, the control that opened the form.
       requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>("[data-contact-edit]")?.focus(),
+        document.querySelector<HTMLElement>('[data-action-id="edit"]')?.focus(),
       );
     });
 
@@ -435,6 +430,95 @@ export const ContactPerson = component$<ContactPersonProps>(
       state.counts.value = bumpCount(rowKey, "contact");
     });
 
+    // The header's buttons, as data: Google Contacts' toolbar (star, Edit, More). Delete is a row
+    // of More, not a fourth icon (owner 2026-11-29; M3 pane header: 1-2 essential actions, H5).
+    const actions = (): AppBarAction[] => {
+      if (trashed.value)
+        return [
+          { id: "recover", look: "filled", label: "Recover", onClick$: recover$ },
+          {
+            id: "purge",
+            icon: "delete",
+            label: "Delete forever",
+            haspopup: "dialog",
+            onClick$: $(() => (purgeOpen.value = true)),
+          },
+        ];
+      const starred = !!record.starred;
+      const star: AppBarAction = {
+        id: "star",
+        icon: "star",
+        iconSelected: "star_filled",
+        label: "Add to favorites",
+        labelSelected: "Remove from favorites",
+        selected: starred,
+        onClick$: $(() => star$(!starred)),
+      };
+      // No text Cancel (2026-11-29): the header's leading button is already "Cancel editing".
+      if (editing.value)
+        return [
+          star,
+          {
+            id: "save",
+            look: "filled",
+            label: "Save",
+            form: EDIT_FORM_ID,
+            disabled: !dirty.value || saving.value,
+          },
+        ];
+      const items: AppBarActionItem[] = [
+        {
+          id: "vcard",
+          label: "Export as vCard (.vcf)",
+          onClick$: $(() =>
+            exportContacts([record], state.book.value, "vcard"),
+          ),
+        },
+        {
+          id: "csv",
+          label: "Export as CSV",
+          onClick$: $(() => exportContacts([record], state.book.value, "csv")),
+        },
+      ];
+      // A linked PROFILE (Google's PROFILE source): the visitor's own contacts only.
+      if (!site)
+        items.push({
+          id: "profile",
+          label: record.profile ? "Change profile" : "Add profile",
+          haspopup: "dialog",
+          onClick$: $(() => (profileOpen.value = true)),
+        });
+      if (!site && record.profile)
+        items.push({
+          id: "unlink",
+          label: "Remove profile",
+          onClick$: unlinkProfile$,
+        });
+      if (record.photo)
+        items.push({
+          id: "photo",
+          label: "Remove photo",
+          onClick$: removePhoto$,
+        });
+      if (site && overridden)
+        items.push({
+          id: "reset",
+          label: "Reset to the site's version",
+          onClick$: reset$,
+        });
+      items.push({ id: "delete", label: "Delete", onClick$: delete$ });
+      return [
+        star,
+        {
+          id: "edit",
+          look: "filled",
+          label: "Edit",
+          href: `${viewHref.value}?edit`,
+        },
+        { id: "more", label: "More actions", items },
+      ];
+    };
+
     return (
       <>
         {/* The pane header IS Google's toolbar. */}
@@ -462,111 +546,14 @@ export const ContactPerson = component$<ContactPersonProps>(
               />
             ) : undefined
           }
-        >
-          {trashed.value ? (
-            <>
-              <Button look="filled" label="Recover" onClick$={recover$} />
-              <IconButton
-                icon="delete"
-                label="Delete forever"
-                aria-haspopup="dialog"
-                onClick$={() => (purgeOpen.value = true)}
-              />
-            </>
-          ) : (
-            <>
-              <IconButton
-                toggle
-                selected={!!record.starred}
-                icon="star"
-                iconSelected="star_filled"
-                label="Add to favorites"
-                labelSelected="Remove from favorites"
-                onSelectedChange$={star$}
-              />
-              {editing.value ? (
-                <>
-                  {/* No text Cancel (2026-11-29): the header's leading arrow is already "Cancel
-                      editing" (Google's edit view: close, then Save). */}
-                  {/* Submits the form below (HTML `form` attribute). */}
-                  <Button
-                    look="filled"
-                    type="submit"
-                    form={EDIT_FORM_ID}
-                    label="Save"
-                    disabled={!dirty.value || saving.value}
-                  />
-                </>
-              ) : (
-                <>
-                  <Button
-                    look="filled"
-                    type="link"
-                    href={`${viewHref.value}?edit`}
-                    label="Edit"
-                    data-contact-edit=""
-                  />
-                  {/* Delete is a row of More, as Google Contacts' toolbar (star, Edit, More:
-                      Print / Export / Delete), not a fourth icon: on a phone the header held
-                      Back, star, Edit, Delete and More (owner 2026-11-29: "extra edit etc on
-                      the small screen"; M3 pane header: 1-2 essential actions, rule H5). */}
-                  <Menu.Root>
-                    <Menu.Trigger look="icon" aria-label="More actions">
-                      <Icon name="more_vert" />
-                    </Menu.Trigger>
-                    <Menu.Content align="end">
-                      <Menu.Item
-                        onClick$={() =>
-                          exportContacts([record], state.book.value, "vcard")
-                        }
-                      >
-                        Export as vCard (.vcf)
-                      </Menu.Item>
-                      <Menu.Item
-                        onClick$={() =>
-                          exportContacts([record], state.book.value, "csv")
-                        }
-                      >
-                        Export as CSV
-                      </Menu.Item>
-                      {/* A linked PROFILE (Google's PROFILE source), the visitor's own contacts
-                          only: a site contact has its own. */}
-                      {!site && (
-                        <Menu.Item
-                          aria-haspopup="dialog"
-                          onClick$={() => (profileOpen.value = true)}
-                        >
-                          {record.profile ? "Change profile" : "Add profile"}
-                        </Menu.Item>
-                      )}
-                      {!site && record.profile && (
-                        <Menu.Item onClick$={unlinkProfile$}>
-                          Remove profile
-                        </Menu.Item>
-                      )}
-                      {record.photo && (
-                        <Menu.Item onClick$={removePhoto$}>
-                          Remove photo
-                        </Menu.Item>
-                      )}
-                      {site && overridden && (
-                        <Menu.Item onClick$={reset$}>
-                          Reset to the site's version
-                        </Menu.Item>
-                      )}
-                      <Menu.Item onClick$={delete$}>Delete</Menu.Item>
-                    </Menu.Content>
-                  </Menu.Root>
-                </>
-              )}
-            </>
-          )}
-        </Layout.PaneHeader>
+          actions={actions()}
+        />
 
         {/* The detail pane's ONE body element. */}
+        <Layout.PaneContent>
         <article
           aria-labelledby={CONTACT_HEADING_ID}
-          class="@container grid max-w-[936px] content-start gap-4 self-start"
+          class="@container grid max-w-[936px] content-start gap-4"
         >
           <header class="flex flex-wrap items-center gap-x-6 gap-y-4">
             <Avatar
@@ -861,6 +848,7 @@ export const ContactPerson = component$<ContactPersonProps>(
             </div>
           )}
         </article>
+        </Layout.PaneContent>
 
         <ConfirmDialog
           open={cancelOpen}

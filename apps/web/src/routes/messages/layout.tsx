@@ -10,21 +10,22 @@ import {
   useTask$,
 } from "@qwik.dev/core";
 import {
-  MessagesSettingsButton,
-  MessagesSplitToggle,
+  MessagesSettingsDialog,
   useMessagesSettingsProvider,
 } from "../../components/messages-settings";
 import { routeLoader$, useLocation, useNavigate } from "@qwik.dev/router";
-import { AppActionFab, appActionFor } from "../../components/app-action";
+import { writeMessagesSettings } from "../../messages/settings";
+import { appActionFor } from "../../components/app-action";
 import { excerpt } from "@seanperez/server/feed/markdown.server";
 import { listUpdates } from "@seanperez/db/feed/posts.server";
 import {
   toChatMessage,
   useStoredMessages,
 } from "../../components/use-demo-thread";
-import { EmptyState, Layout, List } from "@seanperez/ui";
+import { EmptyState, Layout, List, useSnackbar } from "@seanperez/ui";
 import { ChatConversationItem, sortConversations } from "@seanperez/chat";
 import {
+  CONVERSATION_HEADING_ID,
   COMPOSER_ID,
   MessagesReadContext,
 } from "../../components/messages-thread";
@@ -123,6 +124,8 @@ const LIST_TITLE_ID = "messages-title";
 export default component$(() => {
   const loc = useLocation();
   const action = useComputed$(() => appActionFor(loc.url.pathname));
+  const { showSnackbar$ } = useSnackbar();
+  const settingsOpen = useSignal(false);
   const presence = usePresence();
   const own = useProfileOverride();
   const read = useSignal<string[]>([]);
@@ -306,16 +309,46 @@ export default component$(() => {
           <Layout.PaneHeader
             title={shortcut.value.label}
             titleId={LIST_TITLE_ID}
-            // The create action, collapsed, in the leading slot (where a back arrow sits) while
-            // the drawer is not docked (`app-action.tsx`).
-            leading={action.value ? <AppActionFab action={action.value} /> : undefined}
-          >
-            {/* Google Chat's Home toggles (owner 2026-12-01): Split pane mode, then Settings. */}
-            <MessagesSplitToggle />
-            <MessagesSettingsButton />
-          </Layout.PaneHeader>
+            create={
+              action.value
+                ? {
+                    label: action.value.label,
+                    icon: action.value.icon,
+                    onClick$: $(() =>
+                      showSnackbar$({ message: action.value?.notice ?? "" }),
+                    ),
+                  }
+                : undefined
+            }
+            // Google Chat's Home buttons (owner 2026-12-01): Split pane mode, then Settings.
+            actions={[
+              {
+                id: "split",
+                icon: "vertical_split",
+                label: "Split pane mode",
+                selected: settings.value.split,
+                hiddenBelow: "two-pane",
+                onClick$: $(() => {
+                  const next = {
+                    ...settings.value,
+                    split: !settings.value.split,
+                  };
+                  if (writeMessagesSettings(next)) settings.value = next;
+                }),
+              },
+              {
+                id: "settings",
+                icon: "settings",
+                label: "Settings",
+                haspopup: "dialog",
+                onClick$: $(() => {
+                  settingsOpen.value = true;
+                }),
+              },
+            ]}
+          />
           {/* The list pane's body. */}
-          <div class="flex min-w-0 flex-col gap-2">
+          <Layout.PaneContent gap="sm">
             {rows.value.length === 0 ? (
               // Empty: the library's EmptyState (e-store's, ported 2026-11-24).
               <EmptyState
@@ -349,15 +382,21 @@ export default component$(() => {
                 ))}
               </List.Root>
             )}
-          </div>
+          </Layout.PaneContent>
         </Layout.ListPane>
 
         {/* The detail pane: the child route. The conversation scrolls its own transcript with the
             composer pinned under it, so the pane is `bleed`. */}
-        <Layout.DetailPane bleed>
+        <Layout.DetailPane
+          bleed
+          aria-labelledby={
+            view.value === "detail" ? CONVERSATION_HEADING_ID : undefined
+          }
+        >
           <Slot />
         </Layout.DetailPane>
       </Layout.ListDetail>
+      <MessagesSettingsDialog bind:open={settingsOpen} />
     </Layout.Pane>
   );
 });

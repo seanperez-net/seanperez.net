@@ -98,10 +98,10 @@ describe("Layout drawer auto-float", () => {
     expect([...literals]).toEqual([token]);
     // The CSS decision reads the tokens, not literals.
     expect(css).toContain(
-      "--layout-nav-need-ld: var(--layout-list-detail-min)",
+      "var(--layout-list-detail-min)",
     );
     expect(css).toContain(
-      "--layout-nav-need-support: var(--layout-body-min)",
+      "var(--layout-body-min)",
     );
   });
 });

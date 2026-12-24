@@ -164,8 +164,17 @@ export const MessagesWindow = component$<MessagesWindowProps>(
     const restoreFocus = $((hadFocus: boolean) => {
       const active = document.activeElement;
       const lost = hadFocus || !active || active === document.body;
-      const to = returnTo.value;
-      if (lost && to?.isConnected) to.focus();
+      let to: HTMLElement | null | undefined = returnTo.value;
+      // Clicked while the page was still starting, the opener may have been replaced since (Qwik
+      // rc.5 re-creates some server-rendered buttons on their first update): its replacement.
+      const label = to?.getAttribute("aria-label");
+      if (to && !to.isConnected)
+        to = label
+          ? document.querySelector<HTMLElement>(
+              `${to.localName}[aria-label="${CSS.escape(label)}"]`,
+            )
+          : null;
+      if (lost) to?.focus();
     });
 
     // VISIBLE-TASK AUDIT 2026-11-25: KEEP — opens its popover and moves focus once mounted, restores focus in cleanup (core.mjs; APG dialog)

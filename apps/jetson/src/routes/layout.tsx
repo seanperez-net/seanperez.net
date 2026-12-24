@@ -140,23 +140,28 @@ export default component$(() => {
       >
         <Layout.Rail />
         <Layout.Drawer />
-        <Layout.AppBar>
-          {/* Who Cloudflare Access signed in (its token's email; no account system here). Sign
-            out is Access's own logout for this host, which ends the session. */}
-          <AccountMenu
-            user={
-              user.value
-                ? {
-                    id: user.value.email,
-                    name: user.value.email.split("@")[0],
-                    email: user.value.email,
-                  }
-                : null
-            }
-            signOutHref="/cdn-cgi/access/logout"
-            signOutLabel="Sign out"
-          />
-        </Layout.AppBar>
+        <Layout.AppBar
+          // The app bar takes its parts as props (2026-12-15, @seanperez/ui).
+          trailing={
+            <>
+              {/* Who Cloudflare Access signed in (its token's email; no account system here). Sign
+                out is Access's own logout for this host, which ends the session. */}
+              <AccountMenu
+                user={
+                  user.value
+                    ? {
+                        id: user.value.email,
+                        name: user.value.email.split("@")[0],
+                        email: user.value.email,
+                      }
+                    : null
+                }
+                signOutHref="/cdn-cgi/access/logout"
+                signOutLabel="Sign out"
+              />
+            </>
+          }
+        />
         <Slot />
         <Layout.SupportingPane>
           {activeCompanion.value === CHAT_PANEL.id && (

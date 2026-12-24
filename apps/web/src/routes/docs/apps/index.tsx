@@ -85,8 +85,7 @@ export default component$(() => {
   return (
     <Layout.Pane role="primary">
       <Layout.PaneHeader title="How apps work" />
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid max-w-3xl content-start gap-4 text-body-large text-on-surface">
+      <Layout.PaneContent width="text">
         <p>
           Apps are the parts of this site you open from the rails: Contacts,
           Messages and Maps from the navigation rail, and panels such as Contact
@@ -184,7 +183,7 @@ export default component$(() => {
           with Remove and Add back, and your choice kept in the same list in
           this browser.
         </p>
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

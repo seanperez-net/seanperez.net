@@ -29,23 +29,28 @@ export default component$(() => {
           titleHref={knobs.values.titleLink ? "#" : undefined}
           headingLevel={knobs.values.headingLevel === "1" ? 1 : 2}
           class="w-full rounded-lg"
-        >
-          {knobs.values.menuButton && (
-            <IconButton q:slot="leading" icon="menu" label="Menu" />
-          )}
-          {knobs.values.search && (
-            <Search.Root q:slot="pane" layout="docked">
-              <Search.Bar size="compact" />
-            </Search.Root>
-          )}
-          {knobs.values.avatar && (
-            <AccountMenu
-              user={{ name: "Ada Lovelace", email: "ada@example.com" }}
-              presence="online"
-              signOutHref="#"
-            />
-          )}
-        </TopAppBar>
+          leading={
+            knobs.values.menuButton ? (
+              <IconButton icon="menu" label="Menu" />
+            ) : undefined
+          }
+          pane={
+            knobs.values.search ? (
+              <Search.Root layout="docked">
+                <Search.Bar size="compact" />
+              </Search.Root>
+            ) : undefined
+          }
+          trailing={
+            knobs.values.avatar ? (
+              <AccountMenu
+                user={{ name: "Ada Lovelace", email: "ada@example.com" }}
+                presence="online"
+                signOutHref="#"
+              />
+            ) : undefined
+          }
+        />
       </Knobs>
     </>
   );

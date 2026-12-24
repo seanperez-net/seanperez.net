@@ -133,8 +133,7 @@ export default component$(() => {
   return (
     <Layout.Pane role="primary">
       <Layout.PaneHeader title="Devices" />
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid max-w-3xl content-start gap-4">
+      <Layout.PaneContent width="text">
         <Card.Root variant="filled" data-device={THIS_DEVICE_NODE_ID}>
           <Card.Header>
             <Card.Title>{device.value?.name ?? "This device"}</Card.Title>
@@ -220,7 +219,7 @@ export default component$(() => {
             ))}
           </List.Root>
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

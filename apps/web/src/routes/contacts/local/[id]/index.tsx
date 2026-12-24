@@ -70,6 +70,7 @@ export default component$(() => {
             backHref="/contacts/"
             backLabel="Back to contacts"
           />
+          <Layout.PaneContent>
           <EmptyState
             size="sm"
             icon="person_search"
@@ -78,6 +79,7 @@ export default component$(() => {
             description="Your contacts are kept only in the browser you made or imported them in, and ones deleted forever are gone."
             live={false}
           />
+          </Layout.PaneContent>
         </>
       )}
     </>

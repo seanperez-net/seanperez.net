@@ -124,8 +124,7 @@ export default component$(() => {
   return (
     <Layout.Pane role="primary">
       <Layout.PaneHeader title="Confirm your message" />
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid max-w-3xl content-start justify-items-start gap-4">
+      <Layout.PaneContent width="text" align="start">
         {confirm.value?.verified ? (
           <>
             <p role="status" class="text-body-large text-on-surface">
@@ -168,7 +167,7 @@ export default component$(() => {
             {STATE_TEXT[link.value.state]}
           </p>
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

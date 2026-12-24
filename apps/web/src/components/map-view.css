@@ -60,12 +60,16 @@
 [data-map-view] .maplibregl-ctrl-bottom-right {
   inset-block-end: calc(var(--map-ctrl-inset) + var(--map-safe-bottom, 0px));
 }
-/* The bottom-end corner is a ROW on the map's foot: the scale beside the credits, both on the
- * bottom line (owner 2026-12-11: stacked, the open credits pushed the scale and the info button
- * up the map). */
+/* The credits and their info button are at the bottom START, the scale alone at the bottom END
+ * (owner 2026-12-15), clear of the side panel's toggle. The credits wrap before they reach it. */
+[data-map-view] .maplibregl-ctrl-bottom-left {
+  max-inline-size: calc(
+    100% - var(--map-ctrl-inset) - var(--map-ctrl-gap) - var(--map-scale-max) -
+      var(--map-scale-end)
+  );
+}
 [data-map-view] .maplibregl-ctrl-bottom-right {
-  flex-direction: row;
-  align-items: end;
+  inset-inline-end: var(--map-scale-end);
 }
 /* A phone on its side: the credits on the rails' bottom margin, level with light / dark and the
    side toggle (owner 2026-12-11). */
@@ -83,7 +87,13 @@
 /* ── Scale and attribution: body-small on a surface-container chip ─────────────────────────── */
 [data-map-view] .maplibregl-ctrl-scale {
   @apply text-body-small;
-  padding-inline: 6px;
+  /* MapLibre sets the WIDTH to the distance the label names: nothing may stretch or shrink it. */
+  flex: none;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding-inline: 0;
+  text-align: center;
+  white-space: nowrap;
   border-color: currentColor;
   border-radius: 0 0 var(--radius-xs) var(--radius-xs);
   background-color: var(--color-surface-container);
@@ -108,14 +118,14 @@
 }
 /* Compact (MapLibre: a map 640px wide or less): open at load, folded behind the info button on
    the first drag, as OSMF's attribution guidelines allow ("may use a mechanism to fade/collapse
-   the attribution" on map interaction). A 32dp pill, the button at its end. */
+   the attribution" on map interaction). A 32dp pill, the button at its start. */
 @media screen {
   [data-map-view] .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
     min-block-size: 32px;
     min-inline-size: 32px;
     margin: 0;
     padding-block: 6px;
-    padding-inline: 0 32px;
+    padding-inline: 32px 0;
     box-sizing: border-box;
     border-radius: var(--radius-full);
     background-color: var(--color-surface-container);
@@ -123,7 +133,7 @@
   }
   [data-map-view]
     .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact-show {
-    padding-inline: 12px 36px;
+    padding-inline: 36px 12px;
     border-radius: var(--radius-lg);
   }
   [data-map-view] .maplibregl-ctrl-attrib.maplibregl-compact::after {
@@ -134,9 +144,9 @@
 [data-map-view] .maplibregl-ctrl-attrib-button {
   @apply touch-target focus-ring;
   inset: auto;
-  /* At the box's bottom end: beside the credits' last line while open, the pill's end folded. */
+  /* At the box's bottom start: beside the credits' last line while open, the pill itself folded. */
   inset-block-end: 0;
-  inset-inline-end: 0;
+  inset-inline-start: 0;
   inline-size: 32px;
   block-size: 32px;
   border-radius: var(--radius-full);
@@ -181,12 +191,6 @@
           var(--map-safe-bottom, 0px)
       )
     );
-  }
-  /* The scale shares the button's row: it stands aside by the button (32dp) and the gap. */
-  [data-map-view]
-    .maplibregl-ctrl-bottom-right:has(.maplibregl-ctrl-attrib-button)
-    .maplibregl-ctrl-scale {
-    margin-inline-end: calc(32px + var(--map-ctrl-gap));
   }
   [data-map-view] .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
     padding-inline: 0;

@@ -1,6 +1,6 @@
 import { component$ } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
-import { EmptyState } from "@seanperez/ui";
+import { EmptyState, Layout } from "@seanperez/ui";
 import { pageHead } from "../../seo";
 
 /**
@@ -11,14 +11,14 @@ import { pageHead } from "../../seo";
 export default component$(() => (
   // The library's EmptyState (2026-11-24). The detail pane is `bleed` (for the conversation), so
   // the pane's one body is this wrapper, which centres the state in the pane.
-  <div class="grid h-full place-items-center">
+  <Layout.PaneContent align="center">
     <EmptyState
       size="sm"
       icon="chat"
       headline="Select a conversation"
       live={false}
     />
-  </div>
+  </Layout.PaneContent>
 ));
 
 export const head: DocumentHead = ({ url }) => pageHead("/messages/", url);

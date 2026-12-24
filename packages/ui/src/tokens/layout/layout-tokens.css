@@ -12,9 +12,6 @@
   --layout-margin-compact: 16px;
   --layout-margin-medium: 24px;
 
-  /* Gutter between grid columns: 8dp minimum. */
-  --layout-gutter: 8px;
-
   /* Gap between two panes. */
   --layout-pane-spacer: 24px;
   /* M3's fixed pane in a fixed-and-flexible layout (list-detail's list): 360dp by default
@@ -32,7 +29,6 @@
 
   /* Navigation rail (leading) and its docked drawer. */
   --layout-rail-width: 88px;
-  --layout-nav-width: 256px;
   --layout-drawer-width: 360px;
   /* e-store's floating drawer card (and the docked one): 240px wide (e-store's `w-60` and its
      md-density docked width), on e-store's `--layout-drawer-bg`. The color is e-store's choice
@@ -44,22 +40,18 @@
   /* Companion rail (trailing) and the supporting pane it opens. */
   --layout-trail-width: 56px;
   --layout-support-expanded: 320px;
-  --layout-side-sheet-max: 400px;
 
-  /* Top app bar and every pane header: 64dp. */
-  --layout-app-bar-height: 64px;
+  /* EVERY header (the top app bar, every pane's, the drawer's): its height, and the space between
+     its buttons, which is also the space from the last one to the edge. M3 small app bar: 48dp
+     boxes side by side, 4dp at the ends, so a 40dp button is 8dp from the next and from the edge
+     (m3.material.io/components/app-bars/specs, read 2026-12-15; owner: one shared variable). */
   --layout-pane-header: 64px;
+  --layout-header-gap: 8px;
+  /* Under a pane's header, before its content. */
   --layout-pane-header-gap: 16px;
-
-  /* Smallest touch target. */
-  --layout-touch-target: 48px;
 
   /* Insets inside the bars and the drawer. They size TRACKS of the ruler grids in layout.css:
      the parts themselves carry no padding and no margin. */
-  /* Either side of the top app bar's title (M3: 12dp between a leading icon and the title). */
-  --layout-app-bar-title-inset: 12px;
-  /* Either side of the app bar's middle column (the search bar). */
-  --layout-app-bar-pane-inset: 8px;
   /* M3 navigation drawer: 12dp from the drawer's edge to a row, rows 56dp high, 16dp inside. */
   --layout-drawer-inset: 12px;
   --layout-drawer-row-height: 56px;

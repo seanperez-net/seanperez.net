@@ -81,6 +81,7 @@ export default component$(() => {
         backLabel="Back to contacts"
       />
       {/* The action in EmptyState's own row (empty-state.md "Slot"); h3 under the pane's h2. */}
+      <Layout.PaneContent>
       <EmptyState
         size="sm"
         icon="person"
@@ -96,6 +97,7 @@ export default component$(() => {
           onClick$={restore$}
         />
       </EmptyState>
+      </Layout.PaneContent>
     </>
   ) : row.value.profile ? (
     <ContactProfile

@@ -19,6 +19,8 @@ const box = (page: Page, sel: string) =>
 
 async function openSupport(page: Page) {
   const scaffold = page.locator(".layout-scaffold");
+  // Resumed first: below 840px a server-rendered open panel starts collapsed (`Layout.Root`).
+  await expect(scaffold).toHaveAttribute("data-resumed", "");
   if ((await scaffold.getAttribute("data-support")) !== "expanded")
     await page.locator("[data-layout-trail]").getByRole("button", { name: "Contact me" }).click();
   await expect(scaffold).toHaveAttribute("data-support", "expanded");
@@ -31,7 +33,8 @@ test.describe("from 600px", () => {
   test("a pane keeps its minimum width and scrolls as a whole; gap and corners kept; the map is fluid", async ({ page }) => {
     await page.setViewportSize({ width: 700, height: 800 });
     for (const url of ["/messages/sean-perez/", "/contacts/"]) {
-      await page.goto(url);
+      // Idle first: the loop leaves this page for the next (the WebKit freeze, PLAN.md 2026-12-16).
+      await page.goto(url, { waitUntil: "networkidle" });
       await openSupport(page);
       const m = await page.evaluate(() => {
         const main = document.querySelector("main")!;
@@ -71,7 +74,8 @@ test.describe("from 600px", () => {
     const menu = page.locator("[data-layout-rail] button").first();
     await menu.click();
     await page.mouse.move(400, 500);
-    await page.waitForTimeout(800);
+    // Its track slides open: measured once it is at its full width.
+    await expect.poll(async () => Math.round((await box(page, "#layout-drawer")).width)).toBe(240);
     const rail = await box(page, "[data-layout-rail]");
     const drawer = await box(page, "#layout-drawer");
     const main = await box(page, "main");
@@ -89,22 +93,53 @@ test.describe("from 600px", () => {
   });
 });
 
+// Sean's thread, which builds have: the composer without a sent bubble (a message to Sean opens
+// Contact me, it leaves no bubble). The bubble's width and menu are the `@dev` test below.
 for (const size of [
   { width: 390, height: 844 },
   { width: 1280, height: 800 },
 ]) {
-  test(`Messages ${size.width}px: Send inside the box, the box as wide as the bubbles, menus beside it, scrollbar at the pane's edge`, async ({ page }) => {
+  test(`Sean's thread ${size.width}px: Send inside the box, the box on the pane's margins, scrollbar at the pane's edge`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto("/messages/sean-perez/");
+    await expect(page.locator("[data-chat-composer] textarea")).toBeVisible();
+    const m = await page.evaluate(() => {
+      const r = (e: Element) => e.getBoundingClientRect();
+      const form = document.querySelector("[data-chat-composer]")!;
+      const o = r(form.querySelector("textarea")!.closest("[data-qds-text-field]") ?? form.firstElementChild!);
+      const s = r(form.querySelector("button[type=submit]")!);
+      let scroller: Element = document.querySelector("main [role=log]")!;
+      while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement!;
+      const pane = r(form.closest("[data-qds-detail-pane]") ?? document.querySelector("main")!);
+      return {
+        sendInside: s.left >= o.left && s.right <= o.right && s.top >= o.top && s.bottom <= o.bottom,
+        start: Math.round(o.left - pane.left),
+        scrollerEnd: Math.round(r(scroller).right - pane.right),
+        below: o.bottom <= pane.bottom,
+      };
+    });
+    expect(m).toEqual({ sendInside: true, start: size.width < 600 ? 16 : 24, scrollerEnd: 0, below: true });
+  });
+}
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  test(`Messages ${size.width}px: Send inside the box, the box as wide as the bubbles, menus beside it, scrollbar at the pane's edge`,
+    // The Assistant's thread: hidden in builds (`demo/wip.ts`).
+    { tag: "@dev" }, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto("/messages/assistant/");
     const field = page.locator("[data-chat-composer] textarea");
     const text = "A message long enough to fill the whole bubble width on any screen size here, so it wraps onto more lines than one.";
     await field.fill(text);
     await field.press("Enter");
-    const bubble = page.locator("main li").filter({ hasText: text }).last();
+    const bubble = page.locator("main [role=log] li").filter({ hasText: text }).last();
     await expect(bubble).toBeVisible();
     const m = await page.evaluate((t) => {
       const r = (e: Element) => e.getBoundingClientRect();
-      const li = [...document.querySelectorAll("main li")].filter((l) => l.textContent?.includes(t)).pop()!;
+      const li = [...document.querySelectorAll("main [role=log] li")].filter((l) => l.textContent?.includes(t)).pop()!;
       // The bubble is the message's paragraph (`ChatMessageBubble`).
       const bub = [...li.querySelectorAll("p")].find((e) => e.textContent?.includes(t))!;
       const form = document.querySelector("[data-chat-composer]")!;
@@ -138,43 +173,3 @@ for (const size of [
     expect(m.boxStart - m.paneStart).toBe(size.width < 600 ? 16 : 24);
   });
 }
-
-test.describe("app bar on the page's grid", () => {
-  test.skip(({ isMobile }) => isMobile, "from 600px only");
-  // Owner 2026-12-14: "why the buttons are not in their grid in the header". The app bar's search
-  // ends on the last pane's margin line, where that pane header's buttons end, side panel open or
-  // closed; the account button is centred on the companion rail.
-  for (const width of [1000, 1280]) {
-    test(`${width}px: search ends with the pane header's buttons; account over the companion rail`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto("/messages/sean-perez/");
-      const measure = () =>
-        page.evaluate(() => {
-          const r = (e: Element) => e.getBoundingClientRect();
-          const search = r(document.querySelector("header [aria-label='Search the site']")!);
-          const account = r(document.querySelector("header [aria-label^='Account']")!);
-          const trail = r(document.querySelector("[data-layout-trail]")!);
-          // The buttons in the header row of whichever pane is last on screen.
-          const panes = [...document.querySelectorAll(".scaffold-support > div, [data-qds-detail-pane]")].filter((e) => r(e).width > 40 && getComputedStyle(e).visibility !== "hidden");
-          const last = panes.sort((a, b) => r(b).right - r(a).right)[0];
-          const ends = [...last.querySelectorAll("button")].filter((b) => r(b).width > 0 && r(b).top < 130).map((b) => Math.round(r(b).right));
-          return {
-            searchEnd: Math.round(search.right),
-            paneButtonsEnd: Math.max(...ends),
-            accountCentre: Math.round(account.left + account.width / 2),
-            trailCentre: Math.round(trail.left + trail.width / 2),
-          };
-        });
-      for (const open of [false, true]) {
-        const sup = await page.locator(".layout-scaffold").getAttribute("data-support");
-        if ((sup === "expanded") !== open) {
-          await page.locator("[data-layout-trail]").getByRole("button", { name: "Contact me" }).click();
-          await page.waitForTimeout(700);
-        }
-        const m = await measure();
-        expect(m.searchEnd, `side panel ${open ? "open" : "closed"}`).toBe(m.paneButtonsEnd);
-        expect(m.accountCentre).toBe(m.trailCentre);
-      }
-    });
-  }
-});

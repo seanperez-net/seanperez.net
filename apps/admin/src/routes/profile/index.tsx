@@ -125,18 +125,20 @@ export default component$(() => {
   };
   return (
     <Layout.Pane role="primary">
-      <Layout.PaneHeader title="Profile">
-        {/* The owner's page on the SITE (another host): a plain new-tab link, not the router. */}
-        <Button
-          type="link"
-          href={`${siteOrigin(loc.url)}/contacts/sean-perez/`}
-          target="_blank"
-          look="text"
-          label="View profile"
-        />
-      </Layout.PaneHeader>
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid max-w-3xl content-start gap-6">
+      <Layout.PaneHeader title="Profile"
+
+        // The owner's page on the SITE (another host), in a new tab.
+        actions={[
+          {
+            id: "view",
+            look: "text",
+            label: "View profile",
+            href: `${siteOrigin(loc.url)}/contacts/sean-perez/`,
+            target: "_blank",
+          },
+        ]}
+      />
+      <Layout.PaneContent width="text" gap="lg">
         {!loaded.value.ok ? (
           <p role="alert" class="text-body-large text-error">
             The profile table does not exist yet. Apply the migrations to this
@@ -259,7 +261,7 @@ export default component$(() => {
             </Form>
           </>
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

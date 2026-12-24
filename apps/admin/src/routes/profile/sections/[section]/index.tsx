@@ -361,8 +361,7 @@ export default component$(() => {
         backHref="/profile/sections/"
         backLabel="Back to profile sections"
       />
-      {/* The pane's ONE body element (layout.md). */}
-      <div class="grid max-w-3xl content-start gap-6">
+      <Layout.PaneContent width="text" gap="lg">
         {!section ? (
           <EmptyState
             size="sm"
@@ -485,7 +484,7 @@ export default component$(() => {
             </Modal.Root>
           </>
         )}
-      </div>
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

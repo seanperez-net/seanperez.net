@@ -32,8 +32,9 @@ export default component$(() => {
         title={post.value.title}
         subtitle={formatDate(post.value.published)}
       />
-      {/* The pane's ONE body element (layout.md). */}
-      <Markdown html={post.value.html} />
+      <Layout.PaneContent>
+        <Markdown html={post.value.html} />
+      </Layout.PaneContent>
     </Layout.Pane>
   );
 });

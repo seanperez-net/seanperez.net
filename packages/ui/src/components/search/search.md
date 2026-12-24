@@ -70,7 +70,7 @@ time (Qwik keeps unprojected content: next.qwik.dev/docs/core/slots, "Unprojecte
 `aria-label`, `size` (`default` 56dp min 360px | `compact` 48dp), `name` (`q`), `inputId`,
 `searchIcon` (`search`), `backIcon` (`arrow_back`), `backLabel` (`Close search`), `clearIcon`
 (`close`), `clearLabel` (`Clear search`). Docked only: the back button shows while open at the
-default size; the list opens on focus (default) or on typing (`compact`).
+default size; the list opens on focus (default) or on typing (`compact`). `onClose$` (NEW 2026-12-23, docked): one X at the bar's end, always shown, inside the box: it clears the text, or with none calls `onClose$`; its name is `clearLabel` or `closeLabel` (`Close search`).
 
 `Search.View`: `placeholder`, `name`, `resultsLabel` (`Results`, the listbox's name), `backIcon`,
 `backLabel`, `clearIcon`, `clearLabel`, `class` (the list). Named slot `filters` (NEW,

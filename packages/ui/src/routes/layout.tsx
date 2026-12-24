@@ -190,41 +190,49 @@ export default component$(() => {
     >
       <Layout.Rail />
       <Layout.Drawer />
-      <Layout.AppBar>
-        {/* `adaptive`: a search icon below 600px that opens the full-screen view, the docked
-            bar from 600px. Its results are the matching pages. It does NOT filter the drawer
-            (owner, 2026-11-23: no M3 search in the app bar does that). */}
-        <Search.Root q:slot="pane" layout="adaptive" bind:query={query}>
-          <Search.Trigger label="Search components" />
-          <Search.Bar size="compact" placeholder="Search components" />
-          <Search.View placeholder="Search components">
-            {pages
-              .filter((page) =>
-                page.label
-                  .toLowerCase()
-                  .includes(query.value.trim().toLowerCase()),
-              )
-              .map((page) => (
-                <Search.Item
-                  key={page.href}
-                  label={page.label}
-                  href={page.href}
-                />
-              ))}
-          </Search.View>
-        </Search.Root>
-        {/* A fixed demo person: the playground has no auth. Sign out is a link back home;
-            the signing in and out in the page is on /account-menu/. */}
-        <AccountMenu
-          user={{
-            id: "demo-user-1",
-            name: "Ada Lovelace",
-            email: "ada@example.com",
-          }}
-          items={[{ label: "Account menu demo", href: "/account-menu/" }]}
-          signOutHref="/"
-        />
-      </Layout.AppBar>
+      <Layout.AppBar
+        pane={
+          <>
+            {/* `adaptive`: a search icon below 600px that opens the full-screen view, the docked
+                bar from 600px. Its results are the matching pages. It does NOT filter the drawer
+                (owner, 2026-11-23: no M3 search in the app bar does that). */}
+            <Search.Root layout="adaptive" bind:query={query}>
+              <Search.Trigger label="Search components" />
+              <Search.Bar size="compact" placeholder="Search components" />
+              <Search.View placeholder="Search components">
+                {pages
+                  .filter((page) =>
+                    page.label
+                      .toLowerCase()
+                      .includes(query.value.trim().toLowerCase()),
+                  )
+                  .map((page) => (
+                    <Search.Item
+                      key={page.href}
+                      label={page.label}
+                      href={page.href}
+                    />
+                  ))}
+              </Search.View>
+            </Search.Root>
+          </>
+        }
+        trailing={
+          <>
+            {/* A fixed demo person: the playground has no auth. Sign out is a link back home;
+                the signing in and out in the page is on /account-menu/. */}
+            <AccountMenu
+              user={{
+                id: "demo-user-1",
+                name: "Ada Lovelace",
+                email: "ada@example.com",
+              }}
+              items={[{ label: "Account menu demo", href: "/account-menu/" }]}
+              signOutHref="/"
+            />
+          </>
+        }
+      />
       {/* `/list-detail/` renders `Layout.ListDetail` as the pane's one root: full bleed there. */}
       <Layout.Pane
         role="primary"
@@ -291,11 +299,6 @@ export default component$(() => {
         )}
       </Layout.SupportingPane>
       <Layout.CompanionRail />
-      <Layout.Footer>
-        <p>
-          The playground of @seanperez/ui. Not part of the published library.
-        </p>
-      </Layout.Footer>
     </Layout.Root>
   );
 });

@@ -23,6 +23,9 @@ export const THEME_COLOR_ROLE = "--color-surface-container";
 /** The source color the token files were made for: where the sliders start. */
 export const DEFAULT_SOURCE_COLOR = "#415f91";
 
+/** The whole site's layout mode: "compact", or unset for the default. */
+export const LAYOUT_MODE_KEY = "seanperez-layout-mode";
+
 const read = (key: string): string | null => {
   try {
     return localStorage.getItem(key);
@@ -64,6 +67,18 @@ export const applyColorMode = (mode: ColorMode) => {
   }
   write(THEME_STORAGE_KEY, mode === "auto" ? null : mode);
   syncThemeColorMeta();
+};
+
+/**
+ * Puts the layout mode on `<html>` (`data-layout-mode`) and saves it. `layout.css` takes the
+ * margins, the pane spacer and the pane corners from it; `ThemeModeScript` puts it back before
+ * the next page's first paint. Owner 2026-12-15: "make compact change the whole site".
+ */
+export const applyLayoutMode = (mode: "default" | "compact") => {
+  const { dataset } = document.documentElement;
+  if (mode === "compact") dataset.layoutMode = mode;
+  else delete dataset.layoutMode;
+  write(LAYOUT_MODE_KEY, mode === "compact" ? mode : null);
 };
 
 /** Puts generated colors on the page and saves them; `null` goes back to the token files. */
