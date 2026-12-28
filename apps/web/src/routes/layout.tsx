@@ -13,6 +13,7 @@ import {
   useVisibleTask$,
 } from "@qwik.dev/core";
 import { UpdateNotice } from "../components/update-notice";
+import { InstalledAppOffline } from "../components/installed-app-offline";
 import { useLocation, type RequestHandler } from "@qwik.dev/router";
 import { AccountMenu, Layout, Snackbar } from "@seanperez/ui";
 import type {
@@ -519,6 +520,8 @@ export default component$(() => {
         <MessagesWindowHost />
         {/* "New version available · Reload" after a deploy (audit L2): renders nothing. */}
         <UpdateNotice />
+        {/* The installed app stores the main pages for offline use: renders nothing. */}
+        <InstalledAppOffline />
         {/* Always mounted (see the task above). No `header`: the pane titles itself with the open
           companion's label. The body is the open companion's panel, nothing while closed (so
           Turnstile's script loads only once Contact is opened). */}

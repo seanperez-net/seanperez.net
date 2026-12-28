@@ -14,7 +14,8 @@
 // the network again as soon as there is one. A plain worker, no Workbox (keep it basic):
 //
 // - INSTALL: every file of this build (`build/`, `assets/`: Qwik's chunks, CSS, fonts, the map
-//   worker) plus the main pages, into `spn-build-<version>`. All chunks, not only the ones used:
+//   worker) plus the offline page, into `spn-build-<version>`; the pages the visitor has open go
+//   into `spn-pages-<version>` (2026-12-28, below). All chunks, not only the ones used:
 //   Qwik loads an event handler's chunk on first use, so a chunk not stored is a button that does
 //   nothing offline. The list and the version come from the build (`scripts/sw-manifest.ts`):
 //   the router exposes no file list to a service worker in rc.5. Files an earlier build already
@@ -82,7 +83,15 @@ function cacheKey(request: Request): Request | string {
 }
 const TILES_MAX = 800;
 const OFFLINE_URL = "/offline/";
-/** Stored at install. A page that fails here is skipped; it is stored when visited instead. */
+/**
+ * The main pages, stored only for the INSTALLED app (2026-12-28; the page says when it runs
+ * standalone: `components/installed-app-offline.tsx`, message "spn:installed"). Every page is a
+ * server render (28-49 ms of Worker CPU; Workers Free allows 10 ms), and storing all of them at
+ * install cost 8 renders per new visitor and again after each deploy, for copies used only offline
+ * (online every page and its data are network first; `<Link>` prefetches JS and loader JSON, never
+ * HTML; RULE 3 panel, 2026-12-28). A browser tab stores `OFFLINE_URL` and the pages it has open at
+ * install (`openPages`), and every page it visits after that.
+ */
 const SHELL_PAGES = [
   "/",
   "/contacts/",
@@ -198,28 +207,67 @@ self.addEventListener("install", (event) => {
             .map((url) => new Request(url, { cache: "reload" })),
         );
       }
+      await storePage(OFFLINE_URL, cache, OFFLINE_URL);
+      // The page that registered this worker loaded before the worker existed, so nothing stored
+      // it: store the pages open now, so the page the visitor came to opens offline too.
+      const pages = await caches.open(PAGES);
       await Promise.all(
-        SHELL_PAGES.map(async (path) => {
-          try {
-            const response = await fetch(path, {
-              cache: "reload",
-              credentials: "omit",
-            });
-            if (storable(response)) await cache.put(path, response);
-          } catch {
-            // Offline mid-install, or the page is gone: stored on its first visit instead.
-          }
-        }),
+        (await openPages()).map((path) =>
+          storePage(path, pages, cacheKey(new Request(path))),
+        ),
       );
       await self.skipWaiting();
     })(),
   );
 });
 
+/** Same-origin paths (with their query) of the windows open on this site, controlled or not. */
+async function openPages(): Promise<string[]> {
+  const windows = await self.clients.matchAll({
+    type: "window",
+    includeUncontrolled: true,
+  });
+  const paths = new Set<string>();
+  for (const client of windows) {
+    const url = new URL(client.url);
+    if (url.origin === self.location.origin && url.pathname !== OFFLINE_URL)
+      paths.add(url.pathname + url.search);
+  }
+  return [...paths];
+}
+
+/** Fetches one page past the HTTP cache, without cookies, and keeps it if it may be kept. */
+async function storePage(
+  path: string,
+  cache: Cache,
+  key: Request | string,
+): Promise<void> {
+  try {
+    const response = await fetch(path, {
+      cache: "reload",
+      credentials: "omit",
+    });
+    if (storable(response)) await cache.put(key, response);
+  } catch {
+    // Offline mid-install, or the page is gone: stored on its first visit instead.
+  }
+}
+
+/** The installed app (see `SHELL_PAGES`): stores each main page this build has no copy of yet. */
+async function storeShellPages(): Promise<void> {
+  const pages = await caches.open(PAGES);
+  for (const path of SHELL_PAGES) {
+    if (await savedCopy(path, PAGES)) continue;
+    // One at a time: a cold edge renders each page, and a burst is what Workers Free refuses.
+    await storePage(path, pages, path);
+  }
+}
+
 // "Which build are you?" (`components/update-notice.tsx`): a page compares the answer with its own
 // `<html q:manifest-hash>` and offers a reload only when they differ.
 self.addEventListener("message", (event) => {
   if (event.data === "spn:build?") event.ports[0]?.postMessage(BUILD.qwik);
+  else if (event.data === "spn:installed") event.waitUntil(storeShellPages());
 });
 
 self.addEventListener("activate", (event) => {
@@ -244,7 +292,11 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-/** Network first; keeps a copy in `cacheName`; offline, the newest copy we have. */
+/**
+ * Network first; keeps a copy in `cacheName`; offline, the newest copy we have. A server error
+ * (5xx: Cloudflare's 1102 / 503 when the Worker is over its limits, 2026-12-28) is treated like
+ * being offline: the saved copy if there is one, else the error itself.
+ */
 async function networkFirst(
   request: Request,
   cacheName: string,
@@ -254,6 +306,7 @@ async function networkFirst(
   const key = cacheKey(request);
   try {
     const response = await fetch(request);
+    if (response.status >= 500) return (await savedCopy(key, cacheName)) ?? response;
     if (storable(response, allowPrivate)) {
       const copy = response.clone();
       // A failed write (quota, a cache deleted by activate) only loses this copy (audit L8).
