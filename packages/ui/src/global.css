@@ -56,10 +56,9 @@
   --safe-inline-end: var(--safe-left);
 }
 
-/* The supporting pane's two modes (names from e-store's `global.css`): below 600px it fills the
- * primary pane's cell while open; from 600px it is always beside the primary pane at its own
- * width (2026-12-12, owner, Google Calendar's side panel; the 840px line and the squeeze into a
- * sheet are gone). */
+/* The supporting pane's two modes (names from e-store's `global.css`): below 600px a bottom sheet
+ * (owner 2026-12-23); from 600px a 320dp pane, beside the primary pane from 840px and floating
+ * over its end from 600 to 839px (`sm:max-md:` in `layout.tsx`, owner 2026-12-27). */
 @custom-variant support-sheet {
   @media (width < 600px) {
     @slot;

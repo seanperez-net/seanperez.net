@@ -30,8 +30,29 @@ async function openSupport(page: Page) {
 test.describe("from 600px", () => {
   test.skip(({ isMobile }) => isMobile, "from 600px only");
 
-  test("a pane keeps its minimum width and scrolls as a whole; gap and corners kept; the map is fluid", async ({ page }) => {
-    await page.setViewportSize({ width: 700, height: 800 });
+  test("600-839px: the side pane floats over the page, which keeps its width; from 840px it is beside, gap and corners kept", async ({ page }) => {
+    // Owner 2026-12-27: beside the page below 840px left it 136px at 640px (every page scrolled
+    // sideways, the map shrank under its credits), so there the pane floats over its end.
+    for (const url of ["/messages/sean-perez/", "/contacts/", "/maps/"]) {
+      await page.setViewportSize({ width: 700, height: 800 });
+      await page.goto(url, { waitUntil: "networkidle" });
+      await openSupport(page);
+      const f = await page.evaluate(() => {
+        const main = document.querySelector("main")!;
+        const a = main.getBoundingClientRect(), s = document.querySelector("#layout-support")!.getBoundingClientRect();
+        return {
+          sideways: main.scrollWidth > main.clientWidth,
+          over: s.left > a.left && Math.abs(s.right - a.right) <= 1,
+          mainWidth: Math.round(a.width),
+          pageSideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      expect(f.sideways, url).toBe(false);
+      expect(f.over, url).toBe(true);
+      expect(f.mainWidth, url).toBeGreaterThan(500);
+      expect(f.pageSideways, url).toBe(0);
+    }
+    await page.setViewportSize({ width: 960, height: 800 });
     for (const url of ["/messages/sean-perez/", "/contacts/"]) {
       // Idle first: the loop leaves this page for the next (the WebKit freeze, PLAN.md 2026-12-16).
       await page.goto(url, { waitUntil: "networkidle" });
@@ -48,9 +69,9 @@ test.describe("from 600px", () => {
           pageSideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       });
-      // The pane is narrower than its content, which holds the 360px minimum, and it scrolls.
-      expect(m.shown, url).toBeLessThan(360);
-      expect(m.content, url).toBeGreaterThanOrEqual(360);
+      // Beside it the page keeps at least its 360px minimum, so nothing scrolls sideways.
+      expect(m.shown, url).toBeGreaterThanOrEqual(360);
+      expect(m.content, url).toBe(m.shown);
       // The side pane sits beside it, not over it: the gap shows, every corner is round.
       expect(m.gap, url).toBe(24);
       for (const r of m.radii) expect(parseFloat(r), url).toBeGreaterThan(0);

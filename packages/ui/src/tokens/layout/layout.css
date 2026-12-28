@@ -114,14 +114,12 @@
   .layout-scaffold[data-nav="open"]:has([data-layout-drawer]) {
     --layout-scaffold-nav: var(--layout-drawer-panel-width);
   }
-  /* Expanded, from 840px; from 600px only once the page has resumed (`Layout.Root`: a
-   * server-rendered open pane starts collapsed below 840px, where the panes do not fit). */
-  .layout-scaffold[data-support="expanded"][data-resumed] {
-    --layout-scaffold-margin-end: 0px;
-    --layout-scaffold-support-spacer: var(--layout-pane-spacer);
-    --layout-scaffold-support: var(--layout-support-expanded);
-    --layout-scaffold-trail: var(--layout-edge-end);
-  }
+  /* Expanded: beside the primary pane from 840px only. From 600 to 839px the pane FLOATS over
+   * the primary pane's end (`layout.tsx` `supportingPane`, owner 2026-12-27: "analyze everything
+   * affected and then decide"): beside it, 320dp + the gap + both rails left the page 136px at
+   * 640px, every page then scrolled sideways and the map shrank under its credits. 840px is where
+   * the page keeps `--layout-body-min` beside it, M3's expanded class, and where the pane and the
+   * drawer already decide by themselves. */
   @media (width >= 840px) {
     .layout-scaffold[data-support="expanded"] {
       --layout-scaffold-margin-end: 0px;
@@ -142,6 +140,12 @@
  * 0 of 2 with this). Once resumed the pane is a bottom sheet with the page visible above it. */
 @media (width < 600px) {
   .layout-scaffold[data-support="expanded"]:not([data-resumed]) .scaffold-body {
+    visibility: hidden;
+  }
+}
+/* From 600 to 839px a server-rendered open pane would float in and out again: hidden until resume. */
+@media (600px <= width < 840px) {
+  .layout-scaffold:not([data-resumed]) .scaffold-support {
     visibility: hidden;
   }
 }
@@ -467,13 +471,25 @@
     [margin-end];
   @media (width < 600px) {
     --layout-trail-bar: 4rem;
-    grid-template-columns: [tabs-start] minmax(0, 1fr) [tabs-end toggle-start] 4rem [toggle-end];
+    /* The toggle's cell: its 48dp touch target (it was 64dp, for a 40dp button). */
+    grid-template-columns: [tabs-start] minmax(0, 1fr) [tabs-end toggle-start] 3rem [toggle-end];
+    /* Under the bar: the home indicator's inset only, not the browser tap floor
+     * (`--safe-tap-bottom`, global.css), owner 2026-12-27: "the margin on the bottom in iOS is too
+     * far up for the bottom bar". Measured 2026-11-30 (older Safari, the page under its bar): taps
+     * reached the page from 12px up (bar small) / 48px (bar full), so there the lowest 48px of the
+     * 64dp items may wake the browser instead; iOS 27's floating toolbar ends the page above it
+     * (simulator 2026-12-27). To confirm on the owner's iPhone. Small buttons keep the floor, and
+     * so does the page when the bar is hidden. */
     grid-template-rows:
       [tabs-start] var(--layout-trail-bar)
-      [tabs-end margin-start] var(--safe-tap-bottom)
+      [tabs-end margin-start] var(--safe-bottom)
       [margin-end];
     &[data-shown="false"] {
       --layout-trail-bar: 0;
+      grid-template-rows:
+        [tabs-start] 0
+        [tabs-end margin-start] var(--safe-tap-bottom)
+        [margin-end];
     }
   }
 }

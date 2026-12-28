@@ -151,8 +151,9 @@ Never decide visible layout from a window width in render (rule L19).
 
 | Width      | Rail   | Drawer                                   | Supporting pane                          | Companion rail |
 | ---------- | ------ | ---------------------------------------- | ---------------------------------------- | -------------- |
-| under 600  | hidden | modal `<dialog>` from the app bar's menu button | full screen above the bottom bar  | the bottom bar |
-| 600 and up | shown  | per `drawerType`; none without `drawerItems`    | beside the primary pane, 320dp    | trailing rail  |
+| under 600  | hidden | modal `<dialog>` from the app bar's menu button | bottom sheet above the bottom bar | the bottom bar |
+| 600 to 839 | shown  | per `drawerType`; none without `drawerItems`    | floats over the primary pane's end, 320dp | trailing rail |
+| 840 and up | shown  | per `drawerType`; none without `drawerItems`    | beside the primary pane, 320dp    | trailing rail  |
 
 Panes are square and edge to edge under 600px. From 600px they have 24px margins and the pane
 radius (`--layout-pane-radius`: 28px, 16px in compact mode), shared by the panes, the floating
@@ -217,11 +218,18 @@ Short on purpose. The reasons, proofs and measurements are in the history note.
 
 ### Supporting pane and companion rail
 
-- From 600px the supporting pane has its own track (320dp plus the 24dp spacer); the primary
-  pane takes what is left (owner 2026-12-12).
+- From 840px the supporting pane has its own track (320dp plus the 24dp spacer); the primary
+  pane takes what is left (owner 2026-12-12). From 600 to 839px it FLOATS over the primary
+  pane's end instead (owner 2026-12-27): beside it the page had 136px at 640px, so every page
+  scrolled sideways and the map shrank under its credits. The page keeps its width and stays
+  usable beside it; the floating drawer card's surface (`surface-container-low`), radius and
+  `shadow-2`; it slides in from the end edge. 840px is M3's expanded class, where the page keeps
+  `--layout-body-min` beside it (it is 352px from 840 to 847px: 8px of sideways scroll there).
 - Its panel does not scroll: header row, then the content, which is the only scroller.
-- Below 600px the companion rail is a bottom bar (the same `<nav>`, by CSS) and an open companion
-  is full screen above it, sliding up (owner 2026-12-11). Escape closes it.
+- Below 600px the companion rail is a bottom bar (the same `<nav>`, by CSS), its items sharing
+  its width equally (at least the 56dp pill each; the toggle's cell 48dp), on the home
+  indicator's inset only (owner 2026-12-27). An open companion is a bottom sheet above it
+  (owner 2026-12-23), half or full of the page's row by its handle. Escape closes it.
 - Opening moves focus to the pane's `data-autofocus` control, else its first control; Close
   gives focus back to the opener. `openCompanion(layout, id, opener?)` does the same from a page.
 - One `Layout.Root` passes `companions` for the current route and renders the pane's content by

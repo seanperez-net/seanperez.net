@@ -366,10 +366,11 @@ export const layoutVariants = tv({
       "justify-center",
       "px-3",
       "pt-4",
-      // The one bottom line (layout.css `--layout-rail-margin-bottom`, owner 2026-12-14): light
-      // / dark 8px over the tap floor, centred with the side toggle; the dialog pads the home
+      // The compact drawer is below 600px only: light / dark 8px over the bottom edge, centred
+      // with the bottom bar's end toggle (both on the home indicator's inset since owner
+      // 2026-12-27: "the margin on the bottom in iOS is too far up"); the dialog pads the home
       // indicator itself.
-      "pb-(--layout-rail-margin-bottom)",
+      "pb-2",
     ],
     // The scrolling part, docked and modal. e-store's drawer list is a `scrollbar-pane` with the
     // default track margins (20px at each end), so the bar never touches the header or the edge.
@@ -512,8 +513,8 @@ export const layoutVariants = tv({
     // M3 app bar subtitle: label-medium (12/16, 500, 0.5 tracking), on-surface-variant.
     paneSubtitle: ["truncate", "text-label-medium", "text-on-surface-variant"],
 
-    // The supporting pane is ONE `<aside>`: from 600px a pane in the support track, below 600px
-    // the primary pane's cell while open (`display: none` while closed there).
+    // The supporting pane is ONE `<aside>`: from 840px a pane in the support track, from 600 to
+    // 839px floating over the primary pane's end, below 600px a bottom sheet.
     supportingPane: [
       "scaffold-support",
       "hidden",
@@ -535,12 +536,32 @@ export const layoutVariants = tv({
       "support-pane:[--layout-slide-size:var(--layout-support-expanded)]",
       // `--field-bg` (the floated label's patch) follows the fill. The `.bg-surface*` rules in
       // `tokens/utilities.css` match the plain class only, not `md:` / `max-md:` variants.
-      "support-pane:[--field-bg:var(--color-surface)]",
+      // The fill and the motion of the pane BESIDE the page, from 840px (`md:`): from 600 to
+      // 839px it floats with its own (below).
+      "md:[--field-bg:var(--color-surface)]",
       "support-pane:flex",
       "support-pane:data-[expanded=false]:invisible",
-      "support-pane:transition-[visibility]",
-      "support-pane:duration-medium-2",
-      "support-pane:motion-reduce:transition-none",
+      "md:transition-[visibility]",
+      "md:duration-medium-2",
+      "md:motion-reduce:transition-none",
+      // From 600 to 839px it FLOATS over the primary pane's end instead of taking a track
+      // (`layout.css` "Expanded", owner 2026-12-27): the page keeps its width and stays usable
+      // beside it, like the floating drawer card on the other side (its surface, radius and
+      // level). Slides in from the end edge; hidden by the delayed `visibility` after (L26).
+      "sm:max-md:col-[body-col-start/body-col-end]",
+      "sm:max-md:justify-self-end",
+      "sm:max-md:w-(--layout-support-expanded)",
+      "sm:max-md:max-w-full",
+      "sm:max-md:z-(--z-scaffold-app-bar)",
+      "sm:max-md:rounded-(--layout-pane-radius)",
+      "sm:max-md:shadow-2",
+      "sm:max-md:[--field-bg:var(--color-surface-container-low)]",
+      "sm:max-md:transition-[translate,visibility]",
+      "sm:max-md:duration-medium-4",
+      "sm:max-md:ease-emphasized",
+      "sm:max-md:motion-reduce:transition-none",
+      "sm:max-md:data-[expanded=false]:translate-x-[calc(100%+var(--layout-pane-spacer))]",
+      "sm:max-md:rtl:data-[expanded=false]:-translate-x-[calc(100%+var(--layout-pane-spacer))]",
       // Below 600px, M3's STANDARD bottom sheet (owner 2026-12-23: "should those be bottom sheets
       // ... that way you can still see behind it"; until then full screen, 2026-12-11): at the
       // bottom of the page's row, above the bottom bar, the page usable above it; its height
@@ -580,7 +601,13 @@ export const layoutVariants = tv({
       // From 600px the panel is the pane's surface, of its final width (see `supportingPane`).
       "support-pane:layout-slide-content",
       "support-pane:rounded-(--layout-pane-radius)",
-      "bg-surface",
+      // Its fill per mode, never the plain `bg-surface` class: that class also sets `--field-bg`
+      // outside any layer (`tokens/utilities.css`), which beat the sheet's and the floating
+      // pane's own label patch (RULE 3 panel 2026-12-27, all three).
+      "md:bg-surface",
+      "sm:max-md:bg-surface-container-low",
+      // Floating, its title row takes the pane's fill too (as the sheet's, below).
+      "sm:max-md:[&>header]:bg-transparent",
       // Below 600px the bottom sheet's surface (`supportingPane`), its title row included.
       "support-sheet:bg-transparent",
       "support-sheet:[&>header]:bg-transparent",
@@ -610,6 +637,8 @@ export const layoutVariants = tv({
       // sliding up from behind it.
       "max-sm:bg-surface-container",
       "max-sm:z-(--z-scaffold-side-toggle)",
+      // From 600px above the floating pane (z app bar), which slides out from behind it.
+      "sm:z-[calc(var(--z-scaffold-app-bar)+1)]",
     ],
     // The companions: the rows between the inset and the toggle; they scroll when the window is
     // short (a phone on its side), as the rail's destinations do.
@@ -625,12 +654,15 @@ export const layoutVariants = tv({
       "[scrollbar-width:none]",
       "in-data-[shown=false]:invisible",
       "max-sm:col-[tabs]",
-      // The bar: the companions side by side, centred (M3 navigation bar).
+      // The bar: the companions side by side, sharing its width equally (M3 navigation bar: the
+      // items fill the bar). Equal shares, no gaps: at natural widths with 8dp gaps five Maps
+      // items needed 355px of a 338px row and the first was cut off (owner 2026-12-27: "all of
+      // the buttons don't fit").
       "max-sm:grid-flow-col",
-      "max-sm:auto-cols-max",
-      "max-sm:justify-center",
+      // `1fr` (not Tailwind's `auto-cols-fr`, `minmax(0,1fr)`): each column at least its item's
+      // own width (the 56dp pill or its label), so more than fit scroll instead of overlapping.
+      "max-sm:auto-cols-[1fr]",
       "max-sm:content-center",
-      "max-sm:gap-2",
       "max-sm:overflow-x-auto",
     ],
     // The side panel's ONE toggle, fixed at the bottom end (e-store's, after Google Calendar).
@@ -648,6 +680,11 @@ export const layoutVariants = tv({
       // standing on the lowest point a tap reaches (`--safe-tap-bottom`: the home indicator, or
       // a phone browser's tap zone; 0 elsewhere), as the bar's end cell (`layout-trail-rulers`).
       "bottom-[calc(var(--safe-tap-bottom)+--spacing(3))]",
+      // Below 600px it is the bottom bar's end cell, so it stands where the bar does: on the
+      // home indicator's inset (the bar left the browser tap floor, owner 2026-12-27).
+      "max-sm:bottom-[calc(var(--safe-bottom)+--spacing(3))]",
+      // The bar hidden, the peeking tab is a small button alone: back on the tap floor.
+      "max-sm:not-aria-expanded:bottom-[calc(var(--safe-tap-bottom)+--spacing(3))]",
       "z-(--z-scaffold-side-toggle)",
       "h-10",
       "w-12",
@@ -737,7 +774,8 @@ export const layoutVariants = tv({
       // (m3.material.io navigation bar specs; RULE 3 panel 2026-12-11).
       "max-sm:h-16",
       "max-sm:w-auto",
-      "max-sm:min-w-16",
+      // No min-width of its own (it was 64dp, then 56): its content, the 56dp pill or a wider
+      // label, is the column's minimum, so a long label widens its column instead of spilling.
       "max-sm:content-center",
       "max-sm:gap-1",
     ],
@@ -1048,9 +1086,8 @@ const LayoutRoot = component$<LayoutRootProps>(
     useTask$(({ track }) => {
       if (track(() => supportExpanded.value)) navOverride.value = false;
     });
-    // A pane left expanded is server-rendered. Below 840px it starts collapsed: below 600px it
-    // would fill the primary pane's cell, and from 600 to 839px the primary pane would drop under
-    // its minimum and scroll sideways (audit 2026-12-23: 212px at 700px). M3 shows a supporting
+    // A pane left expanded is server-rendered. Below 840px it starts collapsed: there it is a
+    // sheet or floats over the page, opened by a choice, never by a page load. M3 shows a supporting
     // pane beside the primary one from the expanded class (840dp). Until the page resumes
     // (`data-resumed`) the CSS treats it as collapsed there, so it never flashes in; once
     // resumed it opens from 600px when asked.
@@ -1515,9 +1552,9 @@ const LayoutRail = component$<LayoutRailProps>(
             // (owner 2026-12-14: "clicking on the open drawer button opens a floating drawer
             // wtf"). Until then this floated the card or opened the modal drawer.
             if (forcedFloat.value || forcedModal.value) {
-              // No room for the drawer AND the supporting pane at their widths (600-840px:
-              // rail, drawer, gap, side pane and companion rail need 728px): docking closes the
-              // side pane; the companion rail opens it again (owner 2026-12-14).
+              // No room for the drawer AND the supporting pane (600-840px, where the pane
+              // floats over the page's end): docking closes the side pane; the companion rail
+              // opens it again (owner 2026-12-14).
               if (layout.supportExpanded.value) {
                 layout.supportExpanded.value = false;
                 const pane = document.getElementById(layout.supportId);
@@ -2909,12 +2946,13 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
             }
             openCompact.value = supportExpanded.value && compact;
           }}
-          // Below 600px (the bottom sheet) Escape closes the open pane, unless a menu or a
-          // dialog inside it takes the key (their own light dismiss).
+          // Below 840px (the bottom sheet, the floating pane) Escape closes the open pane, unless
+          // a menu or a dialog inside it takes the key (their own light dismiss). Beside the page
+          // from 840px it stays, as a standard side sheet.
           onKeyDown$={(event) => {
             if (
               event.key === "Escape" &&
-              matchMedia(COMPACT_QUERY).matches &&
+              !matchMedia(SIDE_BY_SIDE_QUERY).matches &&
               !(event.target as Element).closest("[popover], dialog")
             ) {
               close$();
