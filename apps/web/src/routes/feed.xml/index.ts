@@ -18,7 +18,11 @@ const xml = (text: string) =>
  * entry `id`, `title`, `updated`; plus `link rel="self"` and `rel="alternate"`. Ids are the
  * permalinks on the canonical apex host, so they stay the same from www.
  */
-export const onGet: RequestHandler = async ({ platform, send }) => {
+export const onGet: RequestHandler = async ({
+  platform,
+  send,
+  cacheControl,
+}) => {
   const origin = "https://seanperez.net";
   const posts = await listPublishedFull(platform.env.DB);
   const updated =
@@ -51,12 +55,13 @@ ${entries.join("\n")}
 </feed>
 `;
 
+  // Readers poll; five minutes keeps a publish visible soon. Through `cacheControl` (not a header
+  // on the Response), so it replaces the root layout's page default instead of joining it.
+  cacheControl({ public: true, maxAge: 300 });
   send(
     new Response(body, {
       headers: {
         "Content-Type": "application/atom+xml; charset=utf-8",
-        // Readers poll; five minutes keeps a publish visible soon.
-        "Cache-Control": "public, max-age=300",
       },
     }),
   );

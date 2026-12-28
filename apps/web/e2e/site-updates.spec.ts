@@ -3,6 +3,17 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
+ * These tests write posts to the local D1 and then read the page. Pages are kept at the edge
+ * for 60 s (`routes/layout.tsx` `onGet`; the built Worker under `wrangler dev` caches like the
+ * live one), so a page stored by an earlier test would not show the new post yet. A cookie
+ * makes the Cloudflare adapter skip its cache: this reads a fresh render, as a visitor with a
+ * session does. (A cookieless visitor sees a new post within 60 s.)
+ */
+test.beforeEach(async ({ context, baseURL }) => {
+  await context.addCookies([{ name: "e2e-fresh", value: "1", url: baseURL! }]);
+});
+
+/**
  * The Site updates channel (2026-11-25, `messages/site-updates.ts`): read-only, its messages are
  * the published posts in D1. This adds posts to the LOCAL D1 (the dev server's; never remote),
  * checks each shows in the channel after a reload, newest at the bottom, the unread count, that

@@ -63,52 +63,39 @@ export const iconButtonVariants = tv({
     "forced-colors:aria-disabled:text-[GrayText]",
   ],
   variants: {
+    /**
+     * Whether the button has `aria-pressed` (a toggle, or a host's own): its pressed colors and
+     * shapes are emitted only then (they match nothing without the attribute).
+     */
+    pressable: {
+      true: "",
+      false: "",
+    },
     look: {
       standard: [
         "bg-transparent",
         "text-on-surface-variant",
         "before:bg-on-surface-variant",
-        // Toggle selected: primary.
-        "aria-pressed:text-primary",
-        "aria-pressed:before:bg-primary",
         "disabled:text-on-surface/38",
         "aria-disabled:text-on-surface/38",
-        "aria-pressed:disabled:text-on-surface/38",
-        "aria-pressed:aria-disabled:text-on-surface/38",
       ],
       filled: [
         "bg-primary",
         "text-on-primary",
         "before:bg-on-primary",
-        // Toggle unselected: surface-container / on-surface-variant; selected as default.
-        "aria-[pressed=false]:bg-surface-container",
-        "aria-[pressed=false]:text-on-surface-variant",
-        "aria-[pressed=false]:before:bg-on-surface-variant",
         "disabled:bg-on-surface/10",
         "aria-disabled:bg-on-surface/10",
-        "aria-[pressed=false]:disabled:bg-on-surface/10",
-        "aria-[pressed=false]:aria-disabled:bg-on-surface/10",
         "disabled:text-on-surface/38",
         "aria-disabled:text-on-surface/38",
-        "aria-[pressed=false]:disabled:text-on-surface/38",
-        "aria-[pressed=false]:aria-disabled:text-on-surface/38",
       ],
       tonal: [
         "bg-secondary-container",
         "text-on-secondary-container",
         "before:bg-on-secondary-container",
-        // Toggle selected: secondary / on-secondary.
-        "aria-pressed:bg-secondary",
-        "aria-pressed:text-on-secondary",
-        "aria-pressed:before:bg-on-secondary",
         "disabled:bg-on-surface/10",
         "aria-disabled:bg-on-surface/10",
-        "aria-pressed:disabled:bg-on-surface/10",
-        "aria-pressed:aria-disabled:bg-on-surface/10",
         "disabled:text-on-surface/38",
         "aria-disabled:text-on-surface/38",
-        "aria-pressed:disabled:text-on-surface/38",
-        "aria-pressed:aria-disabled:text-on-surface/38",
       ],
       /*
        * An inset ring (width per size in compoundVariants), in M3 Expressive's outline-variant,
@@ -120,17 +107,8 @@ export const iconButtonVariants = tv({
         "inset-ring-outline-variant",
         "text-on-surface-variant",
         "before:bg-on-surface-variant",
-        // Toggle selected: inverse-surface / inverse-on-surface, no outline.
-        "aria-pressed:bg-inverse-surface",
-        "aria-pressed:text-inverse-on-surface",
-        "aria-pressed:before:bg-inverse-on-surface",
-        "aria-pressed:inset-ring-transparent",
         "disabled:text-on-surface/38",
         "aria-disabled:text-on-surface/38",
-        "aria-pressed:disabled:bg-on-surface/10",
-        "aria-pressed:aria-disabled:bg-on-surface/10",
-        "aria-pressed:disabled:text-on-surface/38",
-        "aria-pressed:aria-disabled:text-on-surface/38",
       ],
       /*
        * e-store's: for an icon button ON `inverse-surface` (a snackbar, a tooltip). Not an M3 icon
@@ -140,12 +118,8 @@ export const iconButtonVariants = tv({
         "bg-transparent",
         "text-inverse-on-surface",
         "before:bg-inverse-on-surface",
-        "aria-pressed:text-inverse-primary",
-        "aria-pressed:before:bg-inverse-primary",
         "disabled:text-inverse-on-surface/38",
         "aria-disabled:text-inverse-on-surface/38",
-        "aria-pressed:disabled:text-inverse-on-surface/38",
-        "aria-pressed:aria-disabled:text-inverse-on-surface/38",
       ],
     },
     /** M3 Expressive heights; the width is in compoundVariants (per `width`). */
@@ -168,6 +142,73 @@ export const iconButtonVariants = tv({
     },
   },
   compoundVariants: [
+    // ── A toggle's colors (`aria-pressed`), only on a button that can carry it (`pressable`,
+    // 2026-12-28: they were about 300 characters on every button's class) ──
+    {
+      look: "standard",
+      pressable: true,
+      class: [
+        // Toggle selected: primary.
+        "aria-pressed:text-primary",
+        "aria-pressed:before:bg-primary",
+        "aria-pressed:disabled:text-on-surface/38",
+        "aria-pressed:aria-disabled:text-on-surface/38",
+      ],
+    },
+    {
+      look: "filled",
+      pressable: true,
+      class: [
+        // Toggle unselected: surface-container / on-surface-variant; selected as default.
+        "aria-[pressed=false]:bg-surface-container",
+        "aria-[pressed=false]:text-on-surface-variant",
+        "aria-[pressed=false]:before:bg-on-surface-variant",
+        "aria-[pressed=false]:disabled:bg-on-surface/10",
+        "aria-[pressed=false]:aria-disabled:bg-on-surface/10",
+        "aria-[pressed=false]:disabled:text-on-surface/38",
+        "aria-[pressed=false]:aria-disabled:text-on-surface/38",
+      ],
+    },
+    {
+      look: "tonal",
+      pressable: true,
+      class: [
+        // Toggle selected: secondary / on-secondary.
+        "aria-pressed:bg-secondary",
+        "aria-pressed:text-on-secondary",
+        "aria-pressed:before:bg-on-secondary",
+        "aria-pressed:disabled:bg-on-surface/10",
+        "aria-pressed:aria-disabled:bg-on-surface/10",
+        "aria-pressed:disabled:text-on-surface/38",
+        "aria-pressed:aria-disabled:text-on-surface/38",
+      ],
+    },
+    {
+      look: "outlined",
+      pressable: true,
+      class: [
+        // Toggle selected: inverse-surface / inverse-on-surface, no outline.
+        "aria-pressed:bg-inverse-surface",
+        "aria-pressed:text-inverse-on-surface",
+        "aria-pressed:before:bg-inverse-on-surface",
+        "aria-pressed:inset-ring-transparent",
+        "aria-pressed:disabled:bg-on-surface/10",
+        "aria-pressed:aria-disabled:bg-on-surface/10",
+        "aria-pressed:disabled:text-on-surface/38",
+        "aria-pressed:aria-disabled:text-on-surface/38",
+      ],
+    },
+    {
+      look: "inverse",
+      pressable: true,
+      class: [
+        "aria-pressed:text-inverse-primary",
+        "aria-pressed:before:bg-inverse-primary",
+        "aria-pressed:disabled:text-inverse-on-surface/38",
+        "aria-pressed:aria-disabled:text-inverse-on-surface/38",
+      ],
+    },
+
     // ── Widths ──
     { size: "xs", width: "default", class: "w-8" },
     { size: "sm", width: "default", class: "w-10" },
@@ -195,31 +236,53 @@ export const iconButtonVariants = tv({
     {
       shape: "rounded",
       size: ["xs", "sm"],
+      pressable: true,
       class: "aria-pressed:rounded-md",
     },
-    { shape: "rounded", size: "md", class: "aria-pressed:rounded-lg" },
+    {
+      shape: "rounded",
+      size: "md",
+      pressable: true,
+      class: "aria-pressed:rounded-lg",
+    },
     {
       shape: "rounded",
       size: ["lg", "xl"],
+      pressable: true,
       class: "aria-pressed:rounded-xl",
     },
     { shape: "squared", size: ["xs", "sm"], class: "rounded-md" },
     { shape: "squared", size: "md", class: "rounded-lg" },
     { shape: "squared", size: ["lg", "xl"], class: "rounded-xl" },
-    { shape: "squared", class: "aria-pressed:rounded-full" },
+    { shape: "squared", pressable: true, class: "aria-pressed:rounded-full" },
 
     // ── Pressed shape, the same for both shapes ──
     {
       size: ["xs", "sm"],
-      class: "active:rounded-sm aria-pressed:active:rounded-sm",
+      class: "active:rounded-sm",
+    },
+    {
+      size: ["xs", "sm"],
+      pressable: true,
+      class: "aria-pressed:active:rounded-sm",
     },
     {
       size: "md",
-      class: "active:rounded-md aria-pressed:active:rounded-md",
+      class: "active:rounded-md",
+    },
+    {
+      size: "md",
+      pressable: true,
+      class: "aria-pressed:active:rounded-md",
     },
     {
       size: ["lg", "xl"],
-      class: "active:rounded-lg aria-pressed:active:rounded-lg",
+      class: "active:rounded-lg",
+    },
+    {
+      size: ["lg", "xl"],
+      pressable: true,
+      class: "aria-pressed:active:rounded-lg",
     },
   ],
   defaultVariants: {
@@ -378,7 +441,16 @@ export const IconButton = component$<IconButtonProps>((props) => {
       // A host's own `aria-pressed` (in `rest`) is kept when this is not a toggle (e-store's).
       aria-pressed={isToggle ? selected.value : rest["aria-pressed"]}
       aria-disabled={softDisabled || undefined}
-      class={[iconButtonVariants({ look, size, width, shape }), className]}
+      class={[
+        iconButtonVariants({
+          look,
+          size,
+          width,
+          shape,
+          pressable: isToggle || rest["aria-pressed"] !== undefined,
+        }),
+        className,
+      ]}
       onClick$={click as typeof onClick$}
     >
       {isToggle && iconSelected && selected.value ? (

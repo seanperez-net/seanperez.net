@@ -148,14 +148,8 @@ export const listItemVariants = tv({
     // on-surface at 30%, leading / trailing icons on-surface at 38%, per part, not the whole row
     // at 38% (it was). The tokens say nothing on supporting text, avatars, images or controls:
     // those take M3's general 38% (HOUSE). A disabled group header stays readable (below).
-    "data-disabled:not-data-qds-list-group-header:**:[.item-headline]:text-on-surface/30",
-    "data-disabled:not-data-qds-list-group-header:**:[.item-supporting-text]:text-on-surface/38",
-    "data-disabled:not-data-qds-list-group-header:**:[.item-overline]:text-on-surface/38",
-    "data-disabled:not-data-qds-list-group-header:**:[.item-trailing-supporting-text]:text-on-surface/38",
-    "data-disabled:not-data-qds-list-group-header:**:[.item-start]:text-on-surface/38",
-    "data-disabled:not-data-qds-list-group-header:**:[.item-end]:text-on-surface/38",
-    "data-disabled:not-data-qds-list-group-header:**:[.item-start]:*:not-data-qds-icon:opacity-38",
-    "data-disabled:not-data-qds-list-group-header:**:[.item-end]:*:not-data-qds-icon:opacity-38",
+    // The per-part colors are the `disabled` variant (a prop), so only a disabled row carries
+    // them (2026-12-28: they were about 740 characters on EVERY row's class).
     "data-disabled:pointer-events-none",
   ],
   variants: {
@@ -197,10 +191,39 @@ export const listItemVariants = tv({
         "active:not-has-[[data-list-item-actions]_:active]:bg-linear-to-r active:not-has-[[data-list-item-actions]_:active]:from-on-surface/12 active:not-has-[[data-list-item-actions]_:active]:to-on-surface/12",
         // M3 list item: the inward focus ring (material-web md-list-item).
         "focus-ring-inward",
-        // Group header disclosure
+      ],
+      false: "",
+    },
+    /**
+     * A disabled ROW (`List.Item disabled`; it also sets `data-disabled`). M3 disabled list item
+     * (material-web `md.comp.list` tokens, 2026-11-25): the label is on-surface at 30%, leading
+     * / trailing icons on-surface at 38%, per part, not the whole row at 38% (it was). The tokens
+     * say nothing on supporting text, avatars, images or controls: those take M3's general 38%
+     * (HOUSE). A disabled group header stays readable: it never takes this variant. The full
+     * selectors stay (not shortened): their specificity beats the Item's own and selected colors.
+     */
+    disabled: {
+      true: [
+        "data-disabled:not-data-qds-list-group-header:**:[.item-headline]:text-on-surface/30",
+        "data-disabled:not-data-qds-list-group-header:**:[.item-supporting-text]:text-on-surface/38",
+        "data-disabled:not-data-qds-list-group-header:**:[.item-overline]:text-on-surface/38",
+        "data-disabled:not-data-qds-list-group-header:**:[.item-trailing-supporting-text]:text-on-surface/38",
+        "data-disabled:not-data-qds-list-group-header:**:[.item-start]:text-on-surface/38",
+        "data-disabled:not-data-qds-list-group-header:**:[.item-end]:text-on-surface/38",
+        "data-disabled:not-data-qds-list-group-header:**:[.item-start]:*:not-data-qds-icon:opacity-38",
+        "data-disabled:not-data-qds-list-group-header:**:[.item-end]:*:not-data-qds-icon:opacity-38",
+      ],
+      false: "",
+    },
+    /**
+     * The `List.Group` header (a native `<summary>`), only there (2026-12-28: was on every row).
+     * The `data-qds-list-group-header:` prefix stays for the same specificity as before.
+     */
+    header: {
+      true: [
         "data-qds-list-group-header:select-none",
-        // The header is a native `<summary>` (2026-11-25): no disclosure triangle (`list-none`;
-        // Safari draws `::-webkit-details-marker`), the chevron turns while its `<details>` is open.
+        // No disclosure triangle (`list-none`; Safari draws `::-webkit-details-marker`), the
+        // chevron turns while its `<details>` is open.
         "data-qds-list-group-header:list-none",
         "data-qds-list-group-header:[&::-webkit-details-marker]:hidden",
         "data-qds-list-group-header:[details[open]>&_[data-list-group-chevron]]:rotate-180",
@@ -749,6 +772,7 @@ const ListItem = component$<ListItemProps>((props) => {
           indicator: ctx.indicator.value,
           interactive: row.value.interactive,
           actions: hasActions,
+          disabled,
         }),
         // No overflow clip: the ripple surface clips itself, and a clipping row cut the focus
         // ring of a control inside it.
@@ -1064,6 +1088,7 @@ const GroupHeader = component$<ListGroupHeaderProps>(
             shape: listCtx.shape.value,
             indicator: listCtx.indicator.value,
             interactive: true,
+            header: true,
           }),
           className,
         ]}

@@ -58,36 +58,30 @@ export const buttonVariants = tv({
     // Disabled
     "disabled:pointer-events-none",
     "disabled:text-on-surface/38",
-    // A toggle's `aria-pressed` colors come later in the stylesheet than `disabled:`.
-    "aria-pressed:disabled:text-on-surface/38",
-    "aria-[pressed=false]:disabled:text-on-surface/38",
     // Busy (`isLoading`): still focusable, but the pointer cannot press it again (e-store's).
     "aria-disabled:pointer-events-none",
   ],
   variants: {
+    /**
+     * Whether the button has `aria-pressed` (a toggle, or a host's own): its pressed colors and
+     * shapes are emitted only then (they match nothing without the attribute).
+     */
+    pressable: {
+      true: "",
+      false: "",
+    },
     look: {
       filled: [
         "bg-primary",
         "text-on-primary",
         "before:bg-on-primary",
-        // Toggle (M3): unselected surface-container / on-surface-variant, selected as default.
-        "aria-[pressed=false]:bg-surface-container",
-        "aria-[pressed=false]:text-on-surface-variant",
-        "aria-[pressed=false]:before:bg-on-surface-variant",
         "disabled:bg-on-surface/10",
-        "aria-pressed:disabled:bg-on-surface/10",
-        "aria-[pressed=false]:disabled:bg-on-surface/10",
       ],
       tonal: [
         "bg-secondary-container",
         "text-on-secondary-container",
         "before:bg-on-secondary-container",
-        // Toggle selected: secondary / on-secondary.
-        "aria-pressed:bg-secondary",
-        "aria-pressed:text-on-secondary",
-        "aria-pressed:before:bg-on-secondary",
         "disabled:bg-on-surface/10",
-        "aria-pressed:disabled:bg-on-surface/10",
       ],
       elevated: [
         "bg-surface-container-low",
@@ -96,12 +90,7 @@ export const buttonVariants = tv({
         "hover:shadow-2",
         "active:shadow-1",
         "before:bg-primary",
-        // Toggle selected: primary / on-primary.
-        "aria-pressed:bg-primary",
-        "aria-pressed:text-on-primary",
-        "aria-pressed:before:bg-on-primary",
         "disabled:bg-on-surface/10",
-        "aria-pressed:disabled:bg-on-surface/10",
         "disabled:shadow-none",
       ],
       /*
@@ -114,12 +103,6 @@ export const buttonVariants = tv({
         "text-on-surface-variant",
         "inset-ring-outline-variant",
         "before:bg-on-surface-variant",
-        // Toggle selected: inverse-surface / inverse-on-surface, no outline.
-        "aria-pressed:bg-inverse-surface",
-        "aria-pressed:text-inverse-on-surface",
-        "aria-pressed:before:bg-inverse-on-surface",
-        "aria-pressed:inset-ring-transparent",
-        "aria-pressed:disabled:bg-on-surface/10",
       ],
       // Color from `tone` (compoundVariants). M3: "There is no toggle text button."
       text: ["bg-transparent"],
@@ -160,6 +143,63 @@ export const buttonVariants = tv({
     },
   },
   compoundVariants: [
+    // ── A toggle's colors (`aria-pressed`), only on a button that can carry it (`pressable`,
+    // 2026-12-28: they were about 300 characters on every button's class) ──
+    {
+      pressable: true,
+      class: [
+        // A toggle's `aria-pressed` colors come later in the stylesheet than `disabled:`.
+        "aria-pressed:disabled:text-on-surface/38",
+        "aria-[pressed=false]:disabled:text-on-surface/38",
+      ],
+    },
+    {
+      look: "filled",
+      pressable: true,
+      class: [
+        // Toggle (M3): unselected surface-container / on-surface-variant, selected as default.
+        "aria-[pressed=false]:bg-surface-container",
+        "aria-[pressed=false]:text-on-surface-variant",
+        "aria-[pressed=false]:before:bg-on-surface-variant",
+        "aria-pressed:disabled:bg-on-surface/10",
+        "aria-[pressed=false]:disabled:bg-on-surface/10",
+      ],
+    },
+    {
+      look: "tonal",
+      pressable: true,
+      class: [
+        // Toggle selected: secondary / on-secondary.
+        "aria-pressed:bg-secondary",
+        "aria-pressed:text-on-secondary",
+        "aria-pressed:before:bg-on-secondary",
+        "aria-pressed:disabled:bg-on-surface/10",
+      ],
+    },
+    {
+      look: "elevated",
+      pressable: true,
+      class: [
+        // Toggle selected: primary / on-primary.
+        "aria-pressed:bg-primary",
+        "aria-pressed:text-on-primary",
+        "aria-pressed:before:bg-on-primary",
+        "aria-pressed:disabled:bg-on-surface/10",
+      ],
+    },
+    {
+      look: "outlined",
+      pressable: true,
+      class: [
+        // Toggle selected: inverse-surface / inverse-on-surface, no outline.
+        "aria-pressed:bg-inverse-surface",
+        "aria-pressed:text-inverse-on-surface",
+        "aria-pressed:before:bg-inverse-on-surface",
+        "aria-pressed:inset-ring-transparent",
+        "aria-pressed:disabled:bg-on-surface/10",
+      ],
+    },
+
     // ── Text button color per tone (e-store's) ──
     {
       look: "text",
@@ -190,31 +230,53 @@ export const buttonVariants = tv({
     {
       shape: "rounded",
       size: ["xs", "sm"],
+      pressable: true,
       class: "aria-pressed:rounded-md",
     },
-    { shape: "rounded", size: "md", class: "aria-pressed:rounded-lg" },
+    {
+      shape: "rounded",
+      size: "md",
+      pressable: true,
+      class: "aria-pressed:rounded-lg",
+    },
     {
       shape: "rounded",
       size: ["lg", "xl"],
+      pressable: true,
       class: "aria-pressed:rounded-xl",
     },
     { shape: "squared", size: ["xs", "sm"], class: "rounded-md" },
     { shape: "squared", size: "md", class: "rounded-lg" },
     { shape: "squared", size: ["lg", "xl"], class: "rounded-xl" },
-    { shape: "squared", class: "aria-pressed:rounded-full" },
+    { shape: "squared", pressable: true, class: "aria-pressed:rounded-full" },
 
     // ── Pressed shape, the same for both shapes (M3 `pressed-container-shape`) ──
     {
       size: ["xs", "sm"],
-      class: "active:rounded-sm aria-pressed:active:rounded-sm",
+      class: "active:rounded-sm",
+    },
+    {
+      size: ["xs", "sm"],
+      pressable: true,
+      class: "aria-pressed:active:rounded-sm",
     },
     {
       size: "md",
-      class: "active:rounded-md aria-pressed:active:rounded-md",
+      class: "active:rounded-md",
+    },
+    {
+      size: "md",
+      pressable: true,
+      class: "aria-pressed:active:rounded-md",
     },
     {
       size: ["lg", "xl"],
-      class: "active:rounded-lg aria-pressed:active:rounded-lg",
+      class: "active:rounded-lg",
+    },
+    {
+      size: ["lg", "xl"],
+      pressable: true,
+      class: "aria-pressed:active:rounded-lg",
     },
   ],
   defaultVariants: {
@@ -414,7 +476,16 @@ export const Button = component$<ButtonProps>((props) => {
   return (
     <UnstyledButton
       {...(rest as UnstyledButtonProps)}
-      class={[buttonVariants({ look, size, shape, tone }), className]}
+      class={[
+        buttonVariants({
+          look,
+          size,
+          shape,
+          tone,
+          pressable: isToggle || rest["aria-pressed"] !== undefined,
+        }),
+        className,
+      ]}
       aria-busy={busy || undefined}
       aria-disabled={busy || undefined}
       data-loading={busy ? "" : undefined}

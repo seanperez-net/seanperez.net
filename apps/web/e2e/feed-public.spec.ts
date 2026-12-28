@@ -3,6 +3,17 @@ import { deletePost, savePost } from "@seanperez/db/feed/posts.server";
 import { withLocalD1 } from "./local-d1";
 
 /**
+ * These tests write posts to the local D1 and then read the page. Pages are kept at the edge
+ * for 60 s (`routes/layout.tsx` `onGet`; the built Worker under `wrangler dev` caches like the
+ * live one), so a page stored by an earlier test would not show the new post yet. A cookie
+ * makes the Cloudflare adapter skip its cache: this reads a fresh render, as a visitor with a
+ * session does. (A cookieless visitor sees a new post within 60 s.)
+ */
+test.beforeEach(async ({ context, baseURL }) => {
+  await context.addCookies([{ name: "e2e-fresh", value: "1", url: baseURL! }]);
+});
+
+/**
  * The public feed and a static endpoint (2026-11-25; the backend inventory's "not covered"
  * list): `/feed.xml` (Atom 1.0), `/feed/<slug>/`, Home's list of posts and
  * `/.well-known/security.txt`. One published post and one draft are written into the LOCAL D1 the

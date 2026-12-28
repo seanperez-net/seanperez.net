@@ -13,7 +13,7 @@ import {
   useVisibleTask$,
 } from "@qwik.dev/core";
 import { UpdateNotice } from "../components/update-notice";
-import { useLocation } from "@qwik.dev/router";
+import { useLocation, type RequestHandler } from "@qwik.dev/router";
 import { AccountMenu, Layout, Snackbar } from "@seanperez/ui";
 import type {
   AccountMenuItem,
@@ -70,6 +70,24 @@ export { useContactSetup, useSendMessage };
 export { useResendVerification, useSendToSean, useVerifyCode };
 // The owner's profile links for the Contact me companion's icon row (`social-links.tsx`).
 export { useOwnerLinks };
+
+/**
+ * Every page is the same for every visitor (personal data comes from `/api/me` and the browser's
+ * own storage), so the edge may keep it: the Cloudflare adapter stores a cookieless GET whose
+ * `Cache-Control` is not `private` / `no-store` / `no-cache` (QWIK-DEFAULTS.md 2026-12-28).
+ * `s-maxage=60`: each data centre renders a page at most once a minute; `max-age=0`: browsers
+ * still revalidate. A route or endpoint that calls `cacheControl` after this (`/verify/`,
+ * `/api/me`, `/api/here`: `no-store`) replaces it. Requests with a cookie (a contact's session)
+ * skip the edge cache entirely.
+ */
+export const onGet: RequestHandler = ({ cacheControl, internalRequest }) => {
+  // Pages only. A loader's JSON (`internalRequest === "loader"`) keeps its own `cacheControl`
+  // option: the router applies that only when no `Cache-Control` is set yet (rc.5
+  // `user-response.mjs` `loaderHandler`), so setting one here silenced every loader's `noStore`
+  // (RULE 3 panel, 2026-12-28).
+  if (internalRequest) return;
+  cacheControl({ public: true, maxAge: 0, sMaxAge: 60 });
+};
 
 /**
  * The scaffold for every route, as plain data (rule L2: ONE `Layout.Root`, here). It is spread

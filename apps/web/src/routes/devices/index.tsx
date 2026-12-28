@@ -5,7 +5,11 @@ import {
   useSignal,
   useVisibleTask$,
 } from "@qwik.dev/core";
-import { routeLoader$, type DocumentHead } from "@qwik.dev/router";
+import {
+  routeLoader$,
+  type DocumentHead,
+  type RequestHandler,
+} from "@qwik.dev/router";
 import { Button, Card, Layout, List, useSnackbar } from "@seanperez/ui";
 import {
   LocateError,
@@ -36,6 +40,12 @@ import { pageHead } from "../../seo";
  * (through the same 5 s cache as `GET /api/nodes`). Under `pnpm dev` (no Durable Object there)
  * or with no device reporting: none. Since 2026-11-25 there is no demo fleet to fall back to.
  */
+/** Live device data: the edge keeps this page 5 s (the snapshot's own TTL), not the site's 60 s. */
+export const onGet: RequestHandler = ({ cacheControl, internalRequest }) => {
+  if (internalRequest) return; // the loader's JSON keeps its own (see routes/layout.tsx)
+  cacheControl({ public: true, maxAge: 0, sMaxAge: 5 });
+};
+
 export const useDeviceSnapshot = routeLoader$(
   async ({ platform, url }) =>
     (await readNodesSnapshot(platform.env, platform.ctx, url)) ?? [],
