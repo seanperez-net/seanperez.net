@@ -6,8 +6,12 @@ import { expect, test, type Page } from "@playwright/test";
  * - phones: the bottom bar stands on the bottom edge (the home indicator's inset, not the 40px
  *   browser tap floor); five companions fit a 360px bar, none cut off or overlapping; with the
  *   bar hidden the page keeps the tap floor;
- * - 600-839px: the side pane floats over the page's end (the page keeps its width), one fill
- *   (header, body and the fields' label patch), Escape closes it, and closed it is hidden.
+ * - 600-839px: (owner 2026-12-29, replacing the 2026-12-27 floating pane: "why is the side panel
+ *   floating at all it should never") the side pane sits BESIDE the page as at every width from
+ *   600px, open on load; a list-detail draws no box of its own, and a pane with less than its
+ *   minimum scrolls sideways ITSELF ("the scroll bar is outside the pane ... the overflow being on
+ *   the wrong thing"), never the `<main>` around it or the page.
+ * - phones: the sheet opens at full height; a drag down closes it.
  */
 
 const norm = (c: string) => c.replace(/[\s,]/g, "");
@@ -82,63 +86,92 @@ test.describe("600-839px", () => {
 
   async function openContact(page: Page, width = 700) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/messages/sean-perez/", { waitUntil: "networkidle" });
+    await page.goto("/messages/", { waitUntil: "networkidle" });
     await resumed(page);
-    await page.locator("[data-layout-trail]").getByRole("button", { name: "Contact me" }).click();
-    await expect(page.locator(".layout-scaffold")).toHaveAttribute("data-support", "expanded");
+    const scaffold = page.locator(".layout-scaffold");
+    if ((await scaffold.getAttribute("data-support")) !== "expanded")
+      await page.locator("[data-layout-trail]").getByRole("button", { name: "Contact me" }).click();
+    await expect(scaffold).toHaveAttribute("data-support", "expanded");
     await page.waitForTimeout(700);
   }
 
-  test("the pane floats on top, in one fill, its fields' label patch included", async ({ page }) => {
+  test("beside the page; the list pane keeps its minimum and scrolls sideways itself, nothing around it does", async ({ page }) => {
     await openContact(page);
     const m = await page.evaluate(() => {
+      const main = document.querySelector("main")!;
+      const list = main.querySelector("[data-qds-list-pane]") as HTMLElement;
+      const ld = main.querySelector("[data-qds-list-detail]")!;
       const pane = document.querySelector("#layout-support")!;
-      const r = pane.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      const panel = pane.querySelector(":scope > .layout-pane-rulers") as HTMLElement;
-      const header = panel.querySelector(":scope > header")!;
-      const field = pane.querySelector("input, textarea")!;
+      const a = main.getBoundingClientRect();
+      const l = list.getBoundingClientRect();
+      const s = pane.getBoundingClientRect();
       return {
-        onTop: !!hit && pane.contains(hit),
-        panelBg: getComputedStyle(panel).backgroundColor,
-        headerBg: getComputedStyle(header).backgroundColor,
-        // Resolved as a colour (the build writes hex, the dev server rgb()).
-        fieldBg: (() => {
-          const probe = document.createElement("span");
-          probe.style.backgroundColor = "var(--field-bg)";
-          field.parentElement!.append(probe);
-          const c = getComputedStyle(probe).backgroundColor;
-          probe.remove();
-          return c;
-        })(),
+        beside: Math.round(a.right) <= Math.round(s.left),
+        listInMain: Math.abs(l.left - a.left) <= 1 && Math.abs(l.right - a.right) <= 1,
+        listScrolls: list.scrollWidth > list.clientWidth,
+        listContent: list.scrollWidth,
+        mainScrolls: main.scrollWidth > main.clientWidth,
+        pageSideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        wrapperBox: getComputedStyle(ld).display,
+        sameBottom: Math.abs(l.bottom - s.bottom) <= 1,
       };
     });
-    expect(m.onTop).toBe(true);
-    expect(["rgba(0, 0, 0, 0)", m.panelBg]).toContain(m.headerBg);
-    expect(norm(m.fieldBg)).toBe(norm(m.panelBg));
+    expect(m.beside).toBe(true);
+    expect(m.listInMain).toBe(true);
+    expect(m.listScrolls).toBe(true);
+    expect(m.listContent).toBeGreaterThanOrEqual(360);
+    expect(m.mainScrolls).toBe(false);
+    expect(m.pageSideways).toBe(0);
+    expect(m.wrapperBox).toBe("contents");
+    expect(m.sameBottom).toBe(true);
   });
 
-  test("Escape closes it; closed, it is hidden and the opener is not pressed", async ({ page }) => {
-    await openContact(page);
+  test("open on load at 700px as at 1100px; Escape leaves it open beside the page", async ({ page }) => {
+    for (const width of [700, 1100]) {
+      await openContact(page, width);
+      await page.reload({ waitUntil: "networkidle" });
+      await resumed(page);
+      await expect(page.locator(".layout-scaffold"), `${width}px`).toHaveAttribute("data-support", "expanded");
+    }
+    await page.setViewportSize({ width: 700, height: 800 });
     await page.locator("#layout-support").getByRole("textbox").first().focus();
     await page.keyboard.press("Escape");
-    await expect(page.locator(".layout-scaffold")).toHaveAttribute("data-support", "collapsed");
-    await expect(page.locator("#layout-support")).toBeHidden();
-    await expect(
-      page.locator("[data-layout-trail]").getByRole("button", { name: "Contact me" }),
-    ).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".layout-scaffold")).toHaveAttribute("data-support", "expanded");
   });
+});
 
-  test("right to left: it floats over the page's start side", async ({ page }) => {
-    await openContact(page);
-    await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
-    await page.waitForTimeout(300);
-    const m = await page.evaluate(() => {
-      const a = document.querySelector("main")!.getBoundingClientRect();
-      const s = document.querySelector("#layout-support")!.getBoundingClientRect();
-      return { left: Math.round(s.left - a.left), inside: s.right < a.right };
+test.describe("phone sheet", () => {
+  test.skip(({ isMobile }) => !isMobile, "phones only");
+
+  test("it opens at full height; dragged down by its handle it closes", async ({ page }) => {
+    await page.goto("/messages/", { waitUntil: "networkidle" });
+    await resumed(page);
+    await page.locator("[data-layout-trail]").getByRole("button", { name: "Contact me" }).click();
+    const pane = page.locator("#layout-support");
+    await expect(page.locator(".layout-scaffold")).toHaveAttribute("data-support", "expanded");
+    await page.waitForTimeout(700);
+    const full = await pane.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const body = el.parentElement!.querySelector(".scaffold-body, main")!.getBoundingClientRect();
+      return { top: Math.round(r.top), bodyTop: Math.round(body.top) };
     });
-    expect(Math.abs(m.left)).toBeLessThanOrEqual(1);
-    expect(m.inside).toBe(true);
+    expect(Math.abs(full.top - full.bodyTop)).toBeLessThanOrEqual(1);
+    // A slow drag of the handle to the bottom: past half, so it closes.
+    await pane.locator("[data-sheet-handle]").evaluate(async (h) => {
+      const r = h.getBoundingClientRect();
+      const x = r.x + r.width / 2;
+      let y = r.y + r.height / 2;
+      const ev = (t: string) =>
+        new PointerEvent(t, { pointerId: 9, pointerType: "touch", clientX: x, clientY: y, bubbles: true, isPrimary: true });
+      h.dispatchEvent(ev("pointerdown"));
+      while (y < innerHeight - 20) {
+        y += 12;
+        window.dispatchEvent(ev("pointermove"));
+        await new Promise((r) => setTimeout(r, 16));
+      }
+      await new Promise((r) => setTimeout(r, 200));
+      window.dispatchEvent(ev("pointerup"));
+    });
+    await expect(page.locator(".layout-scaffold")).toHaveAttribute("data-support", "collapsed");
   });
 });

@@ -56,6 +56,8 @@
       }
       &::-webkit-scrollbar-track {
         background: transparent;
+      }
+      &::-webkit-scrollbar-track:vertical {
         margin-block-start: var(
           --scrollbar-track-margin-start,
           var(--scrollbar-track-margin, 20px)
@@ -64,6 +66,12 @@
           --scrollbar-track-margin-end,
           var(--scrollbar-track-margin, 20px)
         );
+      }
+      /* A sideways bar is held off the rounded corners the same way, at both ends: the same
+       * margin as the vertical one (20px, 8px in compact mode, 0 where panes are square below 600px;
+       * owner 2026-12-29). A header covers no corner here, so `-start` / `-end` do not apply. */
+      &::-webkit-scrollbar-track:horizontal {
+        margin-inline: var(--scrollbar-track-margin, 20px);
       }
       &::-webkit-scrollbar-button {
         display: none;

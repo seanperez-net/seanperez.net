@@ -114,19 +114,15 @@
   .layout-scaffold[data-nav="open"]:has([data-layout-drawer]) {
     --layout-scaffold-nav: var(--layout-drawer-panel-width);
   }
-  /* Expanded: beside the primary pane from 840px only. From 600 to 839px the pane FLOATS over
-   * the primary pane's end (`layout.tsx` `supportingPane`, owner 2026-12-27: "analyze everything
-   * affected and then decide"): beside it, 320dp + the gap + both rails left the page 136px at
-   * 640px, every page then scrolled sideways and the map shrank under its credits. 840px is where
-   * the page keeps `--layout-body-min` beside it, M3's expanded class, and where the pane and the
-   * drawer already decide by themselves. */
-  @media (width >= 840px) {
-    .layout-scaffold[data-support="expanded"] {
-      --layout-scaffold-margin-end: 0px;
-      --layout-scaffold-support-spacer: var(--layout-pane-spacer);
-      --layout-scaffold-support: var(--layout-support-expanded);
-      --layout-scaffold-trail: var(--layout-edge-end);
-    }
+  /* Expanded: beside the primary pane at every width from 600px (owner 2026-12-29: "why is the
+   * side panel floating at all it should never except maybe in the bottom drawer"; it floated
+   * from 600 to 839px 2026-12-27 to 12-29). Where the page has less than `--layout-body-min`
+   * beside it, the page scrolls sideways (`layout-pane-min`). */
+  .layout-scaffold[data-support="expanded"] {
+    --layout-scaffold-margin-end: 0px;
+    --layout-scaffold-support-spacer: var(--layout-pane-spacer);
+    --layout-scaffold-support: var(--layout-support-expanded);
+    --layout-scaffold-trail: var(--layout-edge-end);
   }
   .layout-scaffold:has([data-layout-trail]):not([data-trail="hidden"]) {
     --layout-scaffold-margin-end: 0px;
@@ -140,12 +136,6 @@
  * 0 of 2 with this). Once resumed the pane is a bottom sheet with the page visible above it. */
 @media (width < 600px) {
   .layout-scaffold[data-support="expanded"]:not([data-resumed]) .scaffold-body {
-    visibility: hidden;
-  }
-}
-/* From 600 to 839px a server-rendered open pane would float in and out again: hidden until resume. */
-@media (600px <= width < 840px) {
-  .layout-scaffold:not([data-resumed]) .scaffold-support {
     visibility: hidden;
   }
 }
@@ -410,6 +400,15 @@
     min-height: 0;
   }
 }
+/* From 600px a bleed pane (a map, a conversation) keeps the same minimum as every pane and, narrower,
+ * scrolls sideways itself (owner 2026-12-29: "why doesnt the map pane have a min size also the same
+ * as all the panes"). A list-detail's `<main>` is the exception: its panes do this (below). */
+@media (width >= 600px) {
+  .layout-pane-rulers[data-qds-pane-bleed] {
+    --layout-pane-rulers-content: minmax(calc(var(--layout-body-min) - 2 * var(--layout-margin)), 1fr);
+    overflow-x: auto;
+  }
+}
 /* Panes inside a pane: only the one that meets the bottom edge keeps clear of it. */
 .layout-pane-rulers:not([data-qds-pane-bleed]) .layout-pane-rulers {
   --layout-pane-safe-bottom: 0px;
@@ -417,17 +416,6 @@
 .layout-pane-rulers[data-qds-pane-bleed]:has(.layout-pane-rulers) {
   padding-block-end: 0;
 }
-/* A list-detail keeps the minimum width, as any pane; a map stays fluid. */
-@media (width >= 600px) {
-  .scaffold-body[data-qds-pane-bleed]:has([data-qds-list-detail]) {
-    --layout-pane-rulers-content: minmax(
-      calc(var(--layout-body-min) - 2 * var(--layout-margin)),
-      1fr
-    );
-    overflow-x: auto;
-  }
-}
-
 /* ── Drawer rows: 12 | rows | 12 ──────────────────────────────────────────── */
 @utility layout-drawer-rulers {
   display: grid;
@@ -496,9 +484,42 @@
 
 /* ── List-detail ──────────────────────────────────────────────────────────────
  * Two panes side by side from 43rem (`--layout-list-detail-min`), one below. */
+/* The `<main>` is the grid of its two panes: list | spacer | detail, no rulers and no scroll of its
+ * own (the panes scroll themselves). `Layout.ListDetail` draws no box (`display: contents`), so
+ * the panes are this grid's children. It never scrolls sideways (owner 2026-12-29: the scrollbar
+ * was this box's, under the panes). */
 [data-pane="primary"]:has(> [data-qds-list-detail]) {
   background-color: transparent;
   container: list-detail / inline-size;
+  /* The spacer is a track, not a gap, so the columns never add up to more than the `<main>`: one
+   * pane narrower than 360 + 24 takes exactly its width. */
+  grid-template-columns:
+    [list-start] min(var(--layout-pane-fixed), 100%)
+    [list-end] min(var(--layout-pane-spacer), max(0px, 100% - var(--layout-pane-fixed)))
+    [detail-start] minmax(0, 1fr)
+    [detail-end];
+  grid-template-rows: minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+/* Each pane keeps the minimum width and, narrower, scrolls sideways ITSELF: the scrollbar is the
+ * pane's, inside its surface (owner 2026-12-29: "the scroll bar is outside the pane ... thats the
+ * overflow being on the wrong thing"). Every pane the same, a conversation included ("ALL OF THE
+ * PANES SHOULD BE THE SAME"). */
+@media (width >= 600px) {
+  [data-qds-list-detail] > :is([data-qds-list-pane], [data-qds-detail-pane]) {
+    --layout-pane-rulers-content: minmax(calc(var(--layout-body-min) - 2 * var(--layout-margin)), 1fr);
+    overflow-x: auto;
+  }
+}
+/* One pane (narrow, or `panes="one"`): the pane that shows takes both columns. */
+@container list-detail (width < 43rem) {
+  [data-qds-list-detail] > :is([data-qds-list-pane], [data-qds-detail-pane]) {
+    grid-column: list-start / detail-end;
+  }
+}
+[data-qds-list-detail][data-panes="one"] > :is([data-qds-list-pane], [data-qds-detail-pane]) {
+  grid-column: list-start / detail-end;
 }
 /* Back shows only where one pane shows. */
 @container list-detail (min-width: 43rem) {
@@ -512,7 +533,6 @@
 }
 /* `panes="one"`: one pane at every width. */
 [data-qds-list-detail][data-panes="one"] {
-  grid-template-columns: minmax(0, 1fr);
   &[data-view="detail"] [data-qds-list-pane],
   &[data-view="list"] [data-qds-detail-pane] {
     display: none;

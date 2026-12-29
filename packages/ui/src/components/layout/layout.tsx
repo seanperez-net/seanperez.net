@@ -432,24 +432,11 @@ export const layoutVariants = tv({
       // 2026-12-23): the pane stays visible and usable above it (it was hidden while the pane
       // was full screen, 2026-12-11 to 2026-12-23).
     ],
-    // List-detail (NEW 2026-11-24): `Layout.ListDetail` is the container the two-pane switch
-    // reads (43rem: the list's 360 + the 24 spacer + a 304 detail; the primary track at an 840px
-    // window with nothing beside it measured 696px). Which pane shows in single-pane comes from
-    // `data-view` (rule L19). The back arrow and the `<main>`'s surface: `layout.css`.
-    // ONE element: the grid of the two panes (2026-11-29, owner: "flatten the nesting"; it was a
-    // container div around a grid div). The size container it reads is the `<main>` around it
-    // (`layout.css` "List-detail": an element cannot query its own size).
-    listDetail: [
-      "group/ld",
-      "relative",
-      "row-[title-start/body-end]",
-      "grid",
-      "min-h-0",
-      "grid-cols-[minmax(0,1fr)]",
-      "grid-rows-[minmax(0,1fr)]",
-      "gap-x-(--layout-pane-spacer)",
-      "@min-[43rem]/list-detail:grid-cols-[var(--layout-pane-fixed)_minmax(0,1fr)]",
-    ],
+    // List-detail (NEW 2026-11-24): `Layout.ListDetail` carries the state (`data-view`,
+    // `data-panes`) and draws NO box (`display: contents`, owner 2026-12-29: "why is there an
+    // invisible box around anything"): its two panes are the `<main>`'s own grid children
+    // (`layout.css` "List-detail"), as every pane is one grid on the scaffold's (section 0).
+    listDetail: ["group/ld", "contents"],
     // The two panes: each a `surface` card with the pane radius (square below 600px), as the
     // scaffold's own panes; each scrolls itself on the pane rulers.
     listPane: [
@@ -462,7 +449,7 @@ export const layoutVariants = tv({
       "bg-surface",
       "rounded-(--layout-pane-radius)",
       "@max-[43rem]/list-detail:group-data-[view=detail]/ld:hidden",
-      "col-start-1",
+      "col-[list]",
       "row-start-1",
     ],
     detailPane: [
@@ -475,6 +462,8 @@ export const layoutVariants = tv({
       "bg-surface",
       "rounded-(--layout-pane-radius)",
       "@max-[43rem]/list-detail:group-data-[view=list]/ld:hidden",
+      "col-[detail]",
+      "row-start-1",
     ],
     // A pane's header: row 1, the WHOLE width of the pane (owner 2026-12-15), no margin and no
     // padding. Three columns: button | title | menus. Column 1 is as
@@ -513,8 +502,8 @@ export const layoutVariants = tv({
     // M3 app bar subtitle: label-medium (12/16, 500, 0.5 tracking), on-surface-variant.
     paneSubtitle: ["truncate", "text-label-medium", "text-on-surface-variant"],
 
-    // The supporting pane is ONE `<aside>`: from 840px a pane in the support track, from 600 to
-    // 839px floating over the primary pane's end, below 600px a bottom sheet.
+    // The supporting pane is ONE `<aside>`: from 600px a pane in the support track, beside the
+    // primary pane (never floating, owner 2026-12-29), below 600px a bottom sheet.
     supportingPane: [
       "scaffold-support",
       "hidden",
@@ -536,32 +525,12 @@ export const layoutVariants = tv({
       "support-pane:[--layout-slide-size:var(--layout-support-expanded)]",
       // `--field-bg` (the floated label's patch) follows the fill. The `.bg-surface*` rules in
       // `tokens/utilities.css` match the plain class only, not `md:` / `max-md:` variants.
-      // The fill and the motion of the pane BESIDE the page, from 840px (`md:`): from 600 to
-      // 839px it floats with its own (below).
-      "md:[--field-bg:var(--color-surface)]",
+      "support-pane:[--field-bg:var(--color-surface)]",
       "support-pane:flex",
       "support-pane:data-[expanded=false]:invisible",
-      "md:transition-[visibility]",
-      "md:duration-medium-2",
-      "md:motion-reduce:transition-none",
-      // From 600 to 839px it FLOATS over the primary pane's end instead of taking a track
-      // (`layout.css` "Expanded", owner 2026-12-27): the page keeps its width and stays usable
-      // beside it, like the floating drawer card on the other side (its surface, radius and
-      // level). Slides in from the end edge; hidden by the delayed `visibility` after (L26).
-      "sm:max-md:col-[body-col-start/body-col-end]",
-      "sm:max-md:justify-self-end",
-      "sm:max-md:w-(--layout-support-expanded)",
-      "sm:max-md:max-w-full",
-      "sm:max-md:z-(--z-scaffold-app-bar)",
-      "sm:max-md:rounded-(--layout-pane-radius)",
-      "sm:max-md:shadow-2",
-      "sm:max-md:[--field-bg:var(--color-surface-container-low)]",
-      "sm:max-md:transition-[translate,visibility]",
-      "sm:max-md:duration-medium-4",
-      "sm:max-md:ease-emphasized",
-      "sm:max-md:motion-reduce:transition-none",
-      "sm:max-md:data-[expanded=false]:translate-x-[calc(100%+var(--layout-pane-spacer))]",
-      "sm:max-md:rtl:data-[expanded=false]:-translate-x-[calc(100%+var(--layout-pane-spacer))]",
+      "support-pane:transition-[visibility]",
+      "support-pane:duration-medium-2",
+      "support-pane:motion-reduce:transition-none",
       // Below 600px, M3's STANDARD bottom sheet (owner 2026-12-23: "should those be bottom sheets
       // ... that way you can still see behind it"; until then full screen, 2026-12-11): at the
       // bottom of the page's row, above the bottom bar, the page usable above it; its height
@@ -602,12 +571,9 @@ export const layoutVariants = tv({
       "support-pane:layout-slide-content",
       "support-pane:rounded-(--layout-pane-radius)",
       // Its fill per mode, never the plain `bg-surface` class: that class also sets `--field-bg`
-      // outside any layer (`tokens/utilities.css`), which beat the sheet's and the floating
-      // pane's own label patch (RULE 3 panel 2026-12-27, all three).
-      "md:bg-surface",
-      "sm:max-md:bg-surface-container-low",
-      // Floating, its title row takes the pane's fill too (as the sheet's, below).
-      "sm:max-md:[&>header]:bg-transparent",
+      // outside any layer (`tokens/utilities.css`), which beat the sheet's own label patch
+      // (RULE 3 panel 2026-12-27, all three).
+      "sm:bg-surface",
       // Below 600px the bottom sheet's surface (`supportingPane`), its title row included.
       "support-sheet:bg-transparent",
       "support-sheet:[&>header]:bg-transparent",
@@ -616,11 +582,19 @@ export const layoutVariants = tv({
     ],
     // Below 600px the bottom sheet's drag handle (`Sheet`'s: a 32x4 indicator in a 48dp target,
     // the whole top edge a grip); hidden from 600px, where the pane sits beside the page.
+    // The handle sits IN the header's top edge, not on a row of its own (owner 2026-12-29: "all
+    // of the headers should be the same"; the 48dp row above put this header 48px lower than every
+    // pane's): the sheet's header is the same 64dp header as every pane. The grabber 8dp from the
+    // top (Google Maps' phone sheet, e-store research `maps.google.com/TOKENS.md`), clear of the
+    // title (18dp down); the whole header is a grip too (`data-sheet-grip`). A 48dp touch target
+    // (`touch-target`) over a 64 x 24 button.
     supportHandle: [
       "hidden",
       "support-sheet:flex",
-      "h-12 w-full shrink-0 cursor-grab touch-none items-center justify-center",
-      "rounded-t-xl border-0 bg-transparent p-0 active:cursor-grabbing",
+      "absolute top-0 inset-x-0 mx-auto z-1 h-6 w-16",
+      "cursor-grab touch-none items-start justify-center pt-2",
+      "rounded-full border-0 bg-transparent px-0 pb-0 active:cursor-grabbing",
+      "touch-target",
       "focus-ring-inward",
     ],
     supportGrabber: "pointer-events-none h-1 w-8 rounded-full bg-on-surface-variant/40",
@@ -637,8 +611,6 @@ export const layoutVariants = tv({
       // sliding up from behind it.
       "max-sm:bg-surface-container",
       "max-sm:z-(--z-scaffold-side-toggle)",
-      // From 600px above the floating pane (z app bar), which slides out from behind it.
-      "sm:z-[calc(var(--z-scaffold-app-bar)+1)]",
     ],
     // The companions: the rows between the inset and the toggle; they scroll when the window is
     // short (a phone on its side), as the rail's destinations do.
@@ -876,8 +848,6 @@ export const layoutVariants = tv({
 
 /** Material 3 compact window size: no rails; the app bar's menu button and the modal drawer. */
 const COMPACT_QUERY = "(width < 600px)";
-/** Room for the supporting pane beside the primary one on load (M3's expanded class). */
-const SIDE_BY_SIDE_QUERY = "(width >= 840px)";
 
 /**
  * The compact modal drawer's destinations: `drawerItems`, or the rail's when there are none
@@ -1086,17 +1056,14 @@ const LayoutRoot = component$<LayoutRootProps>(
     useTask$(({ track }) => {
       if (track(() => supportExpanded.value)) navOverride.value = false;
     });
-    // A pane left expanded is server-rendered. Below 840px it starts collapsed: there it is a
-    // sheet or floats over the page, opened by a choice, never by a page load. M3 shows a supporting
-    // pane beside the primary one from the expanded class (840dp). Until the page resumes
-    // (`data-resumed`) the CSS treats it as collapsed there, so it never flashes in; once
-    // resumed it opens from 600px when asked.
+    // A pane left expanded is server-rendered, and stays open at every width from 600px (owner
+    // 2026-12-29: the same in every view but the phone). Below 600px it starts collapsed: there
+    // it is a bottom sheet, opened by a choice, never by a page load.
     const resumed = useSignal(false);
     useOnDocument(
       "qinit",
       $(() => {
-        if (matchMedia(SIDE_BY_SIDE_QUERY).matches === false)
-          supportExpanded.value = false;
+        if (matchMedia(COMPACT_QUERY).matches) supportExpanded.value = false;
         resumed.value = true;
       }),
     );
@@ -1552,8 +1519,8 @@ const LayoutRail = component$<LayoutRailProps>(
             // (owner 2026-12-14: "clicking on the open drawer button opens a floating drawer
             // wtf"). Until then this floated the card or opened the modal drawer.
             if (forcedFloat.value || forcedModal.value) {
-              // No room for the drawer AND the supporting pane (600-840px, where the pane
-              // floats over the page's end): docking closes the side pane; the companion rail
+              // No room for the drawer AND the supporting pane beside the page: docking closes
+              // the side pane; the companion rail
               // opens it again (owner 2026-12-14).
               if (layout.supportExpanded.value) {
                 layout.supportExpanded.value = false;
@@ -2686,13 +2653,15 @@ export type LayoutSupportingPaneProps = Omit<
 
 /**
  * The supporting pane's heights below 600px, where it is a standard bottom sheet (owner
- * 2026-12-23): half the page's row (the page shows above it), or all of it. Percentages of the
+ * 2026-12-23): all of the page's row (it opens there), or half (the page shows above it). Percentages of the
  * row, as `Sheet`'s own detents are of the window.
  */
 const SUPPORT_SHEET_DETENTS: SheetDetent[] = [
   { id: "half", size: "50%", label: "Half open" },
   { id: "full", size: "100%", label: "Expanded" },
 ];
+/** It opens at half unless its companion says `sheetHeight: "full"` (`LayoutCompanion`). */
+const SUPPORT_SHEET_OPEN = "half";
 
 /** Focuses the pane's first control once it is shown (it renders on the next frames). From
  * 600px a collapsed pane is laid out and only `visibility: hidden`, so laid out is not shown. */
@@ -2884,8 +2853,8 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
     );
     const titleId = `${layout.supportId}-title`;
     // Below 600px the pane is a standard bottom sheet (owner 2026-12-23): half the page's row,
-    // or all of it. It opens at half, so the page (the map) shows above it.
-    const sheetDetent = useSignal(SUPPORT_SHEET_DETENTS[0].id);
+    // or all of it. It opens at its companion's `sheetHeight` (default half: the map shows).
+    const sheetDetent = useSignal(SUPPORT_SHEET_OPEN);
     const sheetIndex = useComputed$(() =>
       detentIndex(SUPPORT_SHEET_DETENTS, sheetDetent.value),
     );
@@ -2907,7 +2876,7 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
       if (isServer) return;
       openCompact.value = expanded && matchMedia(COMPACT_QUERY).matches;
       if (!expanded) return;
-      sheetDetent.value = SUPPORT_SHEET_DETENTS[0].id;
+      sheetDetent.value = activeApp.value?.sheetHeight ?? SUPPORT_SHEET_OPEN;
       const el = paneRef.value;
       if (!el) return;
       cleanup(
@@ -2918,6 +2887,7 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
           enabled: () => matchMedia(COMPACT_QUERY).matches,
           // The handle and the title row: the content scrolls and its controls work.
           grip: "[data-sheet-handle], [data-sheet-grip]",
+          onClose: () => void close$(),
         }),
       );
     });
@@ -2946,13 +2916,13 @@ const LayoutSupportingPane = component$<LayoutSupportingPaneProps>(
             }
             openCompact.value = supportExpanded.value && compact;
           }}
-          // Below 840px (the bottom sheet, the floating pane) Escape closes the open pane, unless
-          // a menu or a dialog inside it takes the key (their own light dismiss). Beside the page
-          // from 840px it stays, as a standard side sheet.
+          // Below 600px (the bottom sheet) Escape closes the open pane, unless a menu or a dialog
+          // inside it takes the key (their own light dismiss). Beside the page it stays, as a
+          // standard side sheet.
           onKeyDown$={(event) => {
             if (
               event.key === "Escape" &&
-              !matchMedia(SIDE_BY_SIDE_QUERY).matches &&
+              matchMedia(COMPACT_QUERY).matches &&
               !(event.target as Element).closest("[popover], dialog")
             ) {
               close$();

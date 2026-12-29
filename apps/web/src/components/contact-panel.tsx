@@ -100,6 +100,8 @@ export const CONTACT_PANEL = {
   // Filled while its panel is open (owner, 2026-11-24).
   iconSelected: "waving_hand_filled",
   emphasis: "primary",
+  // A form: below 600px its sheet opens at full height, every field in view (owner 2026-12-29).
+  sheetHeight: "full",
 } satisfies LayoutCompanion;
 
 /**

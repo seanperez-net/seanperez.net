@@ -152,7 +152,7 @@ Never decide visible layout from a window width in render (rule L19).
 | Width      | Rail   | Drawer                                   | Supporting pane                          | Companion rail |
 | ---------- | ------ | ---------------------------------------- | ---------------------------------------- | -------------- |
 | under 600  | hidden | modal `<dialog>` from the app bar's menu button | bottom sheet above the bottom bar | the bottom bar |
-| 600 to 839 | shown  | per `drawerType`; none without `drawerItems`    | floats over the primary pane's end, 320dp | trailing rail |
+| 600 to 839 | shown  | per `drawerType`; none without `drawerItems`    | beside the primary pane, 320dp    | trailing rail  |
 | 840 and up | shown  | per `drawerType`; none without `drawerItems`    | beside the primary pane, 320dp    | trailing rail  |
 
 Panes are square and edge to edge under 600px. From 600px they have 24px margins and the pane
@@ -209,8 +209,11 @@ Short on purpose. The reasons, proofs and measurements are in the history note.
 
 ### List-detail
 
-- `Layout.ListDetail` is the one root of a `bleed` primary pane. The `<main>` turns transparent;
-  the list and detail panes are two `surface` panes with `--layout-pane-spacer` between.
+- `Layout.ListDetail` is the one root of a `bleed` primary pane. It draws no box
+  (`display: contents`, owner 2026-12-29: "why is there an invisible box around anything"): the
+  `<main>` is the grid of the two `surface` panes, list | spacer | detail, and they are its own
+  children. The `<main>` turns transparent and never scrolls; each pane scrolls itself. The
+  columns never add up to more than the `<main>` (the spacer is a track, not a gap).
 - Two panes from a 43rem container width (the container is the `<main>`); the list is
   `--layout-pane-fixed` (360px). Below that, `view` picks the one pane shown.
 - The back arrow (`backHref`) shows in single-pane only. `panes="one"`: one pane at every width,
@@ -218,18 +221,17 @@ Short on purpose. The reasons, proofs and measurements are in the history note.
 
 ### Supporting pane and companion rail
 
-- From 840px the supporting pane has its own track (320dp plus the 24dp spacer); the primary
-  pane takes what is left (owner 2026-12-12). From 600 to 839px it FLOATS over the primary
-  pane's end instead (owner 2026-12-27): beside it the page had 136px at 640px, so every page
-  scrolled sideways and the map shrank under its credits. The page keeps its width and stays
-  usable beside it; the floating drawer card's surface (`surface-container-low`), radius and
-  `shadow-2`; it slides in from the end edge. 840px is M3's expanded class, where the page keeps
-  `--layout-body-min` beside it (it is 352px from 840 to 847px: 8px of sideways scroll there).
+- From 600px the supporting pane has its own track (320dp plus the 24dp spacer), beside the
+  primary pane at every width; it never floats (owner 2026-12-29: "why is the side panel floating
+  at all it should never except maybe in the bottom drawer"; it floated from 600 to 839px
+  2026-12-27 to 12-29). An open pane stays open on load and across resizes from 600px. Where the
+  page has less than `--layout-body-min` beside it, it is narrower than that (owner decision
+  OPEN 2026-12-29: the side panel over the page's end instead).
 - Its panel does not scroll: header row, then the content, which is the only scroller.
 - Below 600px the companion rail is a bottom bar (the same `<nav>`, by CSS), its items sharing
   its width equally (at least the 56dp pill each; the toggle's cell 48dp), on the home
   indicator's inset only (owner 2026-12-27). An open companion is a bottom sheet above it
-  (owner 2026-12-23), half or full of the page's row by its handle. Escape closes it.
+  (owner 2026-12-23), opening full height (owner 2026-12-29), half by its handle. Escape closes it.
 - Opening moves focus to the pane's `data-autofocus` control, else its first control; Close
   gives focus back to the opener. `openCompanion(layout, id, opener?)` does the same from a page.
 - One `Layout.Root` passes `companions` for the current route and renders the pane's content by

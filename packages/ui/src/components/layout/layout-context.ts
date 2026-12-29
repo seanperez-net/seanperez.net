@@ -109,6 +109,12 @@ export type LayoutCompanion = {
    * suggestion).
    */
   iconSelected?: IconName;
+  /**
+   * Below 600px (a bottom sheet): the height it opens at. `half` (default): the page shows above it
+   * (a map). `full`: the whole panel in view (a form, Contact me). Owner 2026-12-29: "the contact
+   * me should open to full size"; "why does devices open full size". NEW, not in e-store.
+   */
+  sheetHeight?: "half" | "full";
 };
 
 /**

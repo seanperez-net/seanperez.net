@@ -26,9 +26,17 @@ export function attachSheetDrag(
      * controls work at every height (pre-push review 2026-12-23: a drag in the content resized it).
      */
     grip?: string;
+    /**
+     * Set: a drag may go below the smallest detent, and a release that snaps nearer to 0 than to
+     * it (a flick down included) closes the sheet (M3 bottom sheets guidelines, read 2026-12-29:
+     * sheets "close completely"; owner 2026-12-29: "why doesnt the drag handle close the drawer
+     * when it goes down"). It slides out from the height it was dropped at.
+     */
+    onClose?: () => void;
   },
 ): () => void {
-  const { detents, getIndex, setIndex, enabled = () => true, grip } = options;
+  const { detents, getIndex, setIndex, enabled = () => true, grip, onClose } =
+    options;
 
   /**
    * Each detent's height in px, measured on the element itself (so a percentage means the same
@@ -108,7 +116,7 @@ export function attachSheetDrag(
       }
       el.setAttribute("data-sheet-dragging", "");
     }
-    const min = Math.min(...drag.heights);
+    const min = onClose ? 0 : Math.min(...drag.heights);
     const max = Math.max(...drag.heights);
     drag.h = Math.min(max, Math.max(min, drag.startH + dy));
     const dt = e.timeStamp - drag.lastT;
@@ -131,6 +139,15 @@ export function attachSheetDrag(
     setTimeout(() => (swallowClick = false), 0);
     // A pause before release is not a flick.
     const v = e.timeStamp - d.lastT > 100 ? 0 : d.v;
+    if (onClose && snapDetentIndex([0, ...d.heights], d.h, v) === 0) {
+      // Keep the dropped height (`--sheet-drag`) while it slides out, then let it go.
+      el.removeAttribute("data-sheet-dragging");
+      const done = () => el.style.removeProperty("--sheet-drag");
+      el.addEventListener("transitionend", done, { once: true });
+      setTimeout(done, 1000);
+      onClose();
+      return;
+    }
     settle(snapDetentIndex(d.heights, d.h, v));
   };
 
