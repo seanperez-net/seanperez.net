@@ -73,6 +73,8 @@ const TILES = "spn-tiles";
 /** Remembers which build was current, so activate knows the previous one. */
 const META = "spn-meta";
 const META_CURRENT = "/__spn/current-build";
+/** The build before this one: its caches are kept one more build (`prune`). */
+const META_PREVIOUS = "/__spn/previous-build";
 
 const PAGES_MAX = 150;
 /** How long a navigation waits for the network when a saved copy exists (audit L7). */
@@ -346,6 +348,8 @@ function fill(): Promise<boolean> {
       }
     };
     await Promise.all(Array.from({ length: SLOTS }, lane));
+    // The old builds' files have been copied over (`reuseEarlierBuilds`): now they can go.
+    await prune();
     if (stale) void self.registration.update();
     const stored = new Set(
       (await cache.keys()).map((request) => new URL(request.url).pathname),
@@ -360,9 +364,12 @@ function fill(): Promise<boolean> {
 // "Which build are you?" (`components/update-notice.tsx`): a page compares the answer with its own
 // `<html q:manifest-hash>` and offers a reload only when they differ.
 // "spn:fill" (`components/offline-fill.tsx`): store the rest of the build; answers true when done.
+// "spn:prune": delete the old builds' caches only (Data Saver on).
 self.addEventListener("message", (event) => {
   if (event.data === "spn:build?") event.ports[0]?.postMessage(BUILD.qwik);
   else if (event.data === "spn:installed") event.waitUntil(storeShellPages());
+  // Data Saver on: no fill, but the old builds' caches still go.
+  else if (event.data === "spn:prune") event.waitUntil(prune());
   else if (event.data === "spn:fill")
     event.waitUntil(
       fill().then(
@@ -373,26 +380,60 @@ self.addEventListener("message", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
+  // Only what must happen before this worker answers: every fetch of a page it controls waits
+  // until this ends (Service Workers, Handle Fetch: an "activating" worker holds them). Deleting
+  // the old caches (hundreds of entries each) here held a page's whole first load after a deploy
+  // (~7.5 s per file, 2026-12-29 live; audit panel, all three): that is `prune`, after the fill.
   event.waitUntil(
     (async () => {
       const meta = await caches.open(META);
       const previous = await (await meta.match(META_CURRENT))?.text();
       if (previous !== BUILD.version) {
         await meta.put(META_CURRENT, new Response(BUILD.version));
-      }
-      const keep = new Set([PRECACHE, PAGES, TILES, META]);
-      if (previous && previous !== BUILD.version) {
-        keep.add(BUILD_PREFIX + previous);
-        keep.add(PAGES_PREFIX + previous);
-      }
-      for (const name of await caches.keys()) {
-        if (name.startsWith("spn-") && !keep.has(name))
-          await caches.delete(name);
+        if (previous) await meta.put(META_PREVIOUS, new Response(previous));
       }
       await self.clients.claim();
     })(),
   );
 });
+
+/** This worker is the current build and no newer one is installing or waiting. */
+async function isCurrent(): Promise<boolean> {
+  if (self.registration.installing || self.registration.waiting) return false;
+  const current = await (await (await caches.open(META)).match(META_CURRENT))?.text();
+  return current === BUILD.version;
+}
+
+/**
+ * Deletes every cache of ours but this build's and the one before (kept for an old tab). Only from
+ * the current worker with no newer one on the way: an old worker's late fill would otherwise
+ * delete the caches a new build is installing (proof panel 2026-12-29, sonnet).
+ */
+async function prune() {
+  if (!(await isCurrent())) return;
+  const meta = await caches.open(META);
+  const previous = await (await meta.match(META_PREVIOUS))?.text();
+  const keep = new Set([PRECACHE, PAGES, TILES, META]);
+  if (previous && previous !== BUILD.version) {
+    keep.add(BUILD_PREFIX + previous);
+    keep.add(PAGES_PREFIX + previous);
+  }
+  for (const name of await caches.keys()) {
+    if (!name.startsWith("spn-") || keep.has(name)) continue;
+    if (!(await isCurrent())) return;
+    await caches.delete(name);
+  }
+}
+
+/** `request` in another build's cache (an old tab's chunk, a file the fill has not copied yet). */
+async function otherBuild(request: Request): Promise<Response | undefined> {
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(BUILD_PREFIX) || name === PRECACHE) continue;
+    const hit = await caches.match(request, { cacheName: name });
+    if (hit) return hit;
+  }
+  return undefined;
+}
 
 /**
  * Network first; keeps a copy in `cacheName`; offline, the newest copy we have. A server error
@@ -407,7 +448,18 @@ async function networkFirst(
 ): Promise<Response> {
   const key = cacheKey(request);
   try {
-    const response = await fetch(request);
+    // A page asks the server every time (the edge copy still answers), never the browser's HTTP
+    // cache: Cloudflare hands edge hits out with a 4 h `max-age` (zone Browser Cache TTL; audit
+    // 2026-12-29, all three), which held pages naming deleted chunks. Navigations only: API data
+    // keeps its own `max-age` (`/api/search` 60 s). An init turns mode "navigate" into
+    // "same-origin" and the referrer into the worker's (Fetch, Request constructor); the server
+    // reads neither, and the page's referrer is passed on (proof panel 2026-12-29).
+    const response = await fetch(
+      request,
+      request.mode === "navigate"
+        ? { cache: "no-cache", referrer: request.referrer }
+        : undefined,
+    );
     if (response.status >= 500) return (await savedCopy(key, cacheName)) ?? response;
     if (storable(response, allowPrivate)) {
       const copy = response.clone();
@@ -444,10 +496,12 @@ async function cacheFirst(
   cacheName: string,
   max?: number,
 ): Promise<Response> {
-  // Its own cache first (the current build), then any (the previous build's chunks).
+  // Its own cache, then the other builds' (hashed names: the same file; an old tab's chunk), never
+  // a match across every cache: the tiles' hundreds on every file slowed a page's first load
+  // (audit 2026-12-29, two of three). Every cache only once the network fails.
   const cached =
     (await caches.match(request, { cacheName })) ??
-    (await caches.match(request));
+    (cacheName === PRECACHE ? await otherBuild(request) : undefined);
   if (cached) return cached;
   // The fill is fetching it right now: one download, not two.
   const pending = filling.get(new URL(request.url).pathname);
@@ -456,7 +510,18 @@ async function cacheFirst(
     const stored = await caches.match(request, { cacheName });
     if (stored) return stored;
   }
-  const response = await fetch(request);
+  let response: Response;
+  try {
+    response = await fetch(request);
+  } catch (error) {
+    const any = await caches.match(request);
+    if (any) return any;
+    throw error;
+  }
+  if (!response.ok) {
+    const any = await caches.match(request);
+    if (any) return any;
+  }
   if (storable(response)) {
     const copy = response.clone();
     void caches

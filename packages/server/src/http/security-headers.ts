@@ -174,6 +174,19 @@ export function withSecurityHeaders(
   ) {
     headers.set("Cache-Control", "no-store");
   }
+  // An edge copy (the adapter's `custom:qwikrouter` cache) comes back from `cache.match` with the
+  // zone's Browser Cache TTL in place of our `max-age` (live 2026-12-29: a miss sent
+  // `max-age=0, s-maxage=60`, the hit 2 s later `max-age=14400, s-maxage=60`; audit panel, all
+  // three). Our code never asks a browser to keep a response longer than the edge does (a number
+  // gives `max-age=N, s-maxage=N`, router `createCacheControl`), so a `max-age` over `s-maxage`
+  // is the zone's and goes back to 0. Responses without `s-maxage` (`/api/search`, `/feed.xml`)
+  // are left: only the zone setting "Respect Existing Headers" fixes those.
+  const cacheControl = headers.get("Cache-Control") ?? "";
+  const maxAge = /(?:^|[\s,])max-age=(\d+)/.exec(cacheControl);
+  const sMaxAge = /\bs-maxage=(\d+)/.exec(cacheControl);
+  if (maxAge && sMaxAge && Number(maxAge[1]) > Number(sMaxAge[1])) {
+    headers.set("Cache-Control", cacheControl.replace(/(^|[\s,])max-age=\d+/, "$1max-age=0"));
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

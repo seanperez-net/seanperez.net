@@ -14,7 +14,8 @@ import { $, component$, useOnDocument } from "@qwik.dev/core";
  * waits `AFTER_TAKEOVER_MS` for those to finish (measured 2026-12-28 with every build file slowed
  * to 300 ms: asking at once put 6 requests in flight in the first half second, over the 4).
  *
- * Not with Data Saver on (`navigator.connection.saveData`, Chromium only; other browsers fill).
+ * Not with Data Saver on (`navigator.connection.saveData`, Chromium only; other browsers fill):
+ * then it only asks the worker to delete the old builds' caches ("spn:prune").
  * Renders nothing.
  */
 const AGAIN_MS = 30_000;
@@ -28,7 +29,9 @@ export const OfflineFill = component$(() => {
       const connection = (
         navigator as Navigator & { connection?: { saveData?: boolean } }
       ).connection;
-      if (!sw || connection?.saveData) return;
+      if (!sw) return;
+      // Data Saver: nothing downloaded, but the old builds' caches are deleted.
+      if (connection?.saveData) return sw.controller?.postMessage("spn:prune");
       let done = false;
       const ask = () => {
         const worker = sw.controller;

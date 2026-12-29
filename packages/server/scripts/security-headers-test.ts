@@ -134,3 +134,28 @@ for (const [app, values] of [
     }
   });
 }
+
+test("an edge hit's zone max-age goes back to 0; the code's own max-age stays (2026-12-29)", () => {
+  const cc = (value: string, status = 200) =>
+    withSecurityHeaders(
+      new Response("x", {
+        status,
+        headers: { "Content-Type": "text/html", "Cache-Control": value },
+      }),
+      WEB_SECURITY_HEADERS,
+    ).headers.get("Cache-Control");
+  // Live 2026-12-29: a hit of `max-age=0, s-maxage=60` came back with the zone's 4 h.
+  assert.equal(cc("public, max-age=14400, s-maxage=60"), "public, max-age=0, s-maxage=60");
+  assert.equal(cc("max-age=0, s-maxage=60, public"), "max-age=0, s-maxage=60, public");
+  // `cacheControl: 60` gives `max-age=60, s-maxage=60` (router `createCacheControl`): meant.
+  assert.equal(cc("max-age=60, s-maxage=60"), "max-age=60, s-maxage=60");
+  // `/build/` and `/assets/` through `env.ASSETS.fetch` (`public/_headers`): a year, kept.
+  assert.equal(
+    cc("public, max-age=31536000, s-maxage=31536000, immutable"),
+    "public, max-age=31536000, s-maxage=31536000, immutable",
+  );
+  // No `s-maxage`: nothing to compare with, left as it is.
+  assert.equal(cc("public, max-age=300"), "public, max-age=300");
+  // An error is never stored, whatever the hit said.
+  assert.equal(cc("public, max-age=14400, s-maxage=60", 404), "no-store");
+});
