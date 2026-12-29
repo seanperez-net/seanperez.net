@@ -84,7 +84,8 @@ export default component$(() => {
 
         <DocumentHeadTags />
 
-        <link rel="canonical" href={loc.url.href} />
+        {/* Origin + path, no query (QWIK-DEFAULTS.md 2026-12-29): `?x=` is not another page. */}
+        <link rel="canonical" href={loc.url.origin + loc.url.pathname} />
 
         {/* Registers `routes/service-worker.ts` (offline, 2026-11-24; QWIK-DEFAULTS.md). */}
         <ServiceWorkerRegister />

@@ -16,6 +16,7 @@ import {
   withSecurityHeaders,
 } from "@seanperez/server/http/security-headers";
 import render from "./entry.ssr";
+import { edgeGate } from "./http/edge-gates";
 import { handleNodesApi } from "./nodes/node-api.server";
 
 declare global {
@@ -38,22 +39,14 @@ const qwikRouter = createQwikRouter({ render });
  * they are. Assets served before the Worker get the same headers from `public/_headers`.
  */
 /**
- * Departure (QWIK-DEFAULTS.md 2026-12-29, "probe 404s"): scanners' paths (`/wp-login.php`,
- * `/.env`, `/xmlrpc.php`, ...) get a plain 404 before the router, which rendered the whole 221 KB
- * error page for each (0.49 s live, never cached: the adapter stores only `ok` responses; audit
- * 2026-12-29). The site has no such files.
+ * Departures (QWIK-DEFAULTS.md 2026-12-29, "probe 404s" and "www redirect"): `edgeGate` answers
+ * scanners' paths and `www.` before the router (`src/http/edge-gates.ts`).
  */
-const PROBE = /\.(?:php\d?|aspx?|jsp|cgi|env|ini|bak|sql|sh|ya?ml|config)$|^\/(?:wp-|\.git\/|\.env|cgi-bin\/)/i;
-
 const fetch: typeof qwikRouter = async (request, env, ctx) =>
   withSecurityHeaders(
-    PROBE.test(new URL(request.url).pathname)
-      ? new Response("Not Found", {
-          status: 404,
-          headers: { "Content-Type": "text/plain; charset=utf-8" },
-        })
-      : ((await handleNodesApi(request, env as unknown as Env, ctx)) ??
-          (await qwikRouter(request, env, ctx))),
+    edgeGate(request) ??
+      (await handleNodesApi(request, env as unknown as Env, ctx)) ??
+      (await qwikRouter(request, env, ctx)),
     WEB_SECURITY_HEADERS,
   );
 
