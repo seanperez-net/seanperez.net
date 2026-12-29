@@ -36,7 +36,11 @@ export default defineConfig(({ command, mode }): UserConfig => {
   return {
     plugins: [
       qwikMcp(),
-      qwikRouter({ platform }),
+      // Departure (QWIK-DEFAULTS.md 2026-12-29, "SSR cache off"): rc.6's in-isolate SSR cache is
+      // off. Its built-in 404 page exports `cacheKey = (ev) => String(ev.status)` (the function's
+      // text), so every 404 in an isolate was sent the first one's HTML, address included; and the
+      // edge copy already covers what the cache would (owner 2026-12-29: drop it).
+      qwikRouter({ platform, ssrCacheSize: 0 }),
       // Departure (QWIK-DEFAULTS.md 2026-11-25, "Valibot replaces zod"): router rc.5's `valibot$`
       // throws at module load without the `valibot` experimental feature.
       qwikVite({ experimental: ["valibot"] }),

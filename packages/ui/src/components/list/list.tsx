@@ -51,7 +51,8 @@ import { RippleSurface } from "../ripple";
  *   so a click called it twice, and it ran on the server for the starting value).
  * - Focus handlers are always attached and check the list's own role: no handler swapped by a
  *   signal read in render.
- * - Selection state is read in `useComputed$` / JSX, not the component body (Qwik rc.5).
+ * - Selection state is read in `useComputed$` / JSX, not the component body (Qwik rc.5), except
+ *   `List.Item`'s row values: plain values in the body (owner's Q12 exception, 2026-12-29: page state).
  * - A group's ids come from `useId()` (e-store built them from `value`, so two lists with a
  *   group of the same value had duplicate ids).
  * - A group's `open` registers with the root before the root's list is applied to it (e-store
@@ -680,7 +681,12 @@ const ListItem = component$<ListItemProps>((props) => {
   const state: { selected?: boolean } = props;
   const navigate = useNavigate();
 
-  const row = useComputed$(() => {
+  // A plain value, not a `useComputed$`: owner-approved exception to rule Q12 (2026-12-29). Each
+  // row's computed signal cost ~750 B of page state (Contacts, 87 rows: ~65 KB). Reading the list
+  // context here makes the whole row re-render when one of these signals changes; they change only
+  // when the selection or the list's mode changes: a selection re-renders every row with a `value`
+  // (they all read `selectedValue`), a mode change every row.
+  const row = (() => {
     const interactive = ctx.interactive.value || !!onClick$ || !!href;
     // An `option` only inside a listbox: the root without groups, else a group's content.
     const option = ctx.interactive.value && (!ctx.hasGroups.value || inGroup);
@@ -702,14 +708,16 @@ const ListItem = component$<ListItemProps>((props) => {
             ? 0
             : tabIndexProp;
     return { interactive, option, selected, link, tabIndex };
-  });
+  })();
 
+  // The handler captures one boolean, not the whole row.
+  const isOption = row.option;
   const handleClick$ = $(async () => {
     if (disabled) return;
     if (value) ctx.selectItem$(value);
     await onClick$?.();
     // An option with `href` has no `<a>` of its own (above): go there.
-    if (href && row.value.option) {
+    if (href && isOption) {
       const to = safeHref(href);
       if (!to) return;
       if (reload) window.location.assign(to);
@@ -723,9 +731,9 @@ const ListItem = component$<ListItemProps>((props) => {
   const itemContent = (
     <Item
       class={itemClass}
-      data-list-row={row.value.link ? undefined : ""}
+      data-list-row={row.link ? undefined : ""}
       density={ctx.density.value}
-      selected={row.value.selected}
+      selected={row.selected}
       selectedFill={false}
       indicator={ctx.indicator.value}
       overline={overline}
@@ -770,7 +778,7 @@ const ListItem = component$<ListItemProps>((props) => {
           look: ctx.look.value,
           shape: ctx.shape.value,
           indicator: ctx.indicator.value,
-          interactive: row.value.interactive,
+          interactive: row.interactive,
           actions: hasActions,
           disabled,
         }),
@@ -781,22 +789,22 @@ const ListItem = component$<ListItemProps>((props) => {
       ]}
       data-list-item=""
       data-qds-list-item=""
-      data-ripple={row.value.interactive ? "" : undefined}
+      data-ripple={row.interactive ? "" : undefined}
       data-value={value}
-      data-selected={row.value.selected || undefined}
-      role={roleProp ?? (row.value.option ? "option" : undefined)}
-      aria-label={row.value.link ? undefined : ariaLabel}
-      aria-selected={row.value.option ? row.value.selected : undefined}
+      data-selected={row.selected || undefined}
+      role={roleProp ?? (row.option ? "option" : undefined)}
+      aria-label={row.link ? undefined : ariaLabel}
+      aria-selected={row.option ? row.selected : undefined}
       aria-current={props["aria-current"]}
-      aria-disabled={row.value.option && disabled ? true : undefined}
+      aria-disabled={row.option && disabled ? true : undefined}
       data-disabled={disabled || undefined}
-      tabIndex={row.value.tabIndex}
+      tabIndex={row.tabIndex}
       onKeyDown$={[navigateListItems, onKeyDown$]}
       onClick$={handleClick$}
       onDragStart$={onDragStart$}
     >
-      {row.value.interactive && <RippleSurface />}
-      {row.value.link ? (
+      {row.interactive && <RippleSurface />}
+      {row.link ? (
         // In a `rovingFocus` list the `<ul>` is the Tab stop and arrows rove the rows, so the
         // link leaves the tab order; in a plain navigation list each link is a Tab stop.
         <UnstyledButton
@@ -812,7 +820,7 @@ const ListItem = component$<ListItemProps>((props) => {
           aria-label={ariaLabel}
           // The current place, on the link itself where screen readers announce it (ARIA
           // `aria-current="page"`); e-store wrote `aria-current="true"` on the `<li>`.
-          aria-current={row.value.selected ? "page" : undefined}
+          aria-current={row.selected ? "page" : undefined}
         >
           {itemContent}
         </UnstyledButton>

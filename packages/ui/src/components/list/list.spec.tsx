@@ -120,3 +120,35 @@ describe("List.Group", () => {
     expect(names[0]).toBe(names[1]);
   });
 });
+
+/**
+ * `List.Item`'s row values are plain values in the component body (owner's Q12 exception,
+ * 2026-12-29), no longer a `useComputed$`: a selection must still move `aria-selected` and
+ * `data-selected` from the old row to the new one.
+ */
+describe("List.Item selection (plain row values)", () => {
+  it("a click moves aria-selected and data-selected to the clicked option", async () => {
+    const { screen, render, userEvent } = await createDOM();
+    await render(
+      <QwikRouterMockProvider>
+        <List.Root interactive aria-label="Devices" value="a">
+          <List.Item value="a" headline="Alpha" />
+          <List.Item value="b" headline="Beta" />
+        </List.Root>
+      </QwikRouterMockProvider>,
+    );
+    const rows = () => Array.from(screen.querySelectorAll("li"));
+    const [a, b] = rows();
+    expect(a.getAttribute("role")).toBe("option");
+    expect(a.getAttribute("aria-selected")).toBe("true");
+    expect(b.getAttribute("aria-selected")).toBe("false");
+
+    await userEvent(b, "click");
+
+    const [a2, b2] = rows();
+    expect(b2.getAttribute("aria-selected")).toBe("true");
+    expect(b2.hasAttribute("data-selected")).toBe(true);
+    expect(a2.getAttribute("aria-selected")).toBe("false");
+    expect(a2.hasAttribute("data-selected")).toBe(false);
+  });
+});
