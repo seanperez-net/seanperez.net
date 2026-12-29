@@ -591,7 +591,8 @@ export const layoutVariants = tv({
     supportHandle: [
       "hidden",
       "support-sheet:flex",
-      "absolute top-0 inset-x-0 mx-auto z-1 h-6 w-16",
+      // Above the header (sticky, `--z-pane-sticky`), or the header takes its taps.
+      "absolute top-0 inset-x-0 mx-auto z-[calc(var(--z-pane-sticky)+1)] h-6 w-16",
       "cursor-grab touch-none items-start justify-center pt-2",
       "rounded-full border-0 bg-transparent px-0 pb-0 active:cursor-grabbing",
       "touch-target",

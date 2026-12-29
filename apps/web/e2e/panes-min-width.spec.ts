@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * The owner's requests of 2026-12-14, checked by what is on screen (memory "e2e from intent"):
  * - panes "have a min width and can shrink until then", then "the whole pane" scrolls sideways,
- *   keeping the gap and "rounded on both sides" next to the side pane; the map stays fluid;
+ *   keeping the gap and "rounded on both sides" next to the side pane; since 2026-12-29 every
+ *   pane the same (the map and conversation too), each scrolling itself;
  * - a click on the rail's menu button always opens the drawer beside the page; with the side
  *   pane open and no room for both (600-840px), it closes the side pane (owner's choice), and
  *   opening the side pane again floats the drawer;
@@ -30,62 +31,56 @@ async function openSupport(page: Page) {
 test.describe("from 600px", () => {
   test.skip(({ isMobile }) => isMobile, "from 600px only");
 
-  test("600-839px: the side pane floats over the page, which keeps its width; from 840px it is beside, gap and corners kept", async ({ page }) => {
-    // Owner 2026-12-27: beside the page below 840px left it 136px at 640px (every page scrolled
-    // sideways, the map shrank under its credits), so there the pane floats over its end.
-    for (const url of ["/messages/sean-perez/", "/contacts/", "/maps/"]) {
-      await page.setViewportSize({ width: 700, height: 800 });
+  test("beside the side pane at every width: each pane keeps its minimum and scrolls sideways itself, the map and conversation too", async ({ page }) => {
+    // Owner 2026-12-29: the side pane never floats ("it should never except maybe in the bottom
+    // drawer"); "the scroll bar is outside the pane ... the overflow being on the wrong thing";
+    // "why doesnt the map pane have a min size also the same as all the panes".
+    await page.setViewportSize({ width: 700, height: 800 });
+    for (const url of ["/messages/sean-perez/", "/contacts/sean-perez/", "/maps/"]) {
+      // Idle first: the loop leaves this page for the next (the WebKit freeze, PLAN.md 2026-12-16).
       await page.goto(url, { waitUntil: "networkidle" });
       await openSupport(page);
       const f = await page.evaluate(() => {
         const main = document.querySelector("main")!;
         const a = main.getBoundingClientRect(), s = document.querySelector("#layout-support")!.getBoundingClientRect();
+        // The pane on show: the `<main>`, or its shown list-detail pane.
+        const pane = ([...main.querySelectorAll(":scope > [data-qds-list-detail] > section")] as HTMLElement[])
+          .find((p) => p.getBoundingClientRect().width > 0) ?? main;
+        const cs = getComputedStyle(pane);
         return {
-          sideways: main.scrollWidth > main.clientWidth,
-          over: s.left > a.left && Math.abs(s.right - a.right) <= 1,
-          mainWidth: Math.round(a.width),
-          pageSideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        };
-      });
-      expect(f.sideways, url).toBe(false);
-      expect(f.over, url).toBe(true);
-      expect(f.mainWidth, url).toBeGreaterThan(500);
-      expect(f.pageSideways, url).toBe(0);
-    }
-    await page.setViewportSize({ width: 960, height: 800 });
-    for (const url of ["/messages/sean-perez/", "/contacts/"]) {
-      // Idle first: the loop leaves this page for the next (the WebKit freeze, PLAN.md 2026-12-16).
-      await page.goto(url, { waitUntil: "networkidle" });
-      await openSupport(page);
-      const m = await page.evaluate(() => {
-        const main = document.querySelector("main")!;
-        const cs = getComputedStyle(main);
-        const a = main.getBoundingClientRect(), s = document.querySelector(".scaffold-support > div")!.getBoundingClientRect();
-        return {
-          content: main.scrollWidth,
-          shown: main.clientWidth,
-          gap: Math.round(s.left - a.right),
+          beside: Math.round(a.right) <= Math.round(s.left),
+          paneScrolls: pane.scrollWidth > pane.clientWidth,
+          paneContent: pane.scrollWidth,
+          mainScrolls: pane !== main && main.scrollWidth > main.clientWidth,
           radii: [cs.borderStartStartRadius, cs.borderStartEndRadius, cs.borderEndEndRadius, cs.borderEndStartRadius],
           pageSideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       });
-      // Beside it the page keeps at least its 360px minimum, so nothing scrolls sideways.
-      expect(m.shown, url).toBeGreaterThanOrEqual(360);
-      expect(m.content, url).toBe(m.shown);
-      // The side pane sits beside it, not over it: the gap shows, every corner is round.
+      expect(f.beside, url).toBe(true);
+      expect(f.paneScrolls, url).toBe(true);
+      expect(f.paneContent, url).toBeGreaterThanOrEqual(360);
+      expect(f.mainScrolls, url).toBe(false);
+      for (const r of f.radii) expect(parseFloat(r), url).toBeGreaterThan(0);
+      expect(f.pageSideways, url).toBe(0);
+    }
+    await page.setViewportSize({ width: 960, height: 800 });
+    for (const url of ["/messages/sean-perez/", "/contacts/"]) {
+      await page.goto(url, { waitUntil: "networkidle" });
+      await openSupport(page);
+      const m = await page.evaluate(() => {
+        const main = document.querySelector("main")!;
+        const a = main.getBoundingClientRect(), s = document.querySelector(".scaffold-support > div")!.getBoundingClientRect();
+        return {
+          sideways: [main, ...main.querySelectorAll("section")].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible"),
+          gap: Math.round(s.left - a.right),
+          pageSideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      // With room, nothing scrolls sideways; the gap shows.
+      expect(m.sideways, url).toBe(false);
       expect(m.gap, url).toBe(24);
-      for (const r of m.radii) expect(parseFloat(r), url).toBeGreaterThan(0);
-      // Nothing else scrolls sideways.
       expect(m.pageSideways, url).toBe(0);
     }
-    // The map is the exception: it shrinks with the window.
-    await page.goto("/maps/");
-    await openSupport(page);
-    const map = await page.evaluate(() => {
-      const main = document.querySelector("main")!;
-      return { content: main.scrollWidth, shown: main.clientWidth };
-    });
-    expect(map.content).toBe(map.shown);
   });
 
   test("700px with the side pane open: the menu button docks the drawer and closes the side pane; reopening it floats the drawer", async ({ page }) => {

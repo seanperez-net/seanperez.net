@@ -189,11 +189,11 @@ test("safe areas: below 600px the bottom bar reaches the edge, the pane sits on 
 });
 
 // RULE 3 pre-push panel (2026-12-13, all three): the side panel's band from 600 to 839px had no
-// test. Since 2026-12-27 (owner: "analyze everything affected and then decide") it FLOATS there,
-// over the primary pane's end, the page keeping its full width; beside it from 840px. Crossing below 600px
+// test. Since 2026-12-29 (owner: "why is the side panel floating at all it should never") it is
+// BESIDE the page there as at every width from 600px (it floated 2026-12-27 to 12-29). Crossing below 600px
 // with it open (a phone rotated) closes it, and below 600px, where an open panel fills the page's
 // cell, a navigation closes it so the new page is not hidden.
-test("side panel: floats over the page from 600px, beside it from 840px; rotating or navigating below 600px closes it", async ({
+test("side panel: beside the page at every width from 600px; rotating or navigating below 600px closes it", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 700, height: 800 });
@@ -207,28 +207,16 @@ test("side panel: floats over the page from 600px, beside it from 840px; rotatin
   const mainPane = page.locator("main");
   await expect(pane).toBeVisible();
   await expect(mainPane).toBeVisible();
-  await expect
-    .poll(async () => {
-      const p = (await pane.boundingBox())!;
-      const m = (await mainPane.boundingBox())!;
-      const sideways = await mainPane.evaluate((el) => el.scrollWidth > el.clientWidth);
-      return {
-        pane: Math.round(p.width),
-        over: p.x > m.x && Math.abs(p.x + p.width - (m.x + m.width)) <= 1,
-        mainWide: m.width > 500,
-        sideways,
-      };
-    })
-    .toEqual({ pane: 320, over: true, mainWide: true, sideways: false });
-  // From 840px it moves beside the page, the page narrowing to make room.
-  await page.setViewportSize({ width: 960, height: 800 });
-  await expect
-    .poll(async () => {
-      const p = (await pane.boundingBox())!;
-      const m = (await mainPane.boundingBox())!;
-      return { pane: Math.round(p.width), beside: m.x + m.width <= p.x };
-    })
-    .toEqual({ pane: 320, beside: true });
+  for (const width of [700, 960]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect
+      .poll(async () => {
+        const p = (await pane.boundingBox())!;
+        const m = (await mainPane.boundingBox())!;
+        return { pane: Math.round(p.width), beside: Math.round(m.x + m.width) <= Math.round(p.x) };
+      })
+      .toEqual({ pane: 320, beside: true });
+  }
   await page.setViewportSize({ width: 700, height: 800 });
 
   // A phone rotated to portrait: the panel closes, the page shows.

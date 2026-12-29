@@ -110,9 +110,9 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
     await expect(
       page.locator("main header").getByRole("button", { name: /^(Contact me|Conversation details)$/ }),
     ).toHaveCount(0);
-    // The bar sits under the page, edge to edge; a companion opens as a bottom sheet on it, half
-    // the page's row, the page still on show above it (owner 2026-12-23: "that way you can
-    // still see behind it"; full screen until then).
+    // The bar sits under the page, edge to edge; a companion opens as a bottom sheet on it.
+    // Contact me, a form, opens at the full row (its `sheetHeight: "full"`, owner 2026-12-29);
+    // the others at half (owner 2026-12-23: "that way you can still see behind it").
     await page.goto("/contacts/");
     const bar = page.locator("[data-layout-trail]");
     const contact = bar.getByRole("button", { name: "Contact me" });
@@ -128,15 +128,14 @@ test("side panel opener never covers Send; from 600px it lines up with light / d
     await expect
       .poll(async () => {
         const box = (await sheet.boundingBox())!;
-        const half = Math.round(mainBox.y + (barBox.y - mainBox.y) / 2);
         return {
-          halfway: Math.abs(Math.round(box.y) - half) <= 1,
+          full: Math.abs(Math.round(box.y) - Math.round(mainBox.y)) <= 1,
           bottom: Math.round(box.y + box.height),
           rounded: (await sheet.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)) !== "0px",
           pageShown: await page.locator("main").evaluate((el) => getComputedStyle(el).visibility === "visible"),
         };
       })
-      .toEqual({ halfway: true, bottom: Math.round(barBox.y), rounded: true, pageShown: true });
+      .toEqual({ full: true, bottom: Math.round(barBox.y), rounded: true, pageShown: true });
     // Closing gives focus back to the bar's button.
     await sheet.getByRole("button", { name: /^Close/ }).first().click();
     await expect(page.locator("main")).toBeVisible();
