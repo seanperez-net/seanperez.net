@@ -33,7 +33,7 @@ async function openControlled(page: Page, path: string): Promise<void> {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, {
     timeout: 60_000,
   });
-  // Install stores the open page after the chunks: wait for it.
+  // Install stores the open page after the public files and the CSS: wait for it.
   await expect.poll(() => storedPages(page), { timeout: 60_000 }).toContain(path);
 }
 

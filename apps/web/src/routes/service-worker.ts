@@ -13,13 +13,20 @@
 // Offline (owner, 2026-11-24): the site runs with no internet, like an installed app, and uses
 // the network again as soon as there is one. A plain worker, no Workbox (keep it basic):
 //
-// - INSTALL: every file of this build (`build/`, `assets/`: Qwik's chunks, CSS, fonts, the map
-//   worker) plus the offline page, into `spn-build-<version>`; the pages the visitor has open go
-//   into `spn-pages-<version>` (2026-12-28, below). All chunks, not only the ones used:
-//   Qwik loads an event handler's chunk on first use, so a chunk not stored is a button that does
-//   nothing offline. The list and the version come from the build (`scripts/sw-manifest.ts`):
-//   the router exposes no file list to a service worker in rc.5. Files an earlier build already
-//   stored are copied from its cache, not downloaded again (`reuseEarlierBuilds`, audit M6).
+// - INSTALL (small, 2026-12-28): the public files, the CSS and fonts, the offline page and the
+//   pages open now, into `spn-build-<version>` / `spn-pages-<version>`; then it takes over at once.
+// - FILL (2026-12-28, `.claude/notes/sw-background-fill-plan-2026-12-28.md`): every other file of
+//   this build (`build/`, `assets/`) is fetched in the BACKGROUND after the page is up, the way
+//   Qwik v1's worker did (v1.0 `prefetch.ts`): the page's own requests and the fill share ONE
+//   limit (`SLOTS`), so while the visitor uses the site the page holds the slots and the fill
+//   waits. Each file is stored as it arrives, so a fill cut short resumes where it stopped. The page
+//   asks for it (`components/offline-fill.tsx`, "spn:fill") when idle and again until it is done.
+//   All chunks, not only the ones used: Qwik loads an event handler's chunk on first use, so a
+//   chunk not stored is a button that does nothing offline. Qwik's own preloader still loads what
+//   the page needs (modulepreload); this only makes the rest available offline. The list and the
+//   version come from the build (`scripts/sw-manifest.ts`): the router exposes no file list to a
+//   service worker. Files an earlier build already stored are copied from its cache, not
+//   downloaded again (`reuseEarlierBuilds`, audit M6).
 // - PAGES (navigations) and their data (`q-loader-*.json`, `q-route.json`, `/api/search`):
 //   network first, so online is always fresh; a copy goes to `spn-pages-<version>` (same build as
 //   the chunks the page asks for), capped. Offline: that copy, else `/offline/`. A navigation
@@ -42,7 +49,8 @@
 // - UPDATE: a new build is a new file (the version is in it), so the browser installs it;
 //   `skipWaiting` + `claim` (the generated default) make it take over at once. The previous
 //   build's caches are KEPT one more build: an open tab of the old build still finds its chunks
-//   (they are gone from the server after a deploy). Older ones are deleted.
+//   (they are gone from the server after a deploy), the ones its fill had stored; for any other the
+//   update notice offers a reload (`components/update-notice.tsx`). Older ones are deleted.
 export declare const self: ServiceWorkerGlobalScope;
 
 interface BuildManifest {
@@ -167,6 +175,10 @@ async function trim(cacheName: string, max: number) {
  * Public files (icons, manifest) keep their names when they change, so they are always downloaded.
  */
 async function reuseEarlierBuilds(cache: Cache, urls: string[]) {
+  const stored = new Set(
+    (await cache.keys()).map((request) => new URL(request.url).pathname),
+  );
+  urls = urls.filter((url) => !stored.has(url));
   const earlier = await Promise.all(
     (await caches.keys())
       .filter((name) => name.startsWith(BUILD_PREFIX) && name !== PRECACHE)
@@ -187,26 +199,25 @@ async function reuseEarlierBuilds(cache: Cache, urls: string[]) {
   return missing;
 }
 
+/** What a page needs to LOOK right offline before the fill has run: the CSS and the fonts. */
+const STYLE_FILE = /^assets\/.*\.(css|woff2)$/;
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(PRECACHE);
-      const files = [
-        ...PUBLIC_FILES,
-        ...(await reuseEarlierBuilds(
+      // Public files keep their names when they change, so past the HTTP cache (`reload`);
+      // hashed files never change at their URL, so the HTTP cache may answer (no second download
+      // of what the page just loaded). One failure fails the install; the browser tries again.
+      await cache.addAll(
+        PUBLIC_FILES.map((url) => new Request(url, { cache: "reload" })),
+      );
+      await cache.addAll(
+        await reuseEarlierBuilds(
           cache,
-          BUILD.files.map((file) => `/${file}`),
-        )),
-      ];
-      // In batches, and past the HTTP cache (`reload`): one failure fails the install, and the
-      // browser tries again on the next visit.
-      for (let i = 0; i < files.length; i += 50) {
-        await cache.addAll(
-          files
-            .slice(i, i + 50)
-            .map((url) => new Request(url, { cache: "reload" })),
-        );
-      }
+          BUILD.files.filter((file) => STYLE_FILE.test(file)).map((file) => `/${file}`),
+        ),
+      );
       await storePage(OFFLINE_URL, cache, OFFLINE_URL);
       // The page that registered this worker loaded before the worker existed, so nothing stored
       // it: store the pages open now, so the page the visitor came to opens offline too.
@@ -263,11 +274,102 @@ async function storeShellPages(): Promise<void> {
   }
 }
 
+/**
+ * The ONE limit on requests in flight through this worker, the page's and the fill's together
+ * (Qwik v1: 6 in v1.0 `prefetch.ts`, 4 from qwik-city 1.9 `state.ts`). The page's requests never
+ * wait for a slot; the fill starts a request only when one is free.
+ */
+const SLOTS = 4;
+let busy = 0;
+const waiting: (() => void)[] = [];
+
+/** Counts a request of the page while it is in flight (until its answer's headers). */
+function counted<T>(work: Promise<T>): Promise<T> {
+  busy++;
+  return work.finally(release);
+}
+function release() {
+  busy--;
+  while (busy < SLOTS && waiting.length) {
+    busy++;
+    waiting.shift()!();
+  }
+}
+/** Waits for a free slot (the fill only); the caller calls `release` when done. */
+function slot(): Promise<void> {
+  if (busy < SLOTS) {
+    busy++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => waiting.push(resolve));
+}
+
+/** Build files the fill is fetching now: a page request for one waits for it (v1 `cached-fetch.ts`). */
+const filling = new Map<string, Promise<void>>();
+/** Set when the server no longer has this build's files (a newer build is deployed). */
+let stale = false;
+let fillRun: Promise<boolean> | undefined;
+
+/**
+ * Stores every build file this build's cache does not have yet; true when all are stored.
+ * One run at a time (two tabs, two messages: the same run). Stops at the first file the server
+ * does not have: a newer build is out, and each miss would run the site's Worker.
+ */
+function fill(): Promise<boolean> {
+  fillRun ??= (async () => {
+    const cache = await caches.open(PRECACHE);
+    const todo = await reuseEarlierBuilds(
+      cache,
+      BUILD.files.map((file) => `/${file}`),
+    );
+    let next = 0;
+    const lane = async () => {
+      while (next < todo.length && !stale) {
+        const url = todo[next++];
+        await slot();
+        try {
+          if (await cache.match(url)) continue;
+          const work = fetch(url, { priority: "low" }).then(
+            async (response) => {
+              if (response.ok) await cache.put(url, response);
+              else if (response.status === 404) stale = true;
+            },
+          );
+          filling.set(url, work.catch(() => undefined));
+          await work;
+        } catch {
+          // Offline or a network error: left for the next run.
+        } finally {
+          filling.delete(url);
+          release();
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: SLOTS }, lane));
+    if (stale) void self.registration.update();
+    const stored = new Set(
+      (await cache.keys()).map((request) => new URL(request.url).pathname),
+    );
+    return BUILD.files.every((file) => stored.has(`/${file}`));
+  })().finally(() => {
+    fillRun = undefined;
+  });
+  return fillRun;
+}
+
 // "Which build are you?" (`components/update-notice.tsx`): a page compares the answer with its own
 // `<html q:manifest-hash>` and offers a reload only when they differ.
+// "spn:fill" (`components/offline-fill.tsx`): store the rest of the build; answers true when done.
 self.addEventListener("message", (event) => {
   if (event.data === "spn:build?") event.ports[0]?.postMessage(BUILD.qwik);
   else if (event.data === "spn:installed") event.waitUntil(storeShellPages());
+  else if (event.data === "spn:fill")
+    event.waitUntil(
+      fill().then(
+        (done) => event.ports[0]?.postMessage(done),
+        () => event.ports[0]?.postMessage(false),
+      ),
+    );
 });
 
 self.addEventListener("activate", (event) => {
@@ -347,6 +449,13 @@ async function cacheFirst(
     (await caches.match(request, { cacheName })) ??
     (await caches.match(request));
   if (cached) return cached;
+  // The fill is fetching it right now: one download, not two.
+  const pending = filling.get(new URL(request.url).pathname);
+  if (pending) {
+    await pending;
+    const stored = await caches.match(request, { cacheName });
+    if (stored) return stored;
+  }
   const response = await fetch(request);
   if (storable(response)) {
     const copy = response.clone();
@@ -402,9 +511,9 @@ self.addEventListener("fetch", (event) => {
       url.pathname.startsWith("/fonts/") ||
       url.pathname.startsWith("/sprites/");
     event.respondWith(
-      versioned
+      counted(versioned
         ? cacheFirst(request, TILES, TILES_MAX)
-        : networkFirst(request, TILES, TILES_MAX),
+        : networkFirst(request, TILES, TILES_MAX)),
     );
     return;
   }
@@ -421,22 +530,22 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
-    event.respondWith(navigate(event));
+    event.respondWith(counted(navigate(event)));
   } else if (path.startsWith("/build/") || path.startsWith("/assets/")) {
-    event.respondWith(cacheFirst(request, PRECACHE));
+    event.respondWith(counted(cacheFirst(request, PRECACHE)));
   } else if (
     /\/q-loader-[^/]+\.json$/.test(path) ||
     path.endsWith("/q-route.json") ||
     path === "/api/search"
   ) {
     // Loader JSON is `private` by Qwik's default only (see `storable`).
-    event.respondWith(networkFirst(request, PAGES, PAGES_MAX, true));
+    event.respondWith(counted(networkFirst(request, PAGES, PAGES_MAX, true)));
   } else if (path === "/api/nodes") {
     // The live nodes' snapshot (2026-11-24): offline, the map shows the last known devices.
     // Its WebSocket (`/api/nodes/live`) never reaches a service worker (the WebSocket spec opens
     // it with service-workers mode "none"), and device POSTs are not GETs.
-    event.respondWith(networkFirst(request, PAGES, PAGES_MAX));
+    event.respondWith(counted(networkFirst(request, PAGES, PAGES_MAX)));
   } else if (PUBLIC_FILES.includes(path)) {
-    event.respondWith(cacheFirst(request, PRECACHE));
+    event.respondWith(counted(cacheFirst(request, PRECACHE)));
   }
 });

@@ -14,6 +14,7 @@ import {
 } from "@qwik.dev/core";
 import { UpdateNotice } from "../components/update-notice";
 import { InstalledAppOffline } from "../components/installed-app-offline";
+import { OfflineFill } from "../components/offline-fill";
 import { useLocation, type RequestHandler } from "@qwik.dev/router";
 import { AccountMenu, Layout, Snackbar } from "@seanperez/ui";
 import type {
@@ -522,6 +523,7 @@ export default component$(() => {
         <UpdateNotice />
         {/* The installed app stores the main pages for offline use: renders nothing. */}
         <InstalledAppOffline />
+        <OfflineFill />
         {/* Always mounted (see the task above). No `header`: the pane titles itself with the open
           companion's label. The body is the open companion's panel, nothing while closed (so
           Turnstile's script loads only once Contact is opened). */}
