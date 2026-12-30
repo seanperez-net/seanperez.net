@@ -4,6 +4,7 @@
  * `QwikRouterMockProvider` (the row uses the router's `useNavigate` and `Link`), as the Qwik docs
  * show. Arrow keys, the per-row Tab stops and the hover / focus reveal are Playwright's.
  */
+import { component$, useSignal } from "@qwik.dev/core";
 import { createDOM } from "@qwik.dev/core/testing";
 import { QwikRouterMockProvider } from "@qwik.dev/router";
 import { describe, expect, it } from "vitest";
@@ -150,5 +151,83 @@ describe("List.Item selection (plain row values)", () => {
     expect(b2.hasAttribute("data-selected")).toBe(true);
     expect(a2.getAttribute("aria-selected")).toBe("false");
     expect(a2.hasAttribute("data-selected")).toBe(false);
+  });
+});
+
+/**
+ * Page weight (2026-12-30): a row reads the list's ONE `mode` signal and attaches its click /
+ * key handlers only when it does something. A static row keeps none; it still follows a later
+ * mode change (it re-renders), and options in groups keep their roles.
+ */
+const Toggle = component$(() => {
+  const interactive = useSignal(false);
+  return (
+    <QwikRouterMockProvider>
+      <button type="button" id="make" onClick$={() => (interactive.value = true)}>
+        make
+      </button>
+      <List.Root interactive={interactive.value} aria-label="Rows">
+        <List.Item value="a" headline="Alpha" />
+        <List.Item value="b" headline="Beta" />
+        <List.Item headline="Static" />
+      </List.Root>
+    </QwikRouterMockProvider>
+  );
+});
+
+describe("List.Item handlers and mode", () => {
+  it("a static row has no row handlers; rows with a value do", async () => {
+    const { screen, render } = await createDOM();
+    await render(
+      <QwikRouterMockProvider>
+        <List.Root aria-label="Sections">
+          <List.Item headline="Plain" />
+          <List.Item value="v" headline="Valued" />
+        </List.Root>
+      </QwikRouterMockProvider>,
+    );
+    const [plain, valued] = Array.from(screen.querySelectorAll("li"));
+    // Client-rendered handlers live on the element (`_qDispatch`, rc.6 `registerEventHandlers`).
+    const handlers = (el: Element) =>
+      Object.keys((el as unknown as { _qDispatch?: object })._qDispatch ?? {});
+    expect(handlers(plain)).toEqual([]);
+    expect(handlers(valued).some((n) => n.includes("click"))).toBe(true);
+  });
+
+  it("rows follow a later mode change: become options, then a click selects", async () => {
+    const { screen, render, userEvent } = await createDOM();
+    await render(<Toggle />);
+    expect(screen.querySelector('[role="listbox"]')).toBeFalsy();
+    expect(screen.querySelector("li")!.getAttribute("role")).toBeNull();
+    await userEvent("#make", "click");
+    const [a, b, plain] = Array.from(screen.querySelectorAll("li"));
+    expect(a.getAttribute("role")).toBe("option");
+    expect(plain.getAttribute("role")).toBe("option");
+    expect(b.getAttribute("aria-selected")).toBe("false");
+    await userEvent(b, "click");
+    const [, b2] = Array.from(screen.querySelectorAll("li"));
+    expect(b2.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("an interactive list with groups: each group's content is the listbox, rows are options", async () => {
+    const { screen, render, userEvent } = await createDOM();
+    await render(
+      <QwikRouterMockProvider>
+        <List.Root interactive aria-label="Grouped" value="x">
+          <List.Group value="g1">
+            <List.GroupHeader label="One" />
+            <List.GroupContent>
+              <List.Item value="x" headline="X" />
+              <List.Item value="y" headline="Y" />
+            </List.GroupContent>
+          </List.Group>
+        </List.Root>
+      </QwikRouterMockProvider>,
+    );
+    expect(screen.querySelector("ul")!.getAttribute("role")).not.toBe("listbox");
+    const options = () => Array.from(screen.querySelectorAll('[role="option"]'));
+    expect(options().map((o) => o.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    await userEvent(options()[1], "click");
+    expect(options().map((o) => o.getAttribute("aria-selected"))).toEqual(["false", "true"]);
   });
 });

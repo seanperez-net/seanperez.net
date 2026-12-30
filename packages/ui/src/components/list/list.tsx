@@ -64,6 +64,16 @@ import { RippleSurface } from "../ripple";
 /*  Context                                                           */
 /* ------------------------------------------------------------------ */
 
+interface ListMode {
+  look: "standard" | "segmented";
+  shape: "default" | "rounded";
+  indicator: "primary" | "secondary";
+  interactive: boolean;
+  density: "default" | "compact";
+  rovingFocus: boolean;
+  hasGroups: boolean;
+}
+
 interface ListContextValue {
   // Signals, not plain values: `useContextProvider` captures this object once, so a plain value
   // would never reach the rows when the host changes it (e-store passes literals only).
@@ -74,6 +84,11 @@ interface ListContextValue {
   density: Readonly<Signal<"default" | "compact">>;
   /** `List.Root rovingFocus` (and not `interactive`): every row is focusable by script. */
   rovingFocus: Readonly<Signal<boolean>>;
+  /**
+   * Everything a row reads, as ONE signal (2026-12-30, page weight): a row reads this once, so it
+   * is in one subscriber set, not six (each set is page state, per row).
+   */
+  mode: Readonly<Signal<ListMode>>;
   selectedValue: Signal<string>;
   selectItem$: QRL<(value: string) => void>;
   openGroups: Signal<string[]>;
@@ -529,6 +544,18 @@ const Root = component$<ListRootProps>((props) => {
     }
   });
 
+  const mode = useComputed$(
+    (): ListMode => ({
+      look: lookSig.value,
+      shape: shape.value,
+      indicator: indicator.value,
+      interactive: interactive.value,
+      density: density.value,
+      rovingFocus: roving.value,
+      hasGroups: hasGroups.value,
+    }),
+  );
+
   useContextProvider(listContextId, {
     look: lookSig,
     shape,
@@ -536,6 +563,7 @@ const Root = component$<ListRootProps>((props) => {
     interactive,
     density,
     rovingFocus: roving,
+    mode,
     selectedValue,
     selectItem$,
     openGroups,
@@ -681,37 +709,49 @@ const ListItem = component$<ListItemProps>((props) => {
   const state: { selected?: boolean } = props;
   const navigate = useNavigate();
 
-  // A plain value, not a `useComputed$`: owner-approved exception to rule Q12 (2026-12-29). Each
-  // row's computed signal cost ~750 B of page state (Contacts, 87 rows: ~65 KB). Reading the list
-  // context here makes the whole row re-render when one of these signals changes; they change only
-  // when the selection or the list's mode changes: a selection re-renders every row with a `value`
-  // (they all read `selectedValue`), a mode change every row.
-  const row = (() => {
-    const interactive = ctx.interactive.value || !!onClick$ || !!href;
-    // An `option` only inside a listbox: the root without groups, else a group's content.
-    const option = ctx.interactive.value && (!ctx.hasGroups.value || inGroup);
-    const selected =
-      state.selected ?? (value ? ctx.selectedValue.value === value : false);
-    // A link row renders its `<a>` (the Tab stop), except in an option: an option's children
-    // are presentational (WAI-ARIA), so a link there would be hidden; the option navigates.
-    const link = !!href && !disabled && !option;
-    // Option or roving row: focusable by script (the list is the Tab stop). A link row: the link
-    // is the stop. Any other actionable row: its own Tab stop (e-store gave it -1 in a plain
-    // list, so nothing could reach it by keyboard).
-    const tabIndex = disabled
-      ? tabIndexProp
-      : option || ctx.rovingFocus.value
-        ? -1
-        : link
-          ? tabIndexProp
-          : interactive
-            ? 0
-            : tabIndexProp;
-    return { interactive, option, selected, link, tabIndex };
-  })();
+  // Plain values, not a `useComputed$`: owner-approved exception to rule Q12 (2026-12-29). Each
+  // row's computed signal cost ~750 B of page state (Contacts, 87 rows: ~65 KB). The row reads the
+  // list's ONE `mode` signal (and `selectedValue` only when it has a `value`), so the whole row
+  // re-renders when it changes: a selection re-renders every row with a `value`, a mode change
+  // every row. Locals, not an object: `row.x` in JSX compiles to a binding per attribute
+  // (`_fnSignal`), each recorded in page state; a bare const is a plain value (2026-12-30).
+  const mode = ctx.mode.value;
+  const interactive = mode.interactive || !!onClick$ || !!href;
+  // An `option` only inside a listbox: the root without groups, else a group's content.
+  const option = mode.interactive && (!mode.hasGroups || inGroup);
+  const selected =
+    state.selected ?? (value ? ctx.selectedValue.value === value : false);
+  // A link row renders its `<a>` (the Tab stop), except in an option: an option's children
+  // are presentational (WAI-ARIA), so a link there would be hidden; the option navigates.
+  const link = !!href && !disabled && !option;
+  // Option or roving row: focusable by script (the list is the Tab stop). A link row: the link
+  // is the stop. Any other actionable row: its own Tab stop (e-store gave it -1 in a plain
+  // list, so nothing could reach it by keyboard).
+  const tabIndex = disabled
+    ? tabIndexProp
+    : option || mode.rovingFocus
+      ? -1
+      : link
+        ? tabIndexProp
+        : interactive
+          ? 0
+          : tabIndexProp;
+  const { look, shape, indicator, density, rovingFocus } = mode;
+  // The row's own attributes as plain values too (props read in JSX are bindings).
+  const rowLabel = link ? undefined : ariaLabel;
+  const rowAriaDisabled = option && disabled ? true : undefined;
+  const rowDisabled = disabled || undefined;
+  const rowRole = roleProp ?? (option ? "option" : undefined);
+  const linkHref = href ?? "";
+  const linkTabIndex = rovingFocus ? -1 : undefined;
+  // Only a row that does something gets the row's handlers (a static row keeps none: page state).
+  const actsOnClick = interactive || value !== undefined;
+  // Enter / Space: also every row of a `rovingFocus` list (each is focusable; Space must not
+  // scroll the page from it).
+  const actsOnKeys = actsOnClick || rovingFocus;
 
   // The handler captures one boolean, not the whole row.
-  const isOption = row.option;
+  const isOption = option;
   const handleClick$ = $(async () => {
     if (disabled) return;
     if (value) ctx.selectItem$(value);
@@ -731,11 +771,11 @@ const ListItem = component$<ListItemProps>((props) => {
   const itemContent = (
     <Item
       class={itemClass}
-      data-list-row={row.link ? undefined : ""}
-      density={ctx.density.value}
-      selected={row.selected}
+      data-list-row={link ? undefined : ""}
+      density={density}
+      selected={selected}
       selectedFill={false}
-      indicator={ctx.indicator.value}
+      indicator={indicator}
       overline={overline}
       headline={headline}
       defaultSlot={defaultSlot}
@@ -775,10 +815,10 @@ const ListItem = component$<ListItemProps>((props) => {
       {...rest}
       class={[
         listItemVariants({
-          look: ctx.look.value,
-          shape: ctx.shape.value,
-          indicator: ctx.indicator.value,
-          interactive: row.interactive,
+          look,
+          shape,
+          indicator,
+          interactive,
           actions: hasActions,
           disabled,
         }),
@@ -789,38 +829,38 @@ const ListItem = component$<ListItemProps>((props) => {
       ]}
       data-list-item=""
       data-qds-list-item=""
-      data-ripple={row.interactive ? "" : undefined}
+      data-ripple={interactive ? "" : undefined}
       data-value={value}
-      data-selected={row.selected || undefined}
-      role={roleProp ?? (row.option ? "option" : undefined)}
-      aria-label={row.link ? undefined : ariaLabel}
-      aria-selected={row.option ? row.selected : undefined}
+      data-selected={selected || undefined}
+      role={rowRole}
+      aria-label={rowLabel}
+      aria-selected={option ? selected : undefined}
       aria-current={props["aria-current"]}
-      aria-disabled={row.option && disabled ? true : undefined}
-      data-disabled={disabled || undefined}
-      tabIndex={row.tabIndex}
-      onKeyDown$={[navigateListItems, onKeyDown$]}
-      onClick$={handleClick$}
+      aria-disabled={rowAriaDisabled}
+      data-disabled={rowDisabled}
+      tabIndex={tabIndex}
+      onKeyDown$={actsOnKeys ? [navigateListItems, onKeyDown$] : onKeyDown$}
+      onClick$={actsOnClick ? handleClick$ : undefined}
       onDragStart$={onDragStart$}
     >
-      {row.interactive && <RippleSurface />}
-      {row.link ? (
+      {interactive && <RippleSurface />}
+      {link ? (
         // In a `rovingFocus` list the `<ul>` is the Tab stop and arrows rove the rows, so the
         // link leaves the tab order; in a plain navigation list each link is a Tab stop.
         <UnstyledButton
           {...linkData}
           type="link"
-          href={href ?? ""}
+          href={linkHref}
           reload={reload}
           prefetchBundles={prefetchBundles}
           rel={rel}
           class="block text-inherit no-underline"
           data-list-row=""
-          tabIndex={ctx.rovingFocus.value ? -1 : undefined}
+          tabIndex={linkTabIndex}
           aria-label={ariaLabel}
           // The current place, on the link itself where screen readers announce it (ARIA
           // `aria-current="page"`); e-store wrote `aria-current="true"` on the `<li>`.
-          aria-current={row.selected ? "page" : undefined}
+          aria-current={selected ? "page" : undefined}
         >
           {itemContent}
         </UnstyledButton>
