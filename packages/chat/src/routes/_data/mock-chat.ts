@@ -1,5 +1,6 @@
 // The demo route's data (e-store chat's `routes/_data/mock-chat.ts` pattern). Made-up people
-// only; no email, no phone.
+// only; no phone; emails only at example.com (New chat's suggestions).
+import type { ChatSuggestion } from "../../components/new-chat";
 import type { ChatConversation, ChatMessage, ChatPerson } from "../../types";
 
 export const ME: ChatPerson = {
@@ -134,4 +135,13 @@ export const CONVERSATIONS: ChatConversation[] = [
       mine: false,
     },
   },
+];
+
+/** New chat's suggestions (made-up people, example.com addresses). */
+export const SUGGESTIONS: ChatSuggestion[] = [
+  { id: "alex", name: "Alex Rivera", email: "alex@example.com" },
+  { id: "cami", name: "Cami Muñoz", email: "cami@example.com" },
+  { id: "dana", name: "Dana Okafor", email: "dana@example.com" },
+  { id: "eli", name: "Eli Park" },
+  { id: "bot", name: "Assistant", icon: "smart_toy" },
 ];

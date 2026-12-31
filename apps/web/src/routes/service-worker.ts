@@ -32,8 +32,9 @@
 //   the chunks the page asks for), capped. Offline: that copy, else `/offline/`. A navigation
 //   that HAS a saved copy waits at most `NAV_TIMEOUT_MS` for the network (audit L7, 2026-11-25),
 //   then shows the copy; the network answer still lands in the cache for next time.
-// - THE VISITOR'S OWN CONTACTS (`/contacts/local/<id>/`, 2026-11-24): ONE app-shell entry for all
-//   of them (`LOCAL_SHELL`), the page and its loader JSON alike, network first. The HTML holds no
+// - THE VISITOR'S OWN CONTACTS (`/contacts/local/<id>/`, 2026-11-24; the same for the chats they
+//   started, `/messages/local/<id>/`, 2026-12-30): ONE app-shell entry for all
+//   of them (`cacheKey`), the page and its loader JSON alike, network first. The HTML holds no
 //   contact (the data is in the browser's own storage), only the frame, so any id's page serves
 //   every id; per-id copies would fill the cache with identical pages. The page corrects its URL
 //   when the shell was another id's (`routes/contacts/local/[id]/index.tsx`).
@@ -79,16 +80,19 @@ const META_PREVIOUS = "/__spn/previous-build";
 const PAGES_MAX = 150;
 /** How long a navigation waits for the network when a saved copy exists (audit L7). */
 const NAV_TIMEOUT_MS = 3500;
-/** The one cache key every `/contacts/local/<id>/` page (and its loader JSON) is stored under. */
-const LOCAL_SHELL = "/contacts/local/shell/";
-const LOCAL_PAGE = /^\/contacts\/local\/[^/]+\/(.*)$/;
+/**
+ * The one cache key per app that every browser-only page (and its loader JSON) is stored under:
+ * `/contacts/local/<id>/` (2026-11-24) and the started conversations `/messages/local/<id>/` (New
+ * chat, 2026-12-30). Each page corrects its URL when the shell was another id's.
+ */
+const LOCAL_PAGE = /^\/(contacts|messages)\/local\/[^/]+\/(.*)$/;
 
-/** The cache key of a request: its own, or the local contacts' shell. */
+/** The cache key of a request: its own, or its app's local shell. */
 function cacheKey(request: Request): Request | string {
   const url = new URL(request.url);
   const m = LOCAL_PAGE.exec(url.pathname);
   return m && url.origin === self.location.origin
-    ? LOCAL_SHELL + m[1]
+    ? `/${m[1]}/local/shell/${m[2]}`
     : request;
 }
 const TILES_MAX = 800;

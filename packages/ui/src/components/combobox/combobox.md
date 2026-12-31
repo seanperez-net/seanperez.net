@@ -55,6 +55,10 @@ listbox built in the app. Checked in Chrome 2026-11-24 (/profile/ dialog, /admin
 gives Havana, Cuba first; ArrowDown + Enter chooses without submitting; the form posts the text;
 the action button runs; light and dark.
 
+`Input onEnter$` (NEW 2026-12-30, for `@seanperez/chat` `ChatNewChat`'s people field): runs with
+the field's text when Enter is pressed with NO option highlighted; Enter on a highlighted option
+chooses it and does not call it.
+
 `Content`: `onToggle$` (runs beside its own), `...PropsOf<"div">`.
 
 `Item`: `value` and `label` (required: shown, matched, put in the field), `keywords`,
@@ -66,7 +70,7 @@ the action button runs; light and dark.
 | -------------- | --------------------------------------------------------------------- |
 | ArrowDown / Up | Opens the list; moves the highlight (wraps), skipping disabled        |
 | Enter          | Chooses the highlighted option (and does not submit the form)         |
-| Escape         | Closes the list; the field shows the chosen label again               |
+| Escape         | Closes the list; the field shows the chosen label again. With the list open it is claimed (`preventDefault` in `claimKeys`), so a dialog around the field stays open (FIXED 2026-12-30: one press closed both in Chrome) |
 | Tab            | Closes the list (focus out) and moves on                              |
 | Typing         | Filters by `label` + `keywords`, opens the list, clears the highlight |
 

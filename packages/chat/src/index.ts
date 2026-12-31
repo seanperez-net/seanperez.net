@@ -14,3 +14,4 @@ export * from "./components/message-list";
 export * from "./components/message-composer";
 export * from "./components/typing-indicator";
 export * from "./components/messages-window";
+export * from "./components/new-chat";

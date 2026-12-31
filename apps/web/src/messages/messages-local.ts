@@ -204,14 +204,26 @@ export interface PendingMessages {
 
 export function pendingMessages(doc: MessagesLocalDoc): PendingMessages {
   return {
-    messages: Object.entries(doc.threads).flatMap(([threadId, list]) =>
+    // A started conversation's (`l-`, `conversations-local.ts`) never goes: no one is there to
+    // receive it (New chat panel finding 9, 2026-12-30).
+    messages: Object.entries(doc.threads)
+      .filter(([threadId]) => !threadId.startsWith("l-"))
+      .flatMap(([threadId, list]) =>
       list
         .filter((m) => m.mine && !m.synced)
         .map((message) => ({ threadId, message })),
     ),
     hidden:
       (doc.hiddenAt ?? 0) > (doc.hiddenSyncedAt ?? 0)
-        ? { list: doc.hidden ?? {}, at: doc.hiddenAt! }
+        ? {
+            // A started conversation's deletions stay here too (no one to tell).
+            list: Object.fromEntries(
+              Object.entries(doc.hidden ?? {}).filter(
+                ([id]) => !id.startsWith("l-"),
+              ),
+            ),
+            at: doc.hiddenAt!,
+          }
         : null,
   };
 }

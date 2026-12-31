@@ -388,10 +388,20 @@ const keepInputFocus = sync$((event: MouseEvent) => {
   event.preventDefault();
 });
 
-/** Claimed synchronously: arrows must not move the caret, Enter on an option must not submit. */
+/**
+ * Claimed synchronously: arrows must not move the caret, Enter on an option must not submit, and
+ * Escape with the list open closes only the list (APG), not the dialog the field sits in: a
+ * prevented Escape keydown is not a close request (HTML "close watcher"; 2026-12-30, Chrome closed
+ * both on one press).
+ */
 const claimKeys = sync$((event: KeyboardEvent) => {
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
+    return;
+  }
+  if (event.key === "Escape") {
+    const field = event.target as HTMLInputElement | null;
+    if (field?.getAttribute?.("aria-expanded") === "true") event.preventDefault();
     return;
   }
   if (event.key !== "Enter") return;
@@ -426,6 +436,12 @@ export type ComboboxInputProps = Omit<
   actionIcon?: IconName;
   actionLabel?: string;
   onAction$?: QRL<(event: PointerEvent, element: HTMLButtonElement) => void>;
+  /**
+   * Enter with NO option highlighted (NEW 2026-12-30, for a people field that turns typed text
+   * into a chip): runs with the field's text. Enter on a highlighted option chooses it instead and
+   * does not call this, so a caller never has to guess which of the two happened.
+   */
+  onEnter$?: QRL<(text: string, event: KeyboardEvent) => void>;
   onInput$?: QRL<(event: InputEvent, element: HTMLInputElement) => void>;
   onKeyDown$?: QRL<(event: KeyboardEvent, element: HTMLInputElement) => void>;
   onClick$?: QRL<(event: PointerEvent, element: HTMLInputElement) => void>;
@@ -442,6 +458,7 @@ const Input = component$<ComboboxInputProps>(
     actionIcon,
     actionLabel,
     onAction$,
+    onEnter$,
     onInput$,
     onKeyDown$,
     onClick$,
@@ -475,7 +492,10 @@ const Input = component$<ComboboxInputProps>(
         return;
       }
       if (event.key === "Enter") {
-        if (!ctx.open.value || !ctx.highlightedId.value) return;
+        if (!ctx.open.value || !ctx.highlightedId.value) {
+          await onEnter$?.(ctx.inputRef.value?.value ?? "", event);
+          return;
+        }
         document.getElementById(ctx.highlightedId.value)?.click();
         return;
       }

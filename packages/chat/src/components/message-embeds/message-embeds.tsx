@@ -39,7 +39,10 @@ export const messageEmbedsVariants = tv({
     // 24dp high so it sits in a 24dp line of `body-large` text without opening the line up.
     chip: [
       "relative inline-flex h-6 max-w-full items-center gap-1 rounded-full align-bottom",
-      "bg-surface text-label-large text-on-surface no-underline",
+      // On the pane (compact rows): a role the pane does not use. Inside a bubble the bubble sets
+      // it (`message-bubble.tsx`): M3, overlapping containers differ in role (owner 2026-12-30:
+      // `surface` everywhere was a dark hole in your own bubble and the pane's colour in compact).
+      "bg-surface-container-highest text-label-large text-on-surface no-underline",
       "focus-ring cursor-pointer",
       // M3 state layer (8 / 10 / 12%).
       "before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit]",

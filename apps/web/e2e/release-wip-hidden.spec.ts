@@ -40,14 +40,14 @@ test("production build: no row, FAB or button leads to a WIP feature", async ({
 }) => {
   test.skip(await isDevServer(page), "WIP is on under pnpm dev");
 
-  // Messages: drawer rows (Shortcuts has Home only, no Apps section), the list, no New chat FAB.
+  // Messages: drawer rows (Shortcuts has Home only, no Apps section), the list. (New chat is
+  // built since 2026-12-30: `messages-new-chat.spec.ts`.)
   await page.goto("/messages/");
   const main = page.locator("main");
   await expect(main.getByRole("link", { name: /Sean Perez/ }).first()).toBeVisible();
   for (const href of HIDDEN_ROUTES) {
     await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
   }
-  await expect(page.getByRole("button", { name: "New chat" })).toHaveCount(0);
   await expect(page.getByText("Assistant", { exact: true })).toHaveCount(0);
 
   // A conversation: no "Search in this conversation" (the header has no More menu since 2026-11-29).

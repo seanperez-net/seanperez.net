@@ -2,11 +2,19 @@ import { $, component$, useSignal } from "@qwik.dev/core";
 import type { DocumentHead } from "@qwik.dev/router";
 import { Button, List } from "@seanperez/ui";
 import { ChatConversationItem } from "../components/conversation-item";
+import { ChatNewChat, type ChatRecipient } from "../components/new-chat";
 import { MessageComposer } from "../components/message-composer";
 import { MessageList } from "../components/message-list";
 import { ChatTypingIndicator } from "../components/typing-indicator";
 import type { ChatMessage } from "../types";
-import { ALEX, BOT, CONVERSATIONS, ME, MESSAGES } from "./_data/mock-chat";
+import {
+  ALEX,
+  BOT,
+  CONVERSATIONS,
+  ME,
+  MESSAGES,
+  SUGGESTIONS,
+} from "./_data/mock-chat";
 
 /**
  * The package's demo route (owner, 2026-11-24: "use the demo route to dev it"): `pnpm dev:chat`
@@ -18,6 +26,8 @@ export default component$(() => {
   const messages = useSignal<ChatMessage[]>(MESSAGES);
   const streaming = useSignal<ChatMessage | null>(null);
   const typing = useSignal(false);
+  const newChat = useSignal(false);
+  const started = useSignal<ChatRecipient[] | null>(null);
 
   const send$ = $((text: string) => {
     messages.value = [
@@ -85,7 +95,25 @@ export default component$(() => {
             onClick$={() => (typing.value = !typing.value)}
           />
           <Button look="outlined" label="Stream a reply" onClick$={stream$} />
+          <Button
+            look="filled"
+            leadingIcon="chat_add_on"
+            label="New chat"
+            onClick$={() => (newChat.value = true)}
+          />
         </div>
+        {started.value && (
+          <p data-demo-started="" class="text-body-medium text-on-surface-variant">
+            {`Started: ${started.value.map((r) => (r.email ? `${r.name} <${r.email}>` : r.name)).join(", ")}${started.value.length > 1 ? " (group)" : ""}`}
+          </p>
+        )}
+        <ChatNewChat
+          open={newChat}
+          suggestions={SUGGESTIONS}
+          onStart$={(people) => {
+            started.value = people;
+          }}
+        />
       </section>
       <section
         aria-label="Conversation"

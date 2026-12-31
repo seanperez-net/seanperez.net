@@ -6,8 +6,8 @@
  *
  * What it hides (`grep -rn "WIP:" apps/web/src` lists every gate; the list and how to turn each
  * back on: `.claude/notes/release-readiness-2026-11-25.md`):
- * the Assistant (contact, thread, Messages "Apps" group, the "Apps" label), Messages' "New chat"
- * FAB, "Search in this conversation", the Messages window's video call, the Mentions and Starred
+ * the Assistant (contact, thread, Messages "Apps" group, the "Apps" label), "Search in this
+ * conversation" (Messages' "New chat" left this list 2026-12-30: it is built), the Messages window's video call, the Mentions and Starred
  * shortcuts, and Contacts' "Other contacts".
  *
  * - ON under `pnpm dev` (`import.meta.env.DEV`), OFF in every build (`pnpm build`, Workers Builds).

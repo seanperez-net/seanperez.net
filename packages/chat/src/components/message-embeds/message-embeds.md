@@ -26,6 +26,14 @@ fetched. A token with no matching ref shows `labels.unknownRef` ("Unknown"), nev
   M3 state layer (8 / 10 / 12%), `focus-ring`. Not our `Chip` (a button with no link form and no
   avatar, 32dp): built on `UnstyledButton type="link"` (router `Link`, `safeHref`). A person with
   no `href` is the same pill as a `<span>` (not a link).
+- DONE 2026-12-30 (owner: "the bg color on the @ avatar pill might need to be different"): the pill
+  was `surface` in every bubble, a dark hole in your own `primary-container` bubble in dark mode and
+  the pane's own colour in compact rows. Now each place sets a role that differs from what is under
+  it (M3 S1): the pill's default is `surface-container-highest` (compact rows, on the pane); the
+  bubbles set theirs (`message-bubble.tsx` compound variants): the other side's
+  `surface-container-high` bubble -> `surface`; your `primary-container` bubble -> `primary` /
+  `on-primary` (state layer `on-primary`). Measured in Chrome (dev route): dark 40,42,47 / 17,19,24
+  and 40,71,119 / 170,199,255; light 231,232,238 / 249,249,255 and 214,227,255 / 65,95,145.
 - Off-site link: underlined, then the library's external mark (`open_in_new`, 16dp, mirrored in
   RTL, named by `labels.externalLink`, "external link, opens in a new tab"); `target="_blank"`,
   `rel="external nofollow ugc noopener noreferrer"` (`ugc` / `nofollow`: user-written).

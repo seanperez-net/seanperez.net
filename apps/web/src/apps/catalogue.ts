@@ -85,7 +85,7 @@ export const APP_CATALOGUE: readonly AppDefinition[] = [
     companions: [
       { items: [MESSAGES_DETAILS_COMPANION], on: isMessagesThreadPath },
     ],
-    localDocs: ["messages.local"],
+    localDocs: ["messages.local", "conversations.local"],
     // Sean's thread reaches him through Contact me's connection (plan D3).
     needs: ["contact"],
   },

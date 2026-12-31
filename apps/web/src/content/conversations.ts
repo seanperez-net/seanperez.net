@@ -184,6 +184,9 @@ export const THREADS: DemoThread[] = WIP
 export const messagesHref = (id: string) =>
   id ? `/messages/${id}/` : "/messages/";
 
+/** A started conversation's page (New chat, 2026-12-30): the server knows nothing about it. */
+export const localMessagesHref = (id: string) => `/messages/local/${id}/`;
+
 /** Google Chat's nav sections under Shortcuts, in its order. */
 export const MESSAGES_SECTIONS: {
   id: "direct" | "spaces" | "apps";
@@ -263,7 +266,10 @@ export const shortcutThreads = (slug: "" | MessagesShortcut) =>
  * destination, on `/messages/` routes only. Plain data (no QRLs): it is serialised with the
  * layout config.
  */
-export const MESSAGES_DRAWER_GROUPS: LayoutDrawerItem[] = [
+export const messagesDrawerGroups = (
+  /** The visitor's started conversations (New chat, `conversations-local.ts`), newest first. */
+  local: { href: string; label: string; group: boolean }[] = [],
+): LayoutDrawerItem[] => [
   {
     label: "Shortcuts",
     collapsible: false,
@@ -276,19 +282,32 @@ export const MESSAGES_DRAWER_GROUPS: LayoutDrawerItem[] = [
   ...MESSAGES_SECTIONS.map((section) => ({
     label: section.label,
     collapsible: false,
-    items: section.threads.map((id) => {
-      const thread = THREADS.find((t) => t.id === id)!;
-      return {
-        href: messagesHref(id),
-        label: thread.title,
-        // The row's icon (2026-11-24, drawer hierarchy): the conversation's own (a space's
-        // `groups`, the assistant's `smart_toy`), a person's `person`. Google Chat shows small
-        // avatars here; a drawer item takes an icon name only.
-        icon: thread.person.icon ?? ("person" as IconName),
-      };
-    }),
+    items: [
+      ...section.threads.map((id) => {
+        const thread = THREADS.find((t) => t.id === id)!;
+        return {
+          href: messagesHref(id),
+          label: thread.title,
+          // The row's icon (2026-11-24, drawer hierarchy): the conversation's own (a space's
+          // `groups`, the assistant's `smart_toy`), a person's `person`. Google Chat shows small
+          // avatars here; a drawer item takes an icon name only.
+          icon: thread.person.icon ?? ("person" as IconName),
+        };
+      }),
+      // Started ones: under Direct messages, groups too (Google Chat's group DMs, 7652736).
+      ...(section.id === "direct"
+        ? local.map((c) => ({
+            href: c.href,
+            label: c.label,
+            icon: (c.group ? "groups" : "person") as IconName,
+          }))
+        : []),
+    ],
   })),
 ];
+
+/** The drawer with no started conversations (the server render, before the browser reads them). */
+export const MESSAGES_DRAWER_GROUPS: LayoutDrawerItem[] = messagesDrawerGroups();
 
 export const findThread = (id: string) => THREADS.find((t) => t.id === id);
 
@@ -308,7 +327,7 @@ export function toConversation(
           // A space's preview says who wrote it ("Sean Perez: ..."); "You: " is the row's own.
           // Tokens as names (`<@id>` -> "@Name"), never raw.
           body:
-            t.kind === "space" && !last.mine
+            (t.kind === "space" || t.kind === "group") && !last.mine
               ? `${last.author.name}: ${chatPlainText(last, DEFAULT_CHAT_LABELS)}`
               : chatPlainText(last, DEFAULT_CHAT_LABELS),
           createdAt: last.createdAt,
@@ -332,9 +351,7 @@ export const ASSISTANT_REPLY =
 export const MESSAGES_DEMO_NOTICE =
   "Saved in your browser, not sent. To reach Sean, use Contact me.";
 
-/** "New chat" (the rail FAB) and the other demo-only controls. */
-export const MESSAGES_NEW_CHAT_NOTICE =
-  "New chats can't be started on this site yet.";
+/** Demo-only controls' notices. ("New chat" has been real since 2026-12-30.) */
 export const MESSAGES_SEARCH_NOTICE =
   "Search in a conversation isn't built yet.";
 

@@ -114,12 +114,26 @@ export const messageBubbleVariants = tv({
     {
       compact: false,
       mine: true,
-      class: { bubble: "bg-primary-container text-on-primary-container" },
+      class: {
+        bubble: [
+          "bg-primary-container text-on-primary-container",
+          // Its chips (`message-embeds`) take the bubble's accent, not a neutral pill that reads
+          // as a hole in it (owner 2026-12-30).
+          "[&_[data-chat-ref]]:bg-primary [&_[data-chat-ref]]:text-on-primary",
+          "[&_[data-chat-ref]]:before:bg-on-primary",
+        ],
+      },
     },
     {
       compact: false,
       mine: false,
-      class: { bubble: "bg-surface-container-high text-on-surface" },
+      class: {
+        bubble: [
+          "bg-surface-container-high text-on-surface",
+          // Its chips: `surface`, a step away from this bubble in light and dark.
+          "[&_[data-chat-ref]]:bg-surface",
+        ],
+      },
     },
     // The corner on the author's side joins the bubble to the one above it.
     {

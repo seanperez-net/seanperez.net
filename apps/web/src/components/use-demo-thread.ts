@@ -22,6 +22,7 @@ import {
   ME,
   MESSAGES_DEMO_NOTICE,
   findThread,
+  type DemoThread,
 } from "../content/conversations";
 import { DEMO } from "../demo/demo";
 import { changeLocalDoc, onLocalDocChange } from "../local-store";
@@ -135,14 +136,19 @@ export function useStoredMessages() {
   return stored;
 }
 
-export function useDemoThread(id: string, updates?: SiteUpdate[]) {
+export function useDemoThread(
+  id: string,
+  updates?: SiteUpdate[],
+  /** A started conversation (New chat, 2026-12-30); else the site's thread `id`. */
+  given?: DemoThread,
+) {
   const layout = useContext(layoutContextId);
   const apps = useMyApps();
   const { showSnackbar$ } = useSnackbar();
   const nav = useNavigate();
   // Sean's thread with a contact account posts here (`contact-actions.ts`, root layout).
   const sendToSean = useSendToSean();
-  const thread = findThread(id)!;
+  const thread = given ?? findThread(id)!;
   const local = useSignal<ChatMessage[]>([]);
   const streaming = useSignal<ChatMessage | null>(null);
   // Deleted in this view (also when the browser could not store the deletion).

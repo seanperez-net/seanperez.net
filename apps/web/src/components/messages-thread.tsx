@@ -19,7 +19,11 @@ import {
   MessageComposer,
   MessageList,
 } from "@seanperez/chat";
-import { MESSAGES_SEARCH_NOTICE, findThread } from "../content/conversations";
+import {
+  MESSAGES_SEARCH_NOTICE,
+  findThread,
+  type DemoThread,
+} from "../content/conversations";
 import { DEMO } from "../demo/demo";
 import { WIP } from "../demo/wip";
 import { usePresence } from "../presence/use-presence";
@@ -86,15 +90,17 @@ export const MessagesThread = component$<{
   id: string;
   /** A read-only channel's posts from the server (Site updates: `useSiteUpdates`). */
   updates?: SiteUpdate[];
-}>(({ id, updates }) => {
+  /** A started conversation (New chat, `toLocalThread`); else the site's thread `id`. */
+  thread?: DemoThread;
+}>(({ id, updates, thread: given }) => {
   const layout = useContext(layoutContextId);
   const { showSnackbar$ } = useSnackbar();
   const presence = usePresence();
   // The visitor's own edited name on their self thread and avatar (2026-11-24).
   const own = useProfileOverride();
   const settings = useMessagesSettings();
-  // Static content; the id was checked by the route's loader.
-  const thread = findThread(id)!;
+  // Static content (the id was checked by the route's loader), or the started one passed in.
+  const thread = given ?? findThread(id)!;
   // The messages and the demo send, shared with the floating Messages window.
   const {
     messages,
@@ -106,7 +112,7 @@ export const MessagesThread = component$<{
     needsCheck,
     checkForm,
     checking,
-  } = useDemoThread(id, updates);
+  } = useDemoThread(id, updates, given);
   const search$ = $(() => showSnackbar$({ message: MESSAGES_SEARCH_NOTICE }));
   return (
     // The header and the body are the rows of `Layout.DetailPane bleed` itself (its pane-rulers

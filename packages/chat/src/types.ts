@@ -26,10 +26,18 @@ export interface ChatPerson {
  * Who a conversation is with. `direct`: a person. `device`: a device's own thread (alerts it
  * sends). `assistant`: an AI assistant (replies stream). `self`: notes to yourself. `space`: a
  * group conversation with several authors (e-store's `space`, added 2026-11-24 for the Google
- * Chat layout). Only the avatar, the header and the composer's hint differ; the components are
+ * Chat layout). `group`: a group DM (2026-12-30). Only the avatar, the header and the composer's hint differ; the components are
  * the same (e-store has `direct` / `space` only).
  */
-export type ChatKind = "direct" | "device" | "assistant" | "self" | "space";
+export type ChatKind =
+  | "direct"
+  | "device"
+  | "assistant"
+  | "self"
+  | "space"
+  // A group DM (Google Chat: two or more people, listed under Direct messages; New chat
+  // 2026-12-30). Drawn as a space: several authors, names on their messages.
+  | "group";
 
 /** The list row's last line (e-store's `ChatPreview`, without mentions). */
 export interface ChatPreview {

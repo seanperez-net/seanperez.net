@@ -4,6 +4,7 @@ import {
   component$,
   isBrowser,
   useComputed$,
+  useContext,
   useContextProvider,
   useOnDocument,
   useSignal,
@@ -22,7 +23,7 @@ import {
   toChatMessage,
   useStoredMessages,
 } from "../../components/use-demo-thread";
-import { EmptyState, Layout, List, useSnackbar } from "@seanperez/ui";
+import { EmptyState, Layout, List } from "@seanperez/ui";
 import { ChatConversationItem, sortConversations } from "@seanperez/chat";
 import {
   CONVERSATION_HEADING_ID,
@@ -30,8 +31,15 @@ import {
   MessagesReadContext,
 } from "../../components/messages-thread";
 import {
+  LocalConversationsContext,
+  NewChatOpenContext,
+  toLocalThread,
+} from "../../messages/use-local-conversations";
+import { isLocalThread } from "../../messages/conversations-local";
+import {
   MESSAGES_SHORTCUTS,
   isShortcut,
+  localMessagesHref,
   messagesHref,
   shortcutThreads,
   toConversation,
@@ -52,9 +60,12 @@ import {
   withOwnAccount,
 } from "../../profile/use-profile";
 
-/** The detail route's slug (a conversation id or a shortcut), or null on `/messages/`. */
+/**
+ * The detail route's slug (a conversation id or a shortcut), or null on `/messages/`. A started
+ * conversation's page is `/messages/local/<id>/` (New chat, 2026-12-30): its slug is the id.
+ */
 const detailSlug = (pathname: string) =>
-  /^\/messages\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null;
+  /^\/messages\/(?:local\/)?([^/]+)\/?$/.exec(pathname)?.[1] ?? null;
 
 /** The open conversation's id (null on Home and on a Mentions / Starred list). */
 const threadId = (pathname: string) => {
@@ -119,12 +130,17 @@ const LIST_TITLE_ID = "messages-title";
  * (single-pane: the list; two-pane: the list and "Select a conversation"), `/messages/<id>/` a
  * conversation (beside Home's list in two-pane). One URL per view.
  *
- * "New chat" is the app's create action at the top of its drawer section (`components/app-action.tsx`).
+ * "New chat" is the app's create action at the top of its drawer section (`components/app-action.tsx`);
+ * it opens the New chat dialog (`new-chat-host.tsx`, 2026-12-30), and a started conversation is
+ * `/messages/local/<id>/` (read from this browser, `messages/conversations-local.ts`).
  */
 export default component$(() => {
   const loc = useLocation();
   const action = useComputed$(() => appActionFor(loc.url.pathname));
-  const { showSnackbar$ } = useSnackbar();
+  // New chat (2026-12-30): the dialog is the root layout's (`new-chat-host.tsx`); this pane's
+  // create button opens it, as the drawer's does. The started conversations join Home's list.
+  const newChatOpen = useContext(NewChatOpenContext);
+  const localChats = useContext(LocalConversationsContext);
   const settingsOpen = useSignal(false);
   const presence = usePresence();
   const own = useProfileOverride();
@@ -149,7 +165,11 @@ export default component$(() => {
   const selected = useComputed$(() => threadId(loc.url.pathname) ?? "");
   const rows = useComputed$(() =>
     sortConversations(
-      shortcutThreads(list.value).map((base) => {
+      [
+        ...shortcutThreads(list.value),
+        // Started conversations: on Home only (never mentioned or starred yet).
+        ...(list.value === "" ? localChats.value.map(toLocalThread) : []),
+      ].map((base) => {
         // The Site updates channel: the server's posts (minus the ones deleted here), no visitor
         // messages (read-only); unread = posts newer than this device's last-seen time.
         if (base.id === SITE_UPDATES_ID) {
@@ -314,9 +334,9 @@ export default component$(() => {
                 ? {
                     label: action.value.label,
                     icon: action.value.icon,
-                    onClick$: $(() =>
-                      showSnackbar$({ message: action.value?.notice ?? "" }),
-                    ),
+                    onClick$: $(() => {
+                      newChatOpen.value = true;
+                    }),
                   }
                 : undefined
             }
@@ -376,7 +396,11 @@ export default component$(() => {
                       ),
                     }}
                     title={ownThreadTitle(thread, own.fields)}
-                    href={messagesHref(thread.id)}
+                    href={
+                      isLocalThread(thread.id)
+                        ? localMessagesHref(thread.id)
+                        : messagesHref(thread.id)
+                    }
                     selected={selected.value === thread.id}
                   />
                 ))}

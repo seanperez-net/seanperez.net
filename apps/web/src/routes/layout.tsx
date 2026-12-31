@@ -56,7 +56,14 @@ import { readLabelCache } from "../contacts/frequency";
 import { localLabelsId, type DrawerLabel } from "../contacts/local-context";
 import { contactsDrawerGroups } from "../content/contacts";
 import { GUEST_ACCOUNT } from "../content/accounts";
-import { MESSAGES_DRAWER_GROUPS, messagesHref } from "../content/conversations";
+import {
+  MESSAGES_DRAWER_GROUPS,
+  localMessagesHref,
+  messagesDrawerGroups,
+  messagesHref,
+} from "../content/conversations";
+import { useLocalConversationsProvider } from "../messages/use-local-conversations";
+import { conversationTitle } from "../messages/conversations-local";
 import { DEMO } from "../demo/demo";
 import { choosePresence } from "../presence/presence-client";
 import { untilText, usePresenceProvider } from "../presence/use-presence";
@@ -248,6 +255,9 @@ export default component$(() => {
     },
     { strategy: "document-idle" },
   );
+  // The visitor's started conversations (New chat, 2026-12-30; browser only) and the dialog's
+  // open state, for the drawer, Messages and the dialog (`messages/use-local-conversations.ts`).
+  const { conversations: localChats } = useLocalConversationsProvider();
   // The visitor's own profile edit (`/profile/` Edit, saved in their browser, 2026-11-24): their
   // name ("You" until set) in the account menu, Messages and `/profile/`.
   const profileOverride = useProfileOverrideProvider();
@@ -279,7 +289,15 @@ export default component$(() => {
       "/contacts/": contactsDrawerGroups(contactLabels.value),
       // The self conversation's row under the visitor's own edited name.
       "/messages/": withOwnDrawerName(
-        MESSAGES_DRAWER_GROUPS,
+        localChats.value.length
+          ? messagesDrawerGroups(
+              localChats.value.map((c) => ({
+                href: localMessagesHref(c.id),
+                label: conversationTitle(c),
+                group: c.kind === "group",
+              })),
+            )
+          : MESSAGES_DRAWER_GROUPS,
         profileOverride.fields?.name,
       ),
     };

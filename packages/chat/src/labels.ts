@@ -33,6 +33,18 @@ export const DEFAULT_CHAT_LABELS = {
   windowOpenFull: "Open in Messages",
   windowClose: "Close",
   videoCall: "Start a video call",
+  /** New chat (`ChatNewChat`, 2026-12-30): Google Chat's words where it has them. */
+  newChat: "New chat",
+  newChatField: "Enter a name or an email address",
+  newChatHint: "Enter adds a person; add more for a group",
+  newChatFull: "That's everyone a chat can hold",
+  newChatNoMatch: "No one found. Press Enter to add what you typed",
+  newChatPeople: "People in this chat",
+  newChatRemove: "Remove",
+  newChatAdded: "Added {name}",
+  newChatRemoved: "Removed {name}",
+  newChatStart: "Start chat",
+  newChatCancel: "Cancel",
 };
 
 export type ChatLabels = { [K in keyof typeof DEFAULT_CHAT_LABELS]: string };
