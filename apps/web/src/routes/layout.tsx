@@ -52,6 +52,7 @@ import {
 } from "../components/messages-window-host";
 import { SiteSearch } from "../components/site-search";
 import { useOwnerLinks } from "../components/social-links";
+import { useOffApps } from "../apps/off-apps";
 import { readLabelCache } from "../contacts/frequency";
 import { localLabelsId, type DrawerLabel } from "../contacts/local-context";
 import { contactsDrawerGroups } from "../content/contacts";
@@ -78,7 +79,7 @@ export { useContactSetup, useSendMessage };
 // re-exported for the same reason: they run on whatever page the visitor is on.
 export { useResendVerification, useSendToSean, useVerifyCode };
 // The owner's profile links for the Contact me companion's icon row (`social-links.tsx`).
-export { useOwnerLinks };
+export { useOwnerLinks, useOffApps };
 
 /**
  * Every page is the same for every visitor (personal data comes from `/api/me` and the browser's
@@ -222,7 +223,11 @@ export default component$(() => {
   // The visitor's apps (2026-12-08): the catalogue minus what they removed (`apps.local`, read
   // from their browser after resume) and minus the showcase-only apps without `DEMO`.
   const myApps = useMyAppsProvider();
-  const apps = useComputed$(() => installedAppIds(myApps.removed));
+  // ...and minus the apps the owner turned off in the admin (`apps/off-apps.ts`, 2026-12-31).
+  const offApps = useOffApps();
+  const apps = useComputed$(() =>
+    installedAppIds(myApps.removed, undefined, offApps.value),
+  );
   const railItems = useComputed$(() => railItemsOf(apps.value));
   const activeHref = useComputed$(() => {
     const path = loc.url.pathname;

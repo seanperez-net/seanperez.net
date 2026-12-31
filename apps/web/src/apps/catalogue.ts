@@ -121,17 +121,21 @@ export const APP_CATALOGUE: readonly AppDefinition[] = [
 
 /**
  * The ids of the apps this visitor has: the catalogue minus what they removed (only removable
- * apps can be removed) and minus the showcase-only apps when `DEMO` is off. IDS, not the
+ * apps can be removed), minus the showcase-only apps when `DEMO` is off, and minus the apps the
+ * owner turned off. IDS, not the
  * definitions: a definition holds functions (`on`), and a component keeps this in a signal,
  * whose value Qwik may serialize into the page.
  */
 export function installedAppIds(
   removed: readonly RemovableApp[],
   demo: boolean = DEMO,
+  // The apps the OWNER turned off in the admin (`off-apps.ts`, 2026-12-31).
+  off: readonly string[] = [],
 ): string[] {
   return APP_CATALOGUE.filter(
     (app) =>
       (demo || !app.demoOnly) &&
+      !off.includes(app.id) &&
       !(app.removable && (removed as readonly string[]).includes(app.id)),
   ).map((app) => app.id);
 }

@@ -68,6 +68,7 @@ import { findAccount } from "../content/accounts";
 import { SectionCard } from "./section-card";
 import { formatListTime } from "@seanperez/chat";
 import { recentInteractions } from "../contacts/interactions";
+import { useAppOn } from "../apps/off-apps";
 import { useStoredMessages } from "./use-demo-thread";
 
 /** Google's History times: "Today, 10:10 PM", else the date (the visitor's clock and locale). */
@@ -104,8 +105,10 @@ const RecentInteractions = component$<{ accountId: string; rowKey: string }>(
   ({ accountId, rowKey }) => {
     const state = useContext(localBookId);
     const stored = useStoredMessages();
+    // None while the owner has Messages off: every row links into it.
+    const messagesOn = useAppOn("messages");
     const rows = useComputed$(() =>
-      recentInteractions(accountId, stored.value),
+      messagesOn.value ? recentInteractions(accountId, stored.value) : [],
     );
     return rows.value.length > 0 ? (
       <SectionCard

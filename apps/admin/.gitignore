@@ -55,3 +55,7 @@ functions/**/*.js
 CLAUDE.md
 CLAUDE.local.md
 .mcp.json
+
+# Playwright
+/test-results
+/playwright-report

@@ -20,6 +20,7 @@ import {
   setSessionCookie,
 } from "@seanperez/server/account/contact.server";
 import { TOO_MANY, WEIGHT, allow } from "@seanperez/server/limits/limit.server";
+import { useAppOn } from "../../apps/off-apps";
 
 /**
  * `/verify/?t=<link token>`: the link in the verification email (plan 1.2). The GET only SHOWS a
@@ -121,6 +122,7 @@ export default component$(() => {
   });
   // The token from the address (the loader keeps it out of its JSON).
   const loc = useLocation();
+  const messagesOn = useAppOn("messages");
   return (
     <Layout.Pane role="primary">
       <Layout.PaneHeader title="Confirm your message" />
@@ -128,16 +130,21 @@ export default component$(() => {
         {confirm.value?.verified ? (
           <>
             <p role="status" class="text-body-large text-on-surface">
-              Confirmed. This browser can now message Sean in Messages without
-              the form. If you wrote from another browser, enter the code from
-              the email there to confirm it too.
+              {messagesOn.value
+                ? "Confirmed. This browser can now message Sean in Messages without the form."
+                : "Confirmed. Your next messages to Sean from this browser need no code."}{" "}
+              If you wrote from another browser, enter the code from the email
+              there to confirm it too.
             </p>
-            <Button
-              type="link"
-              href="/messages/sean-perez/"
-              reload
-              label="Open Messages"
-            />
+            {/* Not while the owner has Messages off (`apps/off-apps.ts`). */}
+            {messagesOn.value && (
+              <Button
+                type="link"
+                href="/messages/sean-perez/"
+                reload
+                label="Open Messages"
+              />
+            )}
           </>
         ) : link.value.state === "ok" ? (
           <>

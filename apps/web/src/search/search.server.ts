@@ -20,6 +20,7 @@ import {
 } from "@seanperez/db/search/fold";
 import { searchPublished } from "@seanperez/db/feed/posts.server";
 import { getProfile } from "@seanperez/db/profile/profile.server";
+import { getOffApps } from "@seanperez/db/apps/app-settings.server";
 import { STATIC_ENTRIES, sectionSearchEntries, type SearchEntry } from "./entries";
 import {
   ALL_GROUP_ROWS,
@@ -97,10 +98,14 @@ export async function search(
   const sections = wanted("contacts")
     ? sectionSearchEntries((await getProfile(db)).sections ?? [])
     : [];
+  // Nothing inside an app the owner turned off in the admin (`apps/off-apps.ts`, 2026-12-31).
+  const messagesOff = (
+    await getOffApps(db, import.meta.env.DEV ? { ttlMs: 0 } : undefined)
+  ).includes("messages");
   const hits = [
     ...posts,
     ...searchStatic(words, [...STATIC_ENTRIES, ...sections]),
-  ];
+  ].filter((hit) => !(messagesOff && hit.href.startsWith("/messages/")));
 
   const groups: SearchResultGroup[] = SEARCH_GROUPS.filter(wanted)
     .map((group) => {

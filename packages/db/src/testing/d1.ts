@@ -59,6 +59,7 @@ const TABLES = [
   "contact_account",
   "post",
   "profile",
+  "app_setting",
   ];
 
 export interface TestD1 {

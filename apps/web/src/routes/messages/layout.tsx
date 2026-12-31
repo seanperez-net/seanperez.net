@@ -14,7 +14,13 @@ import {
   MessagesSettingsDialog,
   useMessagesSettingsProvider,
 } from "../../components/messages-settings";
-import { routeLoader$, useLocation, useNavigate } from "@qwik.dev/router";
+import {
+  routeLoader$,
+  useLocation,
+  useNavigate,
+  type RequestHandler,
+} from "@qwik.dev/router";
+import { getOffApps } from "@seanperez/db/apps/app-settings.server";
 import { writeMessagesSettings } from "../../messages/settings";
 import { appActionFor } from "../../components/app-action";
 import { excerpt } from "@seanperez/server/feed/markdown.server";
@@ -85,6 +91,20 @@ const rowLink = (id: string) => {
   return document.querySelector<HTMLElement>(
     `[data-chat-conversation="${v}"] a, a[data-chat-conversation="${v}"]`,
   );
+};
+
+/**
+ * The owner turned Messages off in the admin (2026-12-31, `apps/off-apps.ts`): every
+ * `/messages/*` page is a 404, as an unknown conversation is (its loader JSON gets the router's
+ * error envelope, its actions refuse: router rc.6 `user-response.mjs`). The visitor's own saved
+ * chats stay in their browser for when it is on again.
+ */
+export const onRequest: RequestHandler = async ({ platform, error }) => {
+  const off = await getOffApps(
+    platform.env.DB,
+    import.meta.env.DEV ? { ttlMs: 0 } : undefined,
+  );
+  if (off.includes("messages")) throw error(404, "Not found");
 };
 
 /**

@@ -11,6 +11,7 @@ import {
   type QRL,
   type Signal,
 } from "@qwik.dev/core";
+import { useAppOn } from "../apps/off-apps";
 import { useLocation, useNavigate } from "@qwik.dev/router";
 import { useSnackbar } from "@seanperez/ui";
 import { MessagesWindow } from "@seanperez/chat";
@@ -126,11 +127,13 @@ export const useMessagesWindow = (): MessagesWindowApi =>
 /** Renders the open conversation's window; nothing while none is open. Mount once, in the root layout. */
 export const MessagesWindowHost = component$(() => {
   const state = useContext(MessagesWindowStateContext);
+  // None while the owner has Messages off (`apps/off-apps.ts`): an open window goes with it.
+  const messagesOn = useAppOn("messages");
   // Read in JSX (rule Q12). Keyed by the thread: another conversation is a new window, with its
   // own ARIA log and local messages (as the `[id]` route keys `MessagesThread`).
   return (
     <>
-      {state.threadId.value && (
+      {messagesOn.value && state.threadId.value && (
         <ThreadWindow key={state.threadId.value} id={state.threadId.value} />
       )}
     </>

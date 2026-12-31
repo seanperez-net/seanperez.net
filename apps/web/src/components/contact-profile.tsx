@@ -7,6 +7,7 @@ import { DEMO } from "../demo/demo";
 import type { Profile } from "@seanperez/db/profile/profile";
 import { OWNER_ACCOUNT } from "../content/accounts";
 import { useMessagesWindow } from "./messages-window-host";
+import { useAppOn } from "../apps/off-apps";
 import { ContactPerson } from "./contact-person";
 import { OwnerProfileSections, ProfileCard } from "./profile-card";
 
@@ -50,6 +51,7 @@ export const ContactProfile = component$<ContactProfileProps>(
     // Capture the QRL itself: a captured context OBJECT came back without it (2026-11-24, Chrome:
     // "messages.open$ is not a function").
     const { open$: openMessages$ } = useMessagesWindow();
+    const messagesOn = useAppOn("messages");
     const message$ = $((_: Event, el: HTMLElement) =>
       openMessages$(OWNER_ACCOUNT.id, el),
     );
@@ -88,7 +90,7 @@ export const ContactProfile = component$<ContactProfileProps>(
         >
           {/* DEMO: ONE Message action (owner 2026-11-24: email, chat and Meet live INSIDE
               Messages), the Messages app being the layer's. NO address on the site. */}
-          {DEMO && (
+          {DEMO && messagesOn.value && (
             <IconButton
               look="tonal"
               icon="chat"

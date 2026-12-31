@@ -1,5 +1,6 @@
 import { component$ } from "@qwik.dev/core";
 import { useMessagesWindow } from "./messages-window-host";
+import { useAppOn } from "../apps/off-apps";
 import { IconButton, List } from "@seanperez/ui";
 import type { LocalContact, SiteBase } from "../contacts/local-book";
 import { SCOPE_WORDS, findAccount, type Account } from "../content/accounts";
@@ -27,6 +28,7 @@ export const ContactAppProfile = component$<{
   overridden: boolean;
 }>(({ account, seed, record, base, overridden }) => {
   const { open$: openMessages$ } = useMessagesWindow();
+  const messagesOn = useAppOn("messages");
   const grantor = account.grantedBy ? findAccount(account.grantedBy) : null;
   return (
     <ContactPerson
@@ -41,7 +43,7 @@ export const ContactAppProfile = component$<{
       fallbackIcon={account.icon}
       accountId={account.id}
     >
-      {account.chatId && (
+      {account.chatId && messagesOn.value && (
         <div
           q:slot="actions"
           class="flex flex-wrap items-center gap-1"
@@ -49,7 +51,8 @@ export const ContactAppProfile = component$<{
           role="group"
         >
           {/* Its chat (the Messages app's Apps section): an in-site link; Google's captioned
-              round button (`showLabel`). */}
+              round button (`showLabel`). Not while the owner has Messages off (the group
+              with it). */}
           <IconButton
             look="tonal"
             icon="chat"

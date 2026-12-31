@@ -188,3 +188,19 @@ export const messageReply = sqliteTable(
     index("message_reply_message").on(t.message_id),
   ],
 );
+
+/**
+ * The owner's on / off switch per site app (2026-12-31, `.claude/notes/admin-app-switch-plan-
+ * 2026-12-31.md`). One row per switched app, keyed by its catalogue id (`apps/web/src/apps/
+ * catalogue.ts`); NO row = on, so no seed and no column per app. Written only from the admin
+ * (`apps/app-settings.server.ts` `setAppEnabled`).
+ */
+export const appSetting = sqliteTable(
+  "app_setting",
+  {
+    app_id: text().primaryKey(),
+    enabled: integer().notNull(),
+    updated_at: text().notNull(),
+  },
+  () => [check("app_setting_enabled_check", sql`enabled IN (0, 1)`)],
+);

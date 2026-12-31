@@ -20,6 +20,7 @@ import {
   type BookRow,
 } from "../contacts/search-local";
 import { CONTACT_LABELS } from "../content/contacts";
+import { useAppOn } from "../apps/off-apps";
 import { addRecent, readRecent, removeRecent } from "../search/recent";
 import type { RecentSearch } from "../search/recent";
 import {
@@ -120,9 +121,16 @@ export const ScopeChips = component$<ScopeChipsProps>(
  */
 const EmptyBox = component$<{ recent: Signal<RecentSearch[]> }>(
   ({ recent }) => {
-    return recent.value.length ? (
+    const messagesOn = useAppOn("messages");
+    // Recents inside an app the owner turned off are hidden, not deleted: they are back when it is.
+    const shownRecent = useComputed$(() =>
+      recent.value.filter(
+        (entry) => messagesOn.value || !entry.href.startsWith("/messages/"),
+      ),
+    );
+    return shownRecent.value.length ? (
       <Search.Group label="Recent">
-        {recent.value.map((entry) => (
+        {shownRecent.value.map((entry) => (
           <Search.Item
             key={entry.href}
             label={entry.label}
@@ -140,7 +148,10 @@ const EmptyBox = component$<{ recent: Signal<RecentSearch[]> }>(
       </Search.Group>
     ) : (
       <Search.Group label="Go to">
-        {SHORTCUTS.map((page) => (
+        {SHORTCUTS.filter(
+          // Not an app the owner turned off in the admin (`apps/off-apps.ts`).
+          (page) => messagesOn.value || page.href !== "/messages/",
+        ).map((page) => (
           <Search.Item
             key={page.href}
             label={page.label}

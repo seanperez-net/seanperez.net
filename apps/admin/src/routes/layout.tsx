@@ -32,6 +32,8 @@ const RAIL_ITEMS: LayoutRailItem[] = [
   { href: "/messages/", label: "Messages", icon: "mail" },
   { href: "/accounts/", label: "Accounts", icon: "groups" },
   { href: "/profile/", label: "Profile", icon: "person" },
+  // The site's apps on or off (2026-12-31, `apps/index.tsx`).
+  { href: "/apps/", label: "Apps", icon: "widgets" },
 ];
 
 export default component$(() => {
