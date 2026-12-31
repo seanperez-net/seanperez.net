@@ -202,8 +202,16 @@ export const itemVariants = tv({
     },
     // Side padding only while `inset` is `default` (lite tv does not merge classes).
     // In a pane the list sets them to the pane's margins (`layout-pane-rulers`).
-    { inset: "default", density: "default", class: "ps-(--layout-item-ps,1rem) pe-(--layout-item-pe,1.5rem)" },
-    { inset: "default", density: "compact", class: "ps-(--layout-item-ps,1rem) pe-2" },
+    {
+      inset: "default",
+      density: "default",
+      class: "ps-(--layout-item-ps,1rem) pe-(--layout-item-pe,1.5rem)",
+    },
+    {
+      inset: "default",
+      density: "compact",
+      class: "ps-(--layout-item-ps,1rem) pe-2",
+    },
     // M3 heights: 56 / 72 / 88dp. Padding (m3.material.io lists specs, baseline measurement
     // diagrams, read 2026-11-25): 8dp top / bottom on one- and two-line rows, 12dp on three-line.
     // With 12dp everywhere a 40dp checkbox made a one-line row 64 and a 56dp image a two-line
@@ -312,196 +320,213 @@ export type ItemElementProps = ItemProps &
     disabled?: boolean;
   };
 
-export const Item = component$<ItemElementProps>(
-  ({
-    overline,
-    defaultSlot,
-    headline,
-    supportingText,
-    class: className,
-    lines,
-    align = "auto",
-    density = "default",
-    inset = "default",
-    selected = false,
-    selectedFill = true,
-    indicator = "primary",
-    as = "section",
-    supportingLines = "auto",
-    headlineLines = "one",
-    container,
-    containerProps,
-    start,
-    startIcon,
-    startProps,
-    textProps,
-    trailingSupportingText,
-    trailingSupportingTextProps,
-    end,
-    endIcon,
-    endProps,
-    onClick$,
-    disabled,
-    ...rest
-  }) => {
-    // A plain value: it depends only on props, and a prop change re-renders the component
-    // (e-store's `useComputed$` captured the whole props object, JSX props included).
-    const count =
-      (overline ? 1 : 0) +
-      (defaultSlot ? 1 : 0) +
-      (headline ? 1 : 0) +
-      (supportingText ? 1 : 0);
-    const multiline =
-      lines ??
-      (count >= 3 ? "three-line" : count === 2 ? "two-line" : "one-line");
+/** `Item`'s props plus the row's own `data-*` attributes (`List.Item` passes `data-list-row`). */
+export type ItemRenderProps = ItemElementProps & {
+  [key: `data-${string}`]: string | undefined;
+};
 
-    const inline = as === "button";
-    const Part = (inline ? "span" : "div") as "div";
-    const hasStart = !!(start || startIcon);
-    const hasEnd = !!(end || endIcon);
+/**
+ * The row's markup as a plain function (2026-12-30, page weight): `List.Item` calls it in its own
+ * render, so a list row is ONE component, not two (each `component$` boundary serializes its
+ * props: ~400 B per row). Its `<Slot />`s are the CALLER's slots. `Item` below is the same markup
+ * as a component.
+ */
+export function renderItem({
+  overline,
+  defaultSlot,
+  headline,
+  supportingText,
+  class: className,
+  lines,
+  align = "auto",
+  density = "default",
+  inset = "default",
+  selected = false,
+  selectedFill = true,
+  indicator = "primary",
+  as = "section",
+  supportingLines = "auto",
+  headlineLines = "one",
+  container,
+  containerProps,
+  start,
+  startIcon,
+  startProps,
+  textProps,
+  trailingSupportingText,
+  trailingSupportingTextProps,
+  end,
+  endIcon,
+  endProps,
+  onClick$,
+  disabled,
+  ...rest
+}: ItemRenderProps) {
+  // A plain value: it depends only on props, and a prop change re-renders the component
+  // (e-store's `useComputed$` captured the whole props object, JSX props included).
+  const count =
+    (overline ? 1 : 0) +
+    (defaultSlot ? 1 : 0) +
+    (headline ? 1 : 0) +
+    (supportingText ? 1 : 0);
+  const multiline =
+    lines ??
+    (count >= 3 ? "three-line" : count === 2 ? "two-line" : "one-line");
 
-    const parts = (
-      <>
-        <Part
-          {...containerProps}
-          class={["item-container size-full", containerProps?.class]}
-        >
-          {freshJsx(container)}
-          {/* No named Slot in a button row: Qwik SSR refuses its `<q:template>` in a span. */}
-          {!inline && <Slot name="container" />}
-        </Part>
-        {hasStart &&
-          (inline ? (
-            <ItemSide
-              {...startProps}
-              inline
-              position="start"
-              class={["col-span-1 col-start-1", startProps?.class]}
-              content={start}
-              icon={startIcon}
-            />
-          ) : (
-            <ItemSide
-              {...startProps}
-              position="start"
-              class={["col-span-1 col-start-1", startProps?.class]}
-              content={start}
-              icon={startIcon}
-            >
-              <Slot name="start" />
-            </ItemSide>
-          ))}
+  const inline = as === "button";
+  const Part = (inline ? "span" : "div") as "div";
+  const hasStart = !!(start || startIcon);
+  const hasEnd = !!(end || endIcon);
 
-        {/* Plain generic elements, never article / aside / header / footer: Chrome leaves article
+  // Class lists as locals: written inline, the optimizer makes each a CONSTANT binding over its
+  // `*Props` object, which never updates once the object is a plain value (`renderItem` is a plain
+  // function; proof panel, fable 2026-12-30).
+  const containerClass = ["item-container size-full", containerProps?.class];
+  const startClass = ["col-span-1 col-start-1", startProps?.class];
+  const endClass = ["col-span-1 -col-end-1", endProps?.class];
+
+  const parts = (
+    <>
+      <Part {...containerProps} class={containerClass}>
+        {freshJsx(container)}
+        {/* No named Slot in a button row: Qwik SSR refuses its `<q:template>` in a span. */}
+        {!inline && <Slot name="container" />}
+      </Part>
+      {hasStart &&
+        (inline ? (
+          <ItemSide
+            {...startProps}
+            inline
+            position="start"
+            class={startClass}
+            content={start}
+            icon={startIcon}
+          />
+        ) : (
+          <ItemSide
+            {...startProps}
+            position="start"
+            class={startClass}
+            content={start}
+            icon={startIcon}
+          >
+            <Slot name="start" />
+          </ItemSide>
+        ))}
+
+      {/* Plain generic elements, never article / aside / header / footer: Chrome leaves article
             and complementary subtrees out of a name computed from content, so a row used as a
             link or option would be named only by what sat outside them (e-store, 2026-11-04). */}
-        <Part
-          {...textProps}
-          // Columns: start 1, text 2, trailing text 3, end 4; the text takes the columns of the
-          // parts the row does not have (read from these attributes, rule U11).
-          data-start={hasStart ? "" : undefined}
+      <Part
+        {...textProps}
+        // Columns: start 1, text 2, trailing text 3, end 4; the text takes the columns of the
+        // parts the row does not have (read from these attributes, rule U11).
+        data-start={hasStart ? "" : undefined}
+        data-end={hasEnd ? "" : undefined}
+        data-trailing={trailingSupportingText ? "" : undefined}
+        class={[
+          "item-text",
+          "col-start-2 not-data-start:col-start-1",
+          "data-trailing:col-end-3",
+          "not-data-trailing:data-end:col-end-4",
+          "not-data-trailing:not-data-end:-col-end-1",
+          textProps?.class,
+        ]}
+      >
+        {overline && <Part class="item-overline">{freshJsx(overline)}</Part>}
+        <span class="item-default-slot">
+          {freshJsx(defaultSlot)}
+          {!inline && <Slot />}
+        </span>
+        {/* Not a heading: a row's headline is its label. */}
+        {headline && <Part class="item-headline">{freshJsx(headline)}</Part>}
+        {supportingText && (
+          <Part class="item-supporting-text">{freshJsx(supportingText)}</Part>
+        )}
+      </Part>
+      {trailingSupportingText && (
+        <span
+          {...trailingSupportingTextProps}
           data-end={hasEnd ? "" : undefined}
-          data-trailing={trailingSupportingText ? "" : undefined}
           class={[
-            "item-text",
-            "col-start-2 not-data-start:col-start-1",
-            "data-trailing:col-end-3",
-            "not-data-trailing:data-end:col-end-4",
-            "not-data-trailing:not-data-end:-col-end-1",
-            textProps?.class,
+            "item-trailing-supporting-text",
+            "col-start-3",
+            "not-data-end:-col-end-1 data-end:col-end-4",
+            trailingSupportingTextProps?.class,
           ]}
         >
-          {overline && <Part class="item-overline">{freshJsx(overline)}</Part>}
-          <span class="item-default-slot">
-            {freshJsx(defaultSlot)}
-            {!inline && <Slot />}
-          </span>
-          {/* Not a heading: a row's headline is its label. */}
-          {headline && <Part class="item-headline">{freshJsx(headline)}</Part>}
-          {supportingText && (
-            <Part class="item-supporting-text">{freshJsx(supportingText)}</Part>
-          )}
-        </Part>
-        {trailingSupportingText && (
-          <span
-            {...trailingSupportingTextProps}
-            data-end={hasEnd ? "" : undefined}
-            class={[
-              "item-trailing-supporting-text",
-              "col-start-3",
-              "not-data-end:-col-end-1 data-end:col-end-4",
-              trailingSupportingTextProps?.class,
-            ]}
+          {freshJsx(trailingSupportingText)}
+        </span>
+      )}
+      {hasEnd &&
+        (inline ? (
+          <ItemSide
+            {...endProps}
+            inline
+            position="end"
+            class={endClass}
+            content={end}
+            icon={endIcon}
+          />
+        ) : (
+          <ItemSide
+            {...endProps}
+            position="end"
+            class={endClass}
+            content={end}
+            icon={endIcon}
           >
-            {freshJsx(trailingSupportingText)}
-          </span>
-        )}
-        {hasEnd &&
-          (inline ? (
-            <ItemSide
-              {...endProps}
-              inline
-              position="end"
-              class={["col-span-1 -col-end-1", endProps?.class]}
-              content={end}
-              icon={endIcon}
-            />
-          ) : (
-            <ItemSide
-              {...endProps}
-              position="end"
-              class={["col-span-1 -col-end-1", endProps?.class]}
-              content={end}
-              icon={endIcon}
-            >
-              <Slot name="end" />
-            </ItemSide>
-          ))}
-      </>
-    );
+            <Slot name="end" />
+          </ItemSide>
+        ))}
+    </>
+  );
 
-    const attrs = {
-      "data-qds-item": "",
-      "data-lines":
-        multiline === "three-line" ? "3" : multiline === "two-line" ? "2" : "1",
-      "data-selected": selected || undefined,
-    };
-    const classes = [
-      itemVariants({
-        lines: multiline,
-        align,
-        density,
-        inset,
-        indicator,
-        selectedFill,
-        supportingLines,
-        headlineLines,
-        as,
-      }),
-      className,
-    ];
+  const attrs = {
+    "data-qds-item": "",
+    "data-lines":
+      multiline === "three-line" ? "3" : multiline === "two-line" ? "2" : "1",
+    "data-selected": selected || undefined,
+  };
+  const classes = [
+    itemVariants({
+      lines: multiline,
+      align,
+      density,
+      inset,
+      indicator,
+      selectedFill,
+      supportingLines,
+      headlineLines,
+      as,
+    }),
+    className,
+  ];
 
-    if (inline) {
-      return (
-        <UnstyledButton
-          {...(rest as PropsOf<"button">)}
-          {...attrs}
-          type="button"
-          disabled={disabled}
-          onClick$={onClick$}
-          class={classes}
-        >
-          {parts}
-        </UnstyledButton>
-      );
-    }
-
+  if (inline) {
     return (
-      // A `<div>`, not e-store's `<section>`: a section with an accessible name (an `aria-label`
-      // passed through) becomes a `region` landmark (HTML-AAM), one per row.
-      <div {...rest} {...attrs} onClick$={onClick$} class={classes}>
+      <UnstyledButton
+        {...(rest as PropsOf<"button">)}
+        {...attrs}
+        type="button"
+        disabled={disabled}
+        onClick$={onClick$}
+        class={classes}
+      >
         {parts}
-      </div>
+      </UnstyledButton>
     );
-  },
+  }
+
+  return (
+    // A `<div>`, not e-store's `<section>`: a section with an accessible name (an `aria-label`
+    // passed through) becomes a `region` landmark (HTML-AAM), one per row.
+    <div {...rest} {...attrs} onClick$={onClick$} class={classes}>
+      {parts}
+    </div>
+  );
+}
+
+export const Item = component$<ItemElementProps>((props) =>
+  renderItem(props as ItemRenderProps),
 );

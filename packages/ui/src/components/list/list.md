@@ -256,6 +256,13 @@ own `onClick$`.
 
 - `look`, `shape` and `indicator` are signals in context: e-store passed plain values, captured
   once, so a host that changed them (our knobs) restyled the `<ul>` but not its rows.
+- Page weight (2026-12-30): a row reads ONE `mode` signal from the root's context (not six), its
+  values are plain consts (no per-attribute bindings), its click / key handlers exist only when it
+  acts, and it renders `Item`'s markup itself (`renderItem`, internal) instead of a child `Item`
+  component: ~200 B gzip less page per row. So `Item`'s named slots (`container`, `start`, `end`)
+  are the ROW's own: a `q:slot="end"` child of `List.Item` now renders (it went to
+  `<q:template>` before; `start` / `end` only show with their prop). A prop change re-renders the
+  whole row (Q12 exception, `ui-m3-layout.md`).
 - `onValueChange$` runs once per choice: e-store also called it from a `useTask$` tracking the
   value, so a click called it twice, and it ran on the server for the starting value.
 - No refocus after a choice: e-store refocused the row in `requestAnimationFrame`, saying focus

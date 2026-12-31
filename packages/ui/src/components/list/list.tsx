@@ -30,6 +30,8 @@ import { UnstyledButton, relIsExternal } from "../button/unstyled-button";
 import { Icon } from "../icon";
 import type { IconName } from "../icon";
 import { Item } from "../item";
+// Internal: its `<Slot />`s belong to the component that calls it, so not exported from the index.
+import { renderItem } from "../item/item";
 import type { ItemProps } from "../item";
 import { RippleSurface } from "../ripple";
 
@@ -768,25 +770,26 @@ const ListItem = component$<ListItemProps>((props) => {
   // With actions, the row (the link, else the Item: `data-list-row`) takes the grid's first
   // column (the `actions` variant).
   const hasActions = !!actions;
-  const itemContent = (
-    <Item
-      class={itemClass}
-      data-list-row={link ? undefined : ""}
-      density={density}
-      selected={selected}
-      selectedFill={false}
-      indicator={indicator}
-      overline={overline}
-      headline={headline}
-      defaultSlot={defaultSlot}
-      supportingText={supportingText}
-      trailingSupportingText={trailingSupportingText}
-      trailingSupportingTextProps={trailingSupportingTextProps}
-      start={start}
-      startIcon={startIcon}
-      startProps={startProps}
-      end={
-        end ??
+  // The row's markup rendered HERE (`renderItem`), not as a second component: its props never
+  // cross a `component$` boundary, so nothing of them is page state (2026-12-30). Its default
+  // `<Slot />` is this row's.
+  const itemContent = renderItem({
+    class: itemClass,
+    "data-list-row": link ? undefined : "",
+    density: density,
+    selected: selected,
+    selectedFill: false,
+    indicator: indicator,
+    overline: overline,
+    headline: headline,
+    defaultSlot: defaultSlot,
+    supportingText: supportingText,
+    trailingSupportingText: trailingSupportingText,
+    trailingSupportingTextProps: trailingSupportingTextProps,
+    start: start,
+    startIcon: startIcon,
+    startProps: startProps,
+    end: end ??
         (href && !endIcon && relIsExternal(rel) ? (
           // Mirrored in right-to-left: Google's `open_in_new` asset is `autoMirrored`.
           <Icon
@@ -794,21 +797,17 @@ const ListItem = component$<ListItemProps>((props) => {
             label={externalLabel}
             class="rtl:-scale-x-100"
           />
-        ) : undefined)
-      }
-      endIcon={endIcon}
-      endProps={endProps}
-      lines={lines}
-      align={align}
-      headlineLines={headlineLines}
-      supportingLines={supportingLines}
-      container={container}
-      containerProps={containerProps}
-      textProps={textProps}
-    >
-      <Slot />
-    </Item>
-  );
+        ) : undefined),
+    endIcon: endIcon,
+    endProps: endProps,
+    lines: lines,
+    align: align,
+    headlineLines: headlineLines,
+    supportingLines: supportingLines,
+    container: container,
+    containerProps: containerProps,
+    textProps: textProps,
+  });
 
   return (
     <li

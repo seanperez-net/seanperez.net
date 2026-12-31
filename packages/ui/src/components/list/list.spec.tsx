@@ -231,3 +231,52 @@ describe("List.Item handlers and mode", () => {
     expect(options().map((o) => o.getAttribute("aria-selected"))).toEqual(["false", "true"]);
   });
 });
+
+/**
+ * `List.Item` renders `Item`'s markup itself (`renderItem`, 2026-12-30): its children are the
+ * row's own default slot and must land in `.item-default-slot`, for a link row and a plain row,
+ * and stay there when a mode change turns the rows into options (the `<a>` goes away).
+ */
+const SlotToggle = component$(() => {
+  const interactive = useSignal(false);
+  return (
+    <QwikRouterMockProvider>
+      <button type="button" id="mode" onClick$={() => (interactive.value = true)}>
+        mode
+      </button>
+      <List.Root interactive={interactive.value} aria-label="Slotted">
+        <List.Item value="l" href="/l/" headline="Link row">
+          <b class="kid">link kid</b>
+        </List.Item>
+        <List.Item value="p" headline="Plain row">
+          <b class="kid">plain kid</b>
+        </List.Item>
+      </List.Root>
+    </QwikRouterMockProvider>
+  );
+});
+
+describe("List.Item children (renderItem)", () => {
+  it("children land in the row's .item-default-slot, before and after a mode change", async () => {
+    const { screen, render, userEvent } = await createDOM();
+    await render(<SlotToggle />);
+    const check = () => {
+      const kids = Array.from(screen.querySelectorAll(".kid"));
+      expect(kids.map((k) => k.textContent)).toEqual(["link kid", "plain kid"]);
+      for (const kid of kids) {
+        expect(kid.parentElement!.classList.contains("item-default-slot")).toBe(true);
+      }
+    };
+    check();
+    // A link row: the Item markup is inside the `<a>`.
+    const [linkRow] = Array.from(screen.querySelectorAll("li"));
+    expect(linkRow.querySelector("a .kid")).toBeTruthy();
+    await userEvent("#mode", "click");
+    check();
+    // An option has no `<a>`: the markup moved out of it, the child kept.
+    const [optionRow] = Array.from(screen.querySelectorAll("li"));
+    expect(optionRow.getAttribute("role")).toBe("option");
+    expect(optionRow.querySelector("a")).toBeFalsy();
+    expect(optionRow.querySelector("[data-qds-item] .kid")).toBeTruthy();
+  });
+});
